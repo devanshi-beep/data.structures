@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DSA Codex · C++17 Data Structures Reference</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="menuToggle" class="icon-btn mobile-only" aria-label="Toggle navigation menu" title="Menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <a href="#home" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L20 7V17L12 22L4 17V7L12 2Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M12 8L16 10.5V15.5L12 18L8 15.5V10.5L12 8Z" fill="currentColor" opacity="0.35"/>
+              <circle cx="12" cy="12" r="2.2" fill="#F2B463"/>
+            </svg>
+          </span>
+          <span class="brand-text">DSA Codex</span>
+          <span class="brand-badge">C++17</span>
+        </a>
+      </div>
+
+      <nav class="topbar-nav" aria-label="Primary sections">
+        <a href="#home" data-nav="home" class="top-link">Home</a>
+        <a href="#category/A" data-nav="ds" class="top-link">61 Structures</a>
+        <a href="#stl-overview" data-nav="stl" class="top-link">STL Mastery</a>
+        <a href="#comparisons-overview" data-nav="comparisons" class="top-link">Comparisons</a>
+      </nav>
+
+      <div class="topbar-right">
+        <button id="searchOpenBtn" class="search-trigger" title="Search (Ctrl+K)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+          <span class="search-label">Search...</span>
+          <kbd class="search-kbd">Ctrl K</kbd>
+        </button>
+        <button id="themeToggle" class="icon-btn" aria-label="Toggle light/dark theme" title="Toggle theme">
+          <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Sidebar -->
+      <aside id="sidebar" class="sidebar" aria-label="Data Structures Navigation">
+        <div class="sidebar-search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+          <input id="sidebarFilter" type="search" placeholder="Filter 61 structures, STL..." autocomplete="off" />
+        </div>
+        <div id="sidebarContent" class="sidebar-content"></div>
+      </aside>
+      <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+      <!-- Main Content -->
+      <main id="mainContent" class="main-content" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- Quick Search Modal -->
+  <div id="searchModal" class="search-modal" hidden>
+    <div class="search-modal-backdrop" data-close-search></div>
+    <div class="search-modal-dialog" role="dialog" aria-modal="true" aria-label="Search reference">
+      <div class="search-modal-head">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+        <input id="searchModalInput" type="search" placeholder="Search any data structure, STL container, or comparison..." autocomplete="off" />
+        <button class="pill-btn" data-close-search>ESC</button>
+      </div>
+      <div id="searchModalResults" class="search-modal-results"></div>
+    </div>
+  </div>
+
+  <!-- Core Scripts -->
+  <script src="js/catalog.js"></script>
+  <script src="js/highlight.js"></script>
+
+  <!-- 61 Data Structure Data Files -->
+  <script src="data/ds/arrays.js"></script>
+  <script src="data/ds/dynamic-arrays.js"></script>
+  <script src="data/ds/strings.js"></script>
+  <script src="data/ds/matrices.js"></script>
+  <script src="data/ds/vectors.js"></script>
+  <script src="data/ds/singly-linked-lists.js"></script>
+  <script src="data/ds/doubly-linked-lists.js"></script>
+  <script src="data/ds/circular-singly-linked-lists.js"></script>
+  <script src="data/ds/circular-doubly-linked-lists.js"></script>
+  <script src="data/ds/stacks.js"></script>
+  <script src="data/ds/queues.js"></script>
+  <script src="data/ds/circular-queues.js"></script>
+  <script src="data/ds/deques.js"></script>
+  <script src="data/ds/priority-queues.js"></script>
+
+  <script src="data/ds/hash-tables.js"></script>
+  <script src="data/ds/hash-maps.js"></script>
+  <script src="data/ds/hash-sets.js"></script>
+  <script src="data/ds/unordered-maps.js"></script>
+  <script src="data/ds/unordered-sets.js"></script>
+  <script src="data/ds/multimaps.js"></script>
+  <script src="data/ds/multisets.js"></script>
+
+  <script src="data/ds/binary-trees.js"></script>
+  <script src="data/ds/bst.js"></script>
+  <script src="data/ds/avl-trees.js"></script>
+  <script src="data/ds/red-black-trees.js"></script>
+  <script src="data/ds/full-binary-trees.js"></script>
+  <script src="data/ds/complete-binary-trees.js"></script>
+  <script src="data/ds/perfect-binary-trees.js"></script>
+  <script src="data/ds/balanced-binary-trees.js"></script>
+  <script src="data/ds/skewed-binary-trees.js"></script>
+  <script src="data/ds/heaps.js"></script>
+  <script src="data/ds/min-heaps.js"></script>
+  <script src="data/ds/max-heaps.js"></script>
+  <script src="data/ds/tries.js"></script>
+  <script src="data/ds/segment-trees.js"></script>
+
+  <script src="data/ds/graphs.js"></script>
+  <script src="data/ds/directed-graphs.js"></script>
+  <script src="data/ds/undirected-graphs.js"></script>
+  <script src="data/ds/weighted-graphs.js"></script>
+  <script src="data/ds/unweighted-graphs.js"></script>
+  <script src="data/ds/adjacency-matrix.js"></script>
+  <script src="data/ds/adjacency-list.js"></script>
+  <script src="data/ds/edge-list.js"></script>
+  <script src="data/ds/dag.js"></script>
+  <script src="data/ds/dsu.js"></script>
+  <script src="data/ds/sparse-graphs.js"></script>
+  <script src="data/ds/dense-graphs.js"></script>
+
+  <script src="data/ds/monotonic-stacks.js"></script>
+  <script src="data/ds/monotonic-queues.js"></script>
+  <script src="data/ds/sliding-window-deques.js"></script>
+  <script src="data/ds/ordered-sets.js"></script>
+
+  <script src="data/ds/fenwick-tree.js"></script>
+  <script src="data/ds/sparse-table.js"></script>
+  <script src="data/ds/b-tree.js"></script>
+  <script src="data/ds/b-plus-tree.js"></script>
+  <script src="data/ds/skip-list.js"></script>
+  <script src="data/ds/bloom-filter.js"></script>
+  <script src="data/ds/suffix-array.js"></script>
+  <script src="data/ds/suffix-tree.js"></script>
+  <script src="data/ds/lru-cache.js"></script>
+  <script src="data/ds/lfu-cache.js"></script>
+
+  <!-- 18 C++17 STL Container Files -->
+  <script src="data/stl/array.js"></script>
+  <script src="data/stl/vector.js"></script>
+  <script src="data/stl/string.js"></script>
+  <script src="data/stl/list.js"></script>
+  <script src="data/stl/forward-list.js"></script>
+  <script src="data/stl/stack.js"></script>
+  <script src="data/stl/queue.js"></script>
+  <script src="data/stl/deque.js"></script>
+  <script src="data/stl/priority-queue.js"></script>
+  <script src="data/stl/set.js"></script>
+  <script src="data/stl/multiset.js"></script>
+  <script src="data/stl/map.js"></script>
+  <script src="data/stl/multimap.js"></script>
+  <script src="data/stl/unordered-set.js"></script>
+  <script src="data/stl/unordered-multiset.js"></script>
+  <script src="data/stl/unordered-map.js"></script>
+  <script src="data/stl/unordered-multimap.js"></script>
+  <script src="data/stl/bitset.js"></script>
+
+  <!-- 13 Comparison Files -->
+  <script src="data/comparisons/array-vs-linked-list.js"></script>
+  <script src="data/comparisons/dynamic-array-vs-static-array.js"></script>
+  <script src="data/comparisons/stack-vs-queue.js"></script>
+  <script src="data/comparisons/queue-vs-deque.js"></script>
+  <script src="data/comparisons/stack-vs-heap.js"></script>
+  <script src="data/comparisons/hash-map-vs-ordered-map.js"></script>
+  <script src="data/comparisons/binary-tree-vs-bst.js"></script>
+  <script src="data/comparisons/bst-vs-avl-tree.js"></script>
+  <script src="data/comparisons/min-heap-vs-max-heap.js"></script>
+  <script src="data/comparisons/segment-tree-vs-fenwick-tree.js"></script>
+  <script src="data/comparisons/adjacency-matrix-vs-adjacency-list.js"></script>
+  <script src="data/comparisons/trie-vs-hash-map.js"></script>
+  <script src="data/comparisons/sparse-table-vs-segment-tree.js"></script>
+
+  <!-- Renderer & App -->
+  <script src="js/render.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
