@@ -14,13 +14,10 @@
         <button id="menuToggle" class="icon-btn mobile-only" aria-label="Toggle navigation menu" title="Menu">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
-        <a href="#home" class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2L20 7V17L12 22L4 17V7L12 2Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
-              <path d="M12 8L16 10.5V15.5L12 18L8 15.5V10.5L12 8Z" fill="currentColor" opacity="0.35"/>
-              <circle cx="12" cy="12" r="2.2" fill="#F2B463"/>
-            </svg>
+        <a href="#home" class="brand" aria-label="DSA Codex Home">
+          <span class="brand-stack" aria-hidden="true">
+            <span>DS</span>
+            <span>AX</span>
           </span>
           <span class="brand-text">DSA Codex</span>
           <span class="brand-badge">C++17</span>
@@ -50,6 +47,10 @@
     <div class="workspace">
       <!-- Sidebar -->
       <aside id="sidebar" class="sidebar" aria-label="Data Structures Navigation">
+        <div class="sidebar-panel-head">
+          <span>Categories</span>
+          <span class="sidebar-panel-count">61 DS</span>
+        </div>
         <div class="sidebar-search">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
           <input id="sidebarFilter" type="search" placeholder="Filter 61 structures, STL..." autocomplete="off" />

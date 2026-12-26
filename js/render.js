@@ -80,97 +80,114 @@
 
   /* ---------------- HOME PAGE ---------------- */
   function renderHome() {
-    const cats = window.DSA_CATEGORIES.map(c => `
-      <a href="#category/${c.id}" class="cat-card ${c.featured ? "featured" : ""}">
-        <div>
-          <div class="cat-card-top">
-            <h3 class="cat-card-title">${escHtml(c.id)}. ${escHtml(c.name)}</h3>
-            <span class="circle-arrow ${c.featured ? "" : "purple"}" aria-hidden="true">↗</span>
-          </div>
-          <p class="cat-card-desc">${escHtml(c.desc)}</p>
-        </div>
-        <div class="cat-card-meta">
-          <span>${c.items.length} structures</span>
-          <span>#${c.items[0].num}–#${c.items[c.items.length - 1].num}</span>
-        </div>
-      </a>`).join("");
+    const catOptions = window.DSA_CATEGORIES.map(c =>
+      `<option value="category/${c.id}">${escHtml(c.id)}. ${escHtml(c.name)} (${c.items.length})</option>`
+    ).join("");
 
-    const stlPreview = window.DSA_STL_LIST.slice(0, 9).map(s =>
-      `<a href="#stl/${s.id}" class="pill pill-soft">${escHtml(s.title)}</a>`
+    const catColorClasses = {
+      A: "badge-cobalt",
+      B: "badge-emerald",
+      C: "badge-coral",
+      D: "badge-cobalt",
+      E: "badge-emerald",
+      F: "badge-coral"
+    };
+
+    const cats = window.DSA_CATEGORIES.map(c => `
+      <div class="list-card">
+        <div class="list-card-icon ${catColorClasses[c.id] || "badge-cobalt"}">${escHtml(c.id)}</div>
+        <div class="list-card-body">
+          <div class="list-card-head">
+            <h3 class="list-card-title"><a href="#category/${c.id}">${escHtml(c.name)}</a></h3>
+            <span class="tag-chip tag-emerald">${c.items.length} topics</span>
+            <span class="tag-chip tag-cobalt">#${c.items[0].num}–#${c.items[c.items.length - 1].num}</span>
+          </div>
+          <p class="list-card-desc">${escHtml(c.desc)}</p>
+          <div class="list-card-preview">
+            ${c.items.slice(0, 4).map(it => `<a href="#ds/${it.id}" class="mini-link">${escHtml(it.title)}</a>`).join("")}
+            ${c.items.length > 4 ? `<span class="mini-more">+${c.items.length - 4} more</span>` : ""}
+          </div>
+        </div>
+        <div class="list-card-action">
+          <a href="#category/${c.id}" class="btn-coral">Explore →</a>
+        </div>
+      </div>`).join("");
+
+    const stlPreview = window.DSA_STL_LIST.map(s =>
+      `<a href="#stl/${s.id}" class="tag-link">${escHtml(s.title)}</a>`
     ).join("");
 
     const compPreview = window.DSA_COMP_LIST.slice(0, 6).map(c =>
-      `<a href="#comp/${c.id}" class="topic-card">
-        <div class="topic-card-top"><span class="pill pill-amber">VS</span><span class="circle-arrow purple" style="width:26px;height:26px;font-size:.8rem">↗</span></div>
-        <h3>${escHtml(c.title)}</h3>
-        <p>Side-by-side differences, CRUD trade-offs, complexities, and when to pick each.</p>
-      </a>`
+      `<div class="list-card list-card-compact">
+        <div class="list-card-icon badge-sand">VS</div>
+        <div class="list-card-body">
+          <h3 class="list-card-title"><a href="#comp/${c.id}">${escHtml(c.title)}</a></h3>
+          <p class="list-card-desc">Side-by-side differences, complexities, and when to choose each.</p>
+        </div>
+        <div class="list-card-action">
+          <a href="#comp/${c.id}" class="btn-outline">Compare →</a>
+        </div>
+      </div>`
     ).join("");
 
     return `
       <section class="hero-card">
-        <span class="sparkle s1" aria-hidden="true">✦</span>
-        <span class="sparkle s2" aria-hidden="true">✧</span>
-        <span class="sparkle s3" aria-hidden="true">✧</span>
-        <span class="sparkle s4" aria-hidden="true">✦</span>
-
-        <div class="hero-pills-top">
-          <span class="pill pill-purple">C++17 Reference</span>
-          <span class="pill pill-soft">From Scratch + STL</span>
-          <span class="pill pill-amber">CRUD Verified</span>
-        </div>
-
-        <h1 class="hero-title">
-          Master Every <span class="hero-highlight">Data Structure ✦</span> with Complete C++17 Code
-        </h1>
+        <h1 class="hero-title">Master Every Data Structure</h1>
         <p class="hero-sub">
-          Your clean, distraction-free personal reference covering all 61 data structures, 18 C++17 STL containers, and 13 head-to-head comparisons — with internal working, ASCII memory diagrams, mandatory CRUD operations, dry runs, and compilable code.
+          Simple C++17 educational reference covering all 61 data structures, 18 STL containers, and 13 comparisons — with explanations, CRUD operations, dry runs, and easy code.
         </p>
 
-        <div class="hero-stats">
-          <div class="stat-chip"><span>61</span> Data Structures</div>
-          <div class="stat-chip"><span>18</span> STL Containers</div>
-          <div class="stat-chip"><span>13</span> Comparisons</div>
-          <div class="stat-chip"><span>100%</span> C++17 CRUD</div>
-        </div>
-
-        <div class="hero-actions">
-          <a href="#ds/arrays" class="cta-btn primary">
-            Start with Arrays
-            <span class="circle-arrow" aria-hidden="true">→</span>
-          </a>
-          <a href="#stl-overview" class="cta-btn">
-            STL Mastery Guide
-            <span class="circle-arrow purple" aria-hidden="true">↗</span>
-          </a>
-        </div>
-      </section>
-
-      <section class="section-frame">
-        <div class="section-frame-head">
-          <div>
-            <h2>All 6 Categories</h2>
+        <form id="homeSearchForm" class="home-search-bar" role="search">
+          <div class="home-search-input-wrap">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+            <input id="homeSearchInput" type="search" placeholder="Search data structure (e.g. Linked List, AVL, Trie, LRU)..." autocomplete="off" />
           </div>
-          <p>Browse all 61 structures organized from basic linear layouts to advanced caches, suffix structures, and probabilistic filters.</p>
+          <div class="home-search-select-wrap">
+            <select id="homeCategorySelect" aria-label="Jump to category">
+              <option value="">All Categories (61)</option>
+              ${catOptions}
+              <option value="stl-overview">C++17 STL Mastery (18)</option>
+              <option value="comparisons-overview">Comparisons (13)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-coral btn-search">Search</button>
+        </form>
+      </section>
+
+      <section class="results-section">
+        <div class="results-header">
+          <div class="results-header-left">
+            <h2>All Categories</h2>
+            <span class="count-box">61 data structures</span>
+            <span class="count-box">18 STL</span>
+            <span class="count-box">13 comparisons</span>
+          </div>
+          <a href="#ds/arrays" class="mini-cta">Start with #1 Arrays →</a>
         </div>
-        <div class="cat-grid">${cats}</div>
+        <div class="list-stack">${cats}</div>
       </section>
 
       <section class="section-frame">
         <div class="section-frame-head">
-          <div><h2>C++17 STL Mastery</h2></div>
-          <a href="#stl-overview" class="pill pill-purple">View all 18 containers ↗</a>
+          <div class="results-header-left">
+            <h2>C++17 STL Mastery</h2>
+            <span class="count-box">18 containers</span>
+          </div>
+          <a href="#stl-overview" class="btn-outline">View all 18 →</a>
         </div>
-        <p style="margin-bottom:14px;color:var(--text-muted)">Learn declaration, CRUD operations, iterators, traversal, member functions, complexities, and interview patterns across every major C++17 STL container.</p>
-        <div class="tag-row">${stlPreview}<a href="#stl-overview" class="pill pill-amber">+ 9 more</a></div>
+        <p class="section-lead">Easy examples, CRUD operations, iterators, traversal, member functions, and complexities.</p>
+        <div class="tag-row">${stlPreview}</div>
       </section>
 
-      <section class="section-frame">
-        <div class="section-frame-head">
-          <div><h2>Key Comparisons</h2></div>
-          <a href="#comparisons-overview" class="pill pill-soft">View all 13 ↗</a>
+      <section class="results-section">
+        <div class="results-header">
+          <div class="results-header-left">
+            <h2>Key Comparisons</h2>
+            <span class="count-box">13 comparisons</span>
+          </div>
+          <a href="#comparisons-overview" class="btn-outline">View all 13 →</a>
         </div>
-        <div class="topic-grid">${compPreview}</div>
+        <div class="list-stack">${compPreview}</div>
       </section>
     `;
   }
@@ -181,15 +198,22 @@
     if (!cat) return `<div class="empty-state">Category not found.</div>`;
     const cards = cat.items.map(it => {
       const data = window.DSA_DATA.ds[it.id];
+      const hasStl = data && data.implementation && data.implementation.stlApplicable;
       return `
-        <a href="#ds/${it.id}" class="topic-card">
-          <div class="topic-card-top">
-            <span class="nav-num">#${it.num}</span>
-            <span class="pill pill-soft">${data && data.implementation && data.implementation.stlApplicable ? "Scratch + STL" : "From Scratch"}</span>
+        <div class="list-card">
+          <div class="list-card-icon badge-sand">#${it.num}</div>
+          <div class="list-card-body">
+            <div class="list-card-head">
+              <h3 class="list-card-title"><a href="#ds/${it.id}">${escHtml(it.title)}</a></h3>
+              <span class="tag-chip tag-emerald">From Scratch</span>
+              ${hasStl ? `<span class="tag-chip tag-cobalt">STL</span>` : ""}
+            </div>
+            <p class="list-card-desc">${escHtml(data ? data.shortDesc : "Detailed guide, CRUD dry run, and easy C++ implementation.")}</p>
           </div>
-          <h3>${escHtml(it.title)}</h3>
-          <p>${escHtml(data ? data.shortDesc : "Detailed guide, CRUD dry run, and C++17 implementation.")}</p>
-        </a>`;
+          <div class="list-card-action">
+            <a href="#ds/${it.id}" class="btn-coral">Study →</a>
+          </div>
+        </div>`;
     }).join("");
 
     return `
@@ -198,16 +222,11 @@
         <div class="page-title-row">
           <span class="page-num-badge">${escHtml(cat.id)}</span>
           <h1 class="page-title">${escHtml(cat.name)}</h1>
+          <span class="count-box">${cat.items.length} structures</span>
         </div>
         <p class="page-short-desc">${escHtml(cat.desc)}</p>
-        <div class="tag-row">
-          <span class="pill pill-purple">${cat.items.length} Data Structures</span>
-          <span class="pill pill-amber">CRUD + C++17 Code</span>
-        </div>
       </div>
-      <div class="section-frame">
-        <div class="topic-grid">${cards}</div>
-      </div>`;
+      <div class="list-stack">${cards}</div>`;
   }
 
   /* ---------------- STL OVERVIEW ---------------- */

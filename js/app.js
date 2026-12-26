@@ -197,13 +197,39 @@
 
   window.addEventListener("hashchange", route);
 
-  /* ---------- Jump Pills inside DS pages ---------- */
+  /* ---------- Jump Pills & Home Search Bar inside mainContent ---------- */
   mainContent.addEventListener("click", function (e) {
     const btn = e.target.closest("[data-jump]");
     if (!btn) return;
     e.preventDefault();
     const target = document.getElementById(btn.getAttribute("data-jump"));
     if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  mainContent.addEventListener("submit", function (e) {
+    if (e.target.id !== "homeSearchForm") return;
+    e.preventDefault();
+    const qInput = document.getElementById("homeSearchInput");
+    const catSel = document.getElementById("homeCategorySelect");
+    const q = qInput ? qInput.value.trim() : "";
+    const catVal = catSel ? catSel.value : "";
+
+    if (q) {
+      openSearch(q);
+    } else if (catVal) {
+      location.hash = "#" + catVal;
+    } else {
+      openSearch("");
+    }
+  });
+
+  mainContent.addEventListener("change", function (e) {
+    if (e.target.id === "homeCategorySelect" && e.target.value) {
+      const qInput = document.getElementById("homeSearchInput");
+      if (!qInput || !qInput.value.trim()) {
+        location.hash = "#" + e.target.value;
+      }
+    }
   });
 
   /* ---------- Quick Search Modal ---------- */
@@ -263,11 +289,11 @@
       : `<div class="empty-state">No matching structures found for "${term}".</div>`;
   }
 
-  function openSearch() {
+  function openSearch(initialQuery) {
     if (!searchIndex.length) searchIndex = buildSearchIndex();
     searchModal.hidden = false;
-    searchModalInput.value = "";
-    renderSearchResults("");
+    searchModalInput.value = typeof initialQuery === "string" ? initialQuery : "";
+    renderSearchResults(searchModalInput.value);
     setTimeout(() => searchModalInput.focus(), 20);
   }
   function closeSearch() {
