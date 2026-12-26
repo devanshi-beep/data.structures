@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "**None.** Container adapters deliberately expose **no iterators** (`begin`/`end` do not exist) to enforce strict LIFO semantics. Pointers/references to `top()` behave according to the underlying container (stable for `deque`/`list`, invalidated on reallocation for `vector`).",
   "traversal": "Destructive traversal only: `while (!st.empty()) { process(st.top()); st.pop(); }`. To preserve the stack, copy it first (`auto copy = st;`) or push popped items to a temporary stack and restore them.",
-  "code": "#include <iostream>\n#include <stack>\n#include <vector>\n#include <deque>\n#include <string>\n\nbool isBalanced(const std::string& expr) {\n    std::stack<char> st;\n    for (char ch : expr) {\n        if (ch == '(' || ch == '[' || ch == '{') {\n            st.push(ch);\n        } else if (ch == ')' || ch == ']' || ch == '}') {\n            if (st.empty()) return false;\n            char top = st.top();\n            st.pop();\n            if ((ch == ')' && top != '(') ||\n                (ch == ']' && top != '[') ||\n                (ch == '}' && top != '{')) {\n                return false;\n            }\n        }\n    }\n    return st.empty();\n}\n\nint main() {\n    // Declaration and initialization\n    std::stack<int> st;\n    std::stack<int, std::vector<int>> vecStack; // faster contiguous backing\n    std::deque<int> seed = {10, 20};\n    std::stack<int> fromDeque(seed); // 20 is on top\n    std::cout << \"fromDeque top=\" << fromDeque.top() << \"\\n\";\n\n    // CREATE\n    st.push(10);\n    st.push(20);\n    st.emplace(30);\n    vecStack.push(100);\n    std::cout << \"After create: size=\" << st.size() << \", top=\" << st.top() << \"\\n\";\n\n    // READ\n    std::cout << \"empty=\" << (st.empty() ? \"true\" : \"false\")\n              << \", top=\" << st.top() << \", vecStack.top()=\" << vecStack.top() << \"\\n\";\n\n    // UPDATE top element in place\n    st.top() = 35;\n    std::cout << \"After update top: \" << st.top() << \"\\n\";\n\n    // SEARCH (non-destructive via copy)\n    int target = 20;\n    bool found = false;\n    std::stack<int> tmp = st;\n    while (!tmp.empty()) {\n        if (tmp.top() == target) { found = true; break; }\n        tmp.pop();\n    }\n    std::cout << \"Search \" << target << \": \" << (found ? \"found\" : \"not found\") << \"\\n\";\n\n    // DELETE: pop() returns void, always read top() first\n    int popped = st.top();\n    st.pop();\n    std::cout << \"Popped \" << popped << \", new top=\" << st.top() << \"\\n\";\n\n    // TRAVERSAL (destructive drain of remaining items)\n    std::cout << \"Drain remaining (LIFO): \";\n    while (!st.empty()) {\n        std::cout << st.top() << \" \";\n        st.pop();\n    }\n    std::cout << \"(size=\" << st.size() << \")\\n\";\n\n    // Classic interview use: balanced parentheses\n    std::cout << \"'({[]})' balanced: \" << (isBalanced(\"({[]})\") ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"'([)]' balanced: \" << (isBalanced(\"([)]\") ? \"true\" : \"false\") << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "fromDeque top=20\nAfter create: size=3, top=30\nempty=false, top=30, vecStack.top()=100\nAfter update top: 35\nSearch 20: found\nPopped 35, new top=20\nDrain remaining (LIFO): 20 10 (size=0)\n'({[]})' balanced: true\n'([)]' balanced: false",
+  "code": "#include <iostream>\n#include <stack>\nusing namespace std;\n\nint main() {\n    // 1. Declare a LIFO stack\n    stack<int> st;\n\n    // 2. Create (push onto top)\n    st.push(10);\n    st.push(20);\n    st.push(30);\n\n    // 3. Read top and size\n    cout << \"Top: \" << st.top() << \", Size: \" << st.size() << \"\\n\";\n\n    // 4. Update top element\n    st.top() = 35;\n    cout << \"Updated top: \" << st.top() << \"\\n\";\n\n    // 5. Delete top element (pop)\n    st.pop(); // removes 35\n\n    // 6. Search and traverse (pop from a copy, LIFO order)\n    stack<int> temp = st;\n    bool found = false;\n    cout << \"Stack (top to bottom): \";\n    while (!temp.empty()) {\n        if (temp.top() == 10) found = true;\n        cout << temp.top() << \" \";\n        temp.pop();\n    }\n    cout << \"\\nFound 10: \" << (found ? \"yes\" : \"no\") << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "Top: 30, Size: 3\nUpdated top: 35\nStack (top to bottom): 20 10 \nFound 10: yes",
+  "codeGuide": {
+    "problem": "Demonstrate Last-In, First-Out (LIFO) push, read, update, pop, search, and traversal using `std::stack`.",
+    "approach": [
+      "Push `10`, `20`, and `30` onto the stack so `30` is on top.",
+      "Read `top()` and `size()`, modify `top()` to `35`, then pop it.",
+      "Copy `st` into `temp` and pop until empty to search for `10` and print elements top-to-bottom."
+    ],
+    "explanation": [
+      {
+        "line": "stack<int> st; st.push(10);",
+        "note": "Declares an empty stack and pushes values onto the top."
+      },
+      {
+        "line": "st.top() = 35;",
+        "note": "Only the top element can be accessed or modified directly."
+      },
+      {
+        "line": "st.pop();",
+        "note": "Removes the top element (`35`) without returning it."
+      },
+      {
+        "line": "stack<int> temp = st;",
+        "note": "Stacks have no iterators, so copying lets us inspect all elements without emptying `st`."
+      },
+      {
+        "line": "while (!temp.empty()) { ... temp.pop(); }",
+        "note": "Reads and removes elements in LIFO order (`20`, then `10`)."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "Push `10, 20, 30` -> top is `30`, size is `3`."
+      },
+      {
+        "step": "2. Update",
+        "detail": "`st.top() = 35` -> stack is `[10, 20, 35]`."
+      },
+      {
+        "step": "3. Delete",
+        "detail": "`st.pop()` removes `35` -> stack is `[10, 20]`."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "Prints `20 10`, and `10` is found."
+      }
+    ],
+    "timeComplexity": "`push`, `pop`, `top`, `size`, and `empty` are all **O(1)**. Traversing or searching requires **O(N)**."
+  },
   "methods": [
     {
       "name": "push(x)",

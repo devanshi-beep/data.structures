@@ -138,31 +138,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <cstddef>\n#include <cstring>\n#include <iostream>\n#include <stdexcept>\n\n// Mutable, null-terminated, length-tracked dynamic string.\nclass CustomString {\nprivate:\n    char* buf;\n    std::size_t len;\n    std::size_t cap; // excludes trailing '\\0'\n\n    void ensureCapacity(std::size_t needed) {\n        if (needed <= cap) {\n            return;\n        }\n        std::size_t newCap = (cap == 0) ? 16 : cap;\n        while (newCap < needed) {\n            newCap *= 2;\n        }\n        char* next = new char[newCap + 1];\n        std::memcpy(next, buf, len + 1);\n        delete[] buf;\n        buf = next;\n        cap = newCap;\n    }\n\npublic:\n    explicit CustomString(std::size_t initialCap = 16)\n        : buf(new char[initialCap + 1]), len(0), cap(initialCap) {\n        buf[0] = '\\0';\n    }\n\n    CustomString(const char* text) : buf(nullptr), len(0), cap(0) {\n        const char* src = text ? text : \"\";\n        len = std::strlen(src);\n        cap = (len > 16) ? len : 16;\n        buf = new char[cap + 1];\n        std::memcpy(buf, src, len + 1);\n    }\n\n    CustomString(const CustomString& other)\n        : buf(new char[other.cap + 1]), len(other.len), cap(other.cap) {\n        std::memcpy(buf, other.buf, len + 1);\n    }\n\n    CustomString& operator=(const CustomString& other) {\n        if (this == &other) {\n            return *this;\n        }\n        char* next = new char[other.cap + 1];\n        std::memcpy(next, other.buf, other.len + 1);\n        delete[] buf;\n        buf = next;\n        len = other.len;\n        cap = other.cap;\n        return *this;\n    }\n\n    ~CustomString() {\n        delete[] buf;\n    }\n\n    // CREATE / overwrite content\n    void create(const char* text) {\n        const char* src = text ? text : \"\";\n        std::size_t n = std::strlen(src);\n        ensureCapacity(n);\n        std::memcpy(buf, src, n + 1);\n        len = n;\n    }\n\n    // INSERT: append C-string\n    void insert(const char* text) {\n        if (!text) return;\n        std::size_t addLen = std::strlen(text);\n        ensureCapacity(len + addLen);\n        std::memcpy(buf + len, text, addLen + 1);\n        len += addLen;\n    }\n\n    // READ char at index\n    char read(std::size_t index) const {\n        if (index >= len) {\n            throw std::out_of_range(\"String read index out of bounds\");\n        }\n        return buf[index];\n    }\n\n    // SEARCH substring (naive scan), returns starting index or -1\n    int search(const char* pattern) const {\n        if (!pattern) return -1;\n        std::size_t m = std::strlen(pattern);\n        if (m == 0) return 0;\n        if (m > len) return -1;\n        for (std::size_t i = 0; i <= len - m; ++i) {\n            std::size_t j = 0;\n            while (j < m && buf[i + j] == pattern[j]) {\n                ++j;\n            }\n            if (j == m) {\n                return static_cast<int>(i);\n            }\n        }\n        return -1;\n    }\n\n    // UPDATE single char\n    void update(std::size_t index, char ch) {\n        if (index >= len) {\n            throw std::out_of_range(\"String update index out of bounds\");\n        }\n        buf[index] = ch;\n    }\n\n    // UPDATE first occurrence of oldSub with newSub\n    bool updateSubstring(const char* oldSub, const char* newSub) {\n        int pos = search(oldSub);\n        if (pos == -1 || !newSub) {\n            return false;\n        }\n        std::size_t p = static_cast<std::size_t>(pos);\n        std::size_t oldLen = std::strlen(oldSub);\n        std::size_t newLen = std::strlen(newSub);\n\n        if (newLen > oldLen) {\n            std::size_t diff = newLen - oldLen;\n            ensureCapacity(len + diff);\n            std::memmove(buf + p + newLen, buf + p + oldLen, (len - (p + oldLen)) + 1);\n            len += diff;\n        } else if (newLen < oldLen) {\n            std::size_t diff = oldLen - newLen;\n            std::memmove(buf + p + newLen, buf + p + oldLen, (len - (p + oldLen)) + 1);\n            len -= diff;\n        }\n        std::memcpy(buf + p, newSub, newLen);\n        return true;\n    }\n\n    // DELETE first occurrence of substring\n    bool deleteElement(const char* target) {\n        return updateSubstring(target, \"\");\n    }\n\n    std::size_t size() const { return len; }\n    std::size_t capacity() const { return cap; }\n    const char* c_str() const { return buf; }\n\n    void display(const char* label = \"String\") const {\n        std::cout << label << \" \\\"\" << buf << \"\\\" (len=\" << len << \", cap=\" << cap << \")\\n\";\n    }\n};\n\nint main() {\n    CustomString s;\n    s.display(\"Initial\");\n\n    const char* tokens[] = {\"10\", \" 20\", \" 30\", \" 40\", \" 50\"};\n    for (const char* t : tokens) {\n        s.insert(t);\n    }\n    s.display(\"After Insert\");\n\n    std::cout << \"Read index 6: '\" << s.read(6) << \"'\\n\";\n    std::cout << \"Search \\\"30\\\": index \" << s.search(\"30\") << \"\\n\";\n    std::cout << \"Search \\\"99\\\": index \" << s.search(\"99\") << \"\\n\";\n\n    s.updateSubstring(\"30\", \"35\");\n    s.display(\"After Update 30->35\");\n\n    s.deleteElement(\"20 \");\n    s.display(\"Final\");\n    return 0;\n}\n",
-    "scratchOutput": "Initial \"\" (len=0, cap=16)\nAfter Insert \"10 20 30 40 50\" (len=14, cap=16)\nRead index 6: '3'\nSearch \"30\": index 6\nSearch \"99\": index -1\nAfter Update 30->35 \"10 20 35 40 50\" (len=14, cap=16)\nFinal \"10 35 40 50\" (len=11, cap=16)",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nint getLength(char s[]) {\n    int len = 0;\n    while (s[len] != '\\0') len++;\n    return len;\n}\n\nint searchSub(char s[], char sub[]) {\n    int n = getLength(s), m = getLength(sub);\n    if (m == 0) return 0;\n    for (int i = 0; i <= n - m; i++) {\n        int j = 0;\n        while (j < m && s[i + j] == sub[j]) j++;\n        if (j == m) return i;\n    }\n    return -1;\n}\n\nvoid updateChar(char s[], int pos, char ch) {\n    int n = getLength(s);\n    if (pos < 0 || pos >= n) {\n        cout << \"Invalid index\\n\";\n        return;\n    }\n    s[pos] = ch;\n}\n\nvoid appendStr(char s[], int cap, char extra[]) {\n    int n = getLength(s), m = getLength(extra);\n    if (n + m >= cap) {\n        cout << \"Not enough space\\n\";\n        return;\n    }\n    for (int i = 0; i <= m; i++) s[n + i] = extra[i];\n}\n\nvoid deleteSub(char s[], int pos, int count) {\n    int n = getLength(s);\n    if (pos < 0 || pos >= n || count <= 0) return;\n    if (pos + count > n) count = n - pos;\n    for (int i = pos; i + count <= n; i++) s[i] = s[i + count];\n}\n\nvoid reverseStr(char s[]) {\n    int l = 0, r = getLength(s) - 1;\n    while (l < r) {\n        char temp = s[l];\n        s[l] = s[r];\n        s[r] = temp;\n        l++;\n        r--;\n    }\n}\n\nint main() {\n    char s[100] = \"10 20 30 40 50\";\n    char target[] = \"30\";\n    char extra[] = \" 60\";\n\n    cout << \"Initial: \" << s << \" (len=\" << getLength(s) << \")\\n\";\n    cout << \"Search \\\"30\\\" -> index \" << searchSub(s, target) << \"\\n\";\n\n    updateChar(s, 7, '5');\n    cout << \"After update index 7 to '5': \" << s << \"\\n\";\n\n    appendStr(s, 100, extra);\n    cout << \"After append \\\" 60\\\": \" << s << \"\\n\";\n\n    deleteSub(s, 3, 3);\n    cout << \"After delete(3, 3): \" << s << \"\\n\";\n\n    reverseStr(s);\n    cout << \"After reverse: \" << s << \"\\n\";\n\n    return 0;\n}",
+    "scratchOutput": "Initial: 10 20 30 40 50 (len=14)\nSearch \"30\" -> index 6\nAfter update index 7 to '5': 10 20 35 40 50\nAfter append \" 60\": 10 20 35 40 50 60\nAfter delete(3, 3): 10 35 40 50 60\nAfter reverse: 06 05 04 53 01",
     "codeSections": [
       {
-        "title": "Buffer & Null-Terminator Invariant",
-        "explanation": "Always allocates `cap + 1` bytes so `buf[len] == '\\0'` stays valid after every operation, making `c_str()` `O(1)`."
+        "title": "Length & Null Terminator",
+        "explanation": "C-style strings end with `'\\0'`. `getLength()` counts characters until it hits `'\\0'`."
       },
       {
-        "title": "Safe Rule of Three",
-        "explanation": "Deep copies `len + 1` bytes via `std::memcpy`, allocates replacement buffer before freeing on assignment, and guards against `nullptr` inputs."
+        "title": "Substring Search",
+        "explanation": "`searchSub()` slides the pattern across `s` and checks character-by-character, returning the starting index or `-1`."
       },
       {
-        "title": "Overlap-Safe Replacement",
-        "explanation": "`updateSubstring()` uses `std::memmove` (safe for overlapping ranges) to shift the tail right or left before copying the replacement bytes."
+        "title": "Update & Append",
+        "explanation": "`updateChar()` replaces one character in O(1). `appendStr()` copies `extra` including its trailing `'\\0'` onto the end of `s`."
       },
       {
-        "title": "Substring Search & Delete",
-        "explanation": "`search()` implements naive pattern matching; `deleteElement()` cleanly reuses `updateSubstring(target, \"\")`."
+        "title": "Delete Slice & Reverse",
+        "explanation": "`deleteSub()` shifts trailing characters (including `'\\0'`) left. `reverseStr()` swaps outer characters inward."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::string",
     "stlNote": "`std::string` (in `<string>`) provides mutable, null-terminated, SSO-accelerated character storage with rich search (`find`, `rfind`), slicing (`substr`), replacement (`replace`), and numeric conversion (`std::stoi`, `std::to_string`) helpers.",
-    "stlCode": "#include <iostream>\n#include <string>\n\nint main() {\n    std::string s;\n    const char* tokens[] = {\"10\", \" 20\", \" 30\", \" 40\", \" 50\"};\n    for (const char* t : tokens) {\n        s.append(t);\n    }\n    std::cout << \"After Insert \\\"\" << s << \"\\\" (len=\" << s.size() << \")\\n\";\n\n    // Read & Search\n    std::cout << \"Read index 6: '\" << s.at(6) << \"'\\n\";\n    std::size_t pos30 = s.find(\"30\");\n    if (pos30 != std::string::npos) {\n        std::cout << \"Search \\\"30\\\": index \" << pos30 << \"\\n\";\n    }\n\n    // Update 30 -> 35\n    if (pos30 != std::string::npos) {\n        s.replace(pos30, 2, \"35\");\n    }\n    std::cout << \"After Update 30->35 \\\"\" << s << \"\\\" (len=\" << s.size() << \")\\n\";\n\n    // Delete \"20 \"\n    std::size_t pos20 = s.find(\"20 \");\n    if (pos20 != std::string::npos) {\n        s.erase(pos20, 3);\n    }\n    std::cout << \"Final \\\"\" << s << \"\\\" (len=\" << s.size() << \")\\n\";\n\n    return 0;\n}\n",
-    "stlOutput": "After Insert \"10 20 30 40 50\" (len=14)\nRead index 6: '3'\nSearch \"30\": index 6\nAfter Update 30->35 \"10 20 35 40 50\" (len=14)\nFinal \"10 35 40 50\" (len=11)",
+    "stlCode": "#include <iostream>\n#include <string>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    string s = \"10 20 30 40 50\";\n    cout << \"Initial: \" << s << \" (len=\" << s.length() << \")\\n\";\n\n    size_t pos = s.find(\"30\");\n    if (pos != string::npos) {\n        cout << \"Found \\\"30\\\" at index \" << pos << \"\\n\";\n        s.replace(pos, 2, \"35\");\n    }\n    cout << \"After replace: \" << s << \"\\n\";\n\n    s.append(\" 60\");\n    cout << \"After append: \" << s << \"\\n\";\n\n    s.erase(3, 3);\n    cout << \"After erase: \" << s << \"\\n\";\n\n    cout << \"Slice(0, 5): \" << s.substr(0, 5) << \"\\n\";\n\n    reverse(s.begin(), s.end());\n    cout << \"After reverse: \" << s << \"\\n\";\n\n    return 0;\n}",
+    "stlOutput": "Initial: 10 20 30 40 50 (len=14)\nFound \"30\" at index 6\nAfter replace: 10 20 35 40 50\nAfter append: 10 20 35 40 50 60\nAfter erase: 10 35 40 50 60\nSlice(0, 5): 10 35\nAfter reverse: 06 05 04 53 01",
     "stlHighlights": [
       {
         "aspect": "Declaration",
@@ -184,7 +184,113 @@ window.DSA_REGISTER_DS({
         "aspect": "In-Place Edits",
         "detail": "`replace(pos, count, str)`, `insert(pos, str)`, and `erase(pos, count)` modify the string directly."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement core string operations (length, substring search, update, append, delete, reverse) on a null-terminated `char` array.",
+      "approach": [
+        "Store the text in `char s[100]` terminated by `'\\0'`.",
+        "Find length by counting until `'\\0'`, and shift characters including `'\\0'` when appending or deleting.",
+        "Use naive nested loops for substring search and two pointers to reverse in place."
+      ],
+      "explanation": [
+        {
+          "line": "while (s[len] != '\\0') len++;",
+          "note": "Counts characters up to the null terminator."
+        },
+        {
+          "line": "while (j < m && s[i + j] == sub[j]) j++;",
+          "note": "Matches pattern `sub` starting at position `i`."
+        },
+        {
+          "line": "for (int i = 0; i <= m; i++) s[n + i] = extra[i];",
+          "note": "Using `<= m` copies the trailing `'\\0'` too."
+        },
+        {
+          "line": "for (int i = pos; i + count <= n; i++) s[i] = s[i + count];",
+          "note": "Shifts remaining characters and `'\\0'` left to erase a slice."
+        },
+        {
+          "line": "while (l < r) { ... l++; r--; }",
+          "note": "Swaps front and back characters to reverse the string."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Start",
+          "detail": "s = \"10 20 30 40 50\", len = 14."
+        },
+        {
+          "step": "2. Search \"30\"",
+          "detail": "Matches at index 6."
+        },
+        {
+          "step": "3. Update(7, '5')",
+          "detail": "Changes '0' of 30 to '5' -> \"10 20 35 40 50\"."
+        },
+        {
+          "step": "4. Append \" 60\"",
+          "detail": "s becomes \"10 20 35 40 50 60\"."
+        },
+        {
+          "step": "5. Delete(3, 3)",
+          "detail": "Removes \"20 \" -> \"10 35 40 50 60\"."
+        },
+        {
+          "step": "6. Reverse",
+          "detail": "s becomes \"06 05 04 53 01\"."
+        }
+      ],
+      "timeComplexity": "`updateChar` is O(1). `getLength`, `appendStr`, `deleteSub`, and `reverseStr` are O(n). Naive `searchSub` is O(n * m) in the worst case. Extra space is O(1)."
+    },
+    "stlGuide": {
+      "problem": "Use `std::string` to search, replace, append, erase, slice, and reverse text safely.",
+      "approach": [
+        "Initialize `string s` with `\"10 20 30 40 50\"`.",
+        "Use built-in methods `find()`, `replace()`, `append()`, `erase()`, and `substr()`.",
+        "Reverse the string in place with `std::reverse()`."
+      ],
+      "explanation": [
+        {
+          "line": "size_t pos = s.find(\"30\");",
+          "note": "Returns starting index or `string::npos` if missing."
+        },
+        {
+          "line": "s.replace(pos, 2, \"35\");",
+          "note": "Replaces 2 characters at `pos` with \"35\"."
+        },
+        {
+          "line": "s.append(\" 60\");",
+          "note": "Adds \" 60\" to the end, resizing automatically."
+        },
+        {
+          "line": "s.erase(3, 3);",
+          "note": "Deletes 3 characters starting at index 3."
+        },
+        {
+          "line": "s.substr(0, 5)",
+          "note": "Returns a new 5-character substring starting at index 0."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Init",
+          "detail": "s = \"10 20 30 40 50\", len = 14."
+        },
+        {
+          "step": "2. Find & Replace",
+          "detail": "Finds \"30\" at index 6, replaces with \"35\" -> \"10 20 35 40 50\"."
+        },
+        {
+          "step": "3. Append & Erase",
+          "detail": "Append \" 60\", then erase(3,3) -> \"10 35 40 50 60\"."
+        },
+        {
+          "step": "4. Slice & Reverse",
+          "detail": "substr(0,5) is \"10 35\"; reverse gives \"06 05 04 53 01\"."
+        }
+      ],
+      "timeComplexity": "`length()` is O(1). `replace`, `erase`, `substr`, and `reverse` are O(n), and `find` is O(n * m) worst case. Space is O(1) extra for in-place ops."
+    }
   },
   "complexity": {
     "rows": [

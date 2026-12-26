@@ -138,31 +138,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <vector>\n#include <functional>\n#include <algorithm>\n#include <cmath>\n\ntemplate <typename K, typename Hash = std::hash<K>>\nclass CustomUnorderedSet {\nprivate:\n    struct Node {\n        K key;\n        Node* next;\n        Node(const K& k, Node* n) : key(k), next(n) {}\n    };\n\n    std::vector<Node*> buckets;\n    size_t elemCount;\n    float maxLoad;\n    Hash hasher;\n\n    static bool isPrime(size_t n) {\n        if (n < 2) return false;\n        if (n == 2 || n == 3) return true;\n        if (n % 2 == 0 || n % 3 == 0) return false;\n        for (size_t i = 5; i * i <= n; i += 6) {\n            if (n % i == 0 || n % (i + 2) == 0) return false;\n        }\n        return true;\n    }\n\n    static size_t nextPrime(size_t n) {\n        while (!isPrime(n)) ++n;\n        return n;\n    }\n\n    void maybeGrow() {\n        if (static_cast<float>(elemCount + 1) > maxLoad * buckets.size()) {\n            rehash(nextPrime(std::max<size_t>(buckets.size() * 2, 5)));\n        }\n    }\n\npublic:\n    explicit CustomUnorderedSet(size_t initialBuckets = 5, float ml = 1.0f)\n        : buckets(initialBuckets > 0 ? initialBuckets : 5, nullptr),\n          elemCount(0),\n          maxLoad(ml > 0.0f ? ml : 1.0f) {}\n\n    ~CustomUnorderedSet() { clear(); }\n\n    CustomUnorderedSet(const CustomUnorderedSet&) = delete;\n    CustomUnorderedSet& operator=(const CustomUnorderedSet&) = delete;\n\n    size_t size() const { return elemCount; }\n    bool empty() const { return elemCount == 0; }\n    size_t bucket_count() const { return buckets.size(); }\n    float load_factor() const {\n        return static_cast<float>(elemCount) / static_cast<float>(buckets.size());\n    }\n    float max_load_factor() const { return maxLoad; }\n    void max_load_factor(float ml) { if (ml > 0.0f) maxLoad = ml; }\n    size_t bucket(const K& key) const { return hasher(key) % buckets.size(); }\n\n    void rehash(size_t n) {\n        size_t minNeeded = static_cast<size_t>(std::ceil(static_cast<double>(elemCount) / maxLoad));\n        size_t newCap = nextPrime(std::max(n, std::max<size_t>(minNeeded, 1)));\n        if (newCap == buckets.size()) return;\n        std::vector<Node*> nextBuckets(newCap, nullptr);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nxt = curr->next;\n                size_t idx = hasher(curr->key) % newCap;\n                curr->next = nextBuckets[idx];\n                nextBuckets[idx] = curr;\n                curr = nxt;\n            }\n        }\n        buckets.swap(nextBuckets);\n    }\n\n    void reserve(size_t expected) {\n        size_t needed = static_cast<size_t>(std::ceil(static_cast<double>(expected) / maxLoad));\n        if (needed > buckets.size()) rehash(needed);\n    }\n\n    void clear() {\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nxt = curr->next;\n                delete curr;\n                curr = nxt;\n            }\n            buckets[i] = nullptr;\n        }\n        elemCount = 0;\n    }\n\n    // CREATE: returns true if inserted, false if duplicate\n    bool insert(const K& key) {\n        size_t idx = bucket(key);\n        for (Node* c = buckets[idx]; c != nullptr; c = c->next) {\n            if (c->key == key) return false;\n        }\n        maybeGrow();\n        idx = bucket(key);\n        buckets[idx] = new Node(key, buckets[idx]);\n        ++elemCount;\n        return true;\n    }\n\n    // READ\n    size_t count(const K& key) const {\n        size_t idx = bucket(key);\n        for (Node* c = buckets[idx]; c != nullptr; c = c->next) {\n            if (c->key == key) return 1;\n        }\n        return 0;\n    }\n\n    bool contains(const K& key) const { return count(key) == 1; }\n\n    // DELETE\n    size_t erase(const K& key) {\n        size_t idx = bucket(key);\n        Node* curr = buckets[idx];\n        Node* prev = nullptr;\n        while (curr != nullptr) {\n            if (curr->key == key) {\n                if (prev == nullptr) buckets[idx] = curr->next;\n                else prev->next = curr->next;\n                delete curr;\n                --elemCount;\n                return 1;\n            }\n            prev = curr;\n            curr = curr->next;\n        }\n        return 0;\n    }\n\n    // UPDATE: erase oldKey + insert newKey\n    bool update(const K& oldKey, const K& newKey) {\n        if (!contains(oldKey)) return false;\n        if (oldKey == newKey) return true;\n        if (contains(newKey)) return false;\n        erase(oldKey);\n        insert(newKey);\n        return true;\n    }\n\n    void displaySorted() const {\n        std::vector<K> vals;\n        vals.reserve(elemCount);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            for (Node* c = buckets[i]; c != nullptr; c = c->next) vals.push_back(c->key);\n        }\n        std::sort(vals.begin(), vals.end());\n        std::cout << \"{ \";\n        for (size_t i = 0; i < vals.size(); ++i) {\n            std::cout << vals[i] << (i + 1 < vals.size() ? \", \" : \" \");\n        }\n        std::cout << \"} | size=\" << elemCount << \", buckets=\" << buckets.size()\n                  << \", load=\" << load_factor() << \"\\n\";\n    }\n};\n\nint main() {\n    CustomUnorderedSet<int> us(5, 1.0f);\n\n    std::cout << \"=== CREATE ===\\n\";\n    us.insert(10);\n    us.insert(20);\n    us.insert(30);\n    us.insert(40);\n    us.insert(50);\n    std::cout << \"duplicate insert(20): \" << (us.insert(20) ? \"INSERTED\" : \"REJECTED\") << \"\\n\";\n    us.displaySorted();\n\n    std::cout << \"=== READ ===\\n\";\n    std::cout << \"contains(30): \" << (us.contains(30) ? \"true\" : \"false\")\n              << \", count(99): \" << us.count(99) << \"\\n\";\n\n    std::cout << \"=== UPDATE (30 -> 35) ===\\n\";\n    us.update(30, 35);\n    us.displaySorted();\n\n    std::cout << \"=== DELETE (20) & RESERVE(10) ===\\n\";\n    us.erase(20);\n    us.reserve(10);\n    us.displaySorted();\n    return 0;\n}",
-    "scratchOutput": "=== CREATE ===\nduplicate insert(20): REJECTED\n{ 10, 20, 30, 40, 50 } | size=5, buckets=5, load=1\n=== READ ===\ncontains(30): true, count(99): 0\n=== UPDATE (30 -> 35) ===\n{ 10, 20, 35, 40, 50 } | size=5, buckets=5, load=1\n=== DELETE (20) & RESERVE(10) ===\n{ 10, 35, 40, 50 } | size=4, buckets=11, load=0.363636",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int SIZE = 10;\n\nstruct Node {\n    int key;\n    Node* next;\n};\n\nNode* table[SIZE];\nint totalCount = 0;\n\nint hashFunc(int key) {\n    return ((key % SIZE) + SIZE) % SIZE;\n}\n\nbool contains(int key) {\n    int idx = hashFunc(key);\n    for (Node* temp = table[idx]; temp != nullptr; temp = temp->next)\n        if (temp->key == key) return true;\n    return false;\n}\n\nvoid insert(int key) {\n    if (contains(key)) {\n        cout << \"Duplicate \" << key << \" rejected\\n\";\n        return;\n    }\n    int idx = hashFunc(key);\n    table[idx] = new Node{key, table[idx]};\n    totalCount++;\n}\n\nvoid eraseKey(int key) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    Node* prev = nullptr;\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            if (prev == nullptr) table[idx] = temp->next;\n            else prev->next = temp->next;\n            delete temp;\n            totalCount--;\n            cout << \"Erased \" << key << \"\\n\";\n            return;\n        }\n        prev = temp;\n        temp = temp->next;\n    }\n    cout << key << \" not found\\n\";\n}\n\nvoid update(int oldKey, int newKey) {\n    if (!contains(oldKey) || (oldKey != newKey && contains(newKey))) {\n        cout << \"Cannot update \" << oldKey << \" -> \" << newKey << \"\\n\";\n        return;\n    }\n    eraseKey(oldKey);\n    insert(newKey);\n}\n\nvoid displayStats() {\n    double load = static_cast<double>(totalCount) / SIZE;\n    cout << \"size=\" << totalCount << \", buckets=\" << SIZE << \", load=\" << load << \"\\n\";\n    for (int i = 0; i < SIZE; i++) {\n        if (table[i] == nullptr) continue;\n        cout << \"[\" << i << \"] -> \";\n        for (Node* temp = table[i]; temp != nullptr; temp = temp->next)\n            cout << temp->key << \" \";\n        cout << \"\\n\";\n    }\n}\n\nint main() {\n    insert(10);\n    insert(20);\n    insert(32);\n    insert(45);\n    insert(20);\n    displayStats();\n    cout << \"contains(32): \" << (contains(32) ? \"Yes\" : \"No\") << \"\\n\";\n    cout << \"contains(99): \" << (contains(99) ? \"Yes\" : \"No\") << \"\\n\";\n    update(32, 37);\n    eraseKey(10);\n    eraseKey(99);\n    displayStats();\n    return 0;\n}",
+    "scratchOutput": "Duplicate 20 rejected\nsize=4, buckets=10, load=0.4\n[0] -> 20 10 \n[2] -> 32 \n[5] -> 45 \ncontains(32): Yes\ncontains(99): No\nErased 32\nErased 10\n99 not found\nsize=3, buckets=10, load=0.3\n[0] -> 20 \n[5] -> 45 \n[7] -> 37 ",
     "codeSections": [
       {
-        "title": "Bucket & Load Factor API",
-        "explanation": "Exposes `bucket_count()`, `bucket(key)`, `load_factor()`, `max_load_factor()`, `rehash()`, and `reserve()` just like `std::unordered_set`."
+        "title": "Buckets & Load Factor",
+        "explanation": "Uses `Node* table[SIZE]` (`SIZE = 10`) and `totalCount` to track `size`, `buckets`, and `load`."
       },
       {
-        "title": "Prime-Sized Rehashing",
-        "explanation": "`rehash()` computes the next prime `>= max(n, ceil(elemCount / maxLoad))` and relinks existing `Node` pointers without allocating new nodes."
+        "title": "Duplicate Rejection",
+        "explanation": "`insert` checks `contains(key)` first so duplicate elements are rejected and `totalCount` stays accurate."
       },
       {
-        "title": "Strict Uniqueness",
-        "explanation": "`insert()` returns `false` on duplicate keys; `count()` returns strictly `0` or `1`."
+        "title": "Erase-and-Insert Update",
+        "explanation": "`update(oldKey, newKey)` checks validity before calling `eraseKey` and `insert` so the key moves to its new hash bucket."
       },
       {
-        "title": "C++17 Compatible `contains()`",
-        "explanation": "Our custom class includes `.contains()` for clarity while reminding readers that STL `std::unordered_set` added `.contains()` only in C++20."
+        "title": "Bucket Traversal",
+        "explanation": "`displayStats` skips empty buckets and prints each non-empty chain clearly."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::unordered_set",
     "stlNote": "Standard C++17 `std::unordered_set<int>` demonstrating CRUD, C++17 node-handle `extract()` update, deduplication, and bucket statistics.",
-    "stlCode": "#include <iostream>\n#include <unordered_set>\n#include <vector>\n#include <algorithm>\n#include <utility>\n\nvoid printSorted(const std::unordered_set<int>& us, const char* prefix) {\n    std::vector<int> v(us.begin(), us.end());\n    std::sort(v.begin(), v.end());\n    std::cout << prefix << \"{ \";\n    for (size_t i = 0; i < v.size(); ++i) {\n        std::cout << v[i] << (i + 1 < v.size() ? \", \" : \" \");\n    }\n    std::cout << \"}\\n\";\n}\n\nint main() {\n    std::unordered_set<int> us;\n    us.reserve(10);\n\n    // CREATE\n    us.insert(10);\n    us.insert(20);\n    us.insert(30);\n    us.insert(40);\n    us.insert(50);\n    auto r = us.insert(30);\n    std::cout << \"Re-insert 30 succeeded? \" << (r.second ? \"YES\" : \"NO\") << \"\\n\";\n    printSorted(us, \"After CREATE: \");\n\n    // READ\n    std::cout << \"find(30): \" << (us.find(30) != us.end() ? \"FOUND\" : \"MISSING\")\n              << \", count(99): \" << us.count(99) << \"\\n\";\n\n    // UPDATE (erase + insert; works in all C++11/14/17 compilers including GCC 6.3)\n    // Note: On GCC 7+, us.extract(30) can also mutate and reinsert without reallocating.\n    if (us.erase(30) > 0) {\n        us.insert(35);\n    }\n    printSorted(us, \"After UPDATE (30->35): \");\n\n    // DELETE\n    us.erase(20);\n    printSorted(us, \"After DELETE (20): \");\n    std::cout << \"size=\" << us.size() << \", buckets=\" << us.bucket_count()\n              << \", load=\" << us.load_factor() << \"\\n\";\n\n    // Quick deduplication\n    std::vector<int> raw = {5, 3, 5, 1, 3, 9};\n    std::unordered_set<int> uniqueVals(raw.begin(), raw.end());\n    printSorted(uniqueVals, \"Deduplicated: \");\n    return 0;\n}",
-    "stlOutput": "Re-insert 30 succeeded? NO\nAfter CREATE: { 10, 20, 30, 40, 50 }\nfind(30): FOUND, count(99): 0\nAfter UPDATE (30->35): { 10, 20, 35, 40, 50 }\nAfter DELETE (20): { 10, 35, 40, 50 }\nsize=4, buckets=11, load=0.363636\nDeduplicated: { 1, 3, 5, 9 }",
+    "stlCode": "#include <iostream>\n#include <unordered_set>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nvoid printSorted(const unordered_set<int>& us, const char* label) {\n    vector<int> v(us.begin(), us.end());\n    sort(v.begin(), v.end());\n    cout << label << \"{ \";\n    for (int x : v) cout << x << \" \";\n    cout << \"}\\n\";\n}\n\nint main() {\n    unordered_set<int> us;\n    us.reserve(10);\n    us.insert(10);\n    us.insert(20);\n    us.insert(32);\n    us.insert(45);\n    printSorted(us, \"Set: \");\n\n    cout << \"find(32): \" << (us.find(32) != us.end() ? \"Found\" : \"Missing\") << \"\\n\";\n    if (us.erase(32)) us.insert(37);\n    us.erase(10);\n    printSorted(us, \"Updated: \");\n    cout << \"size=\" << us.size() << \", buckets=\" << us.bucket_count()\n         << \", load=\" << us.load_factor() << \"\\n\";\n\n    vector<int> raw = {5, 3, 5, 1, 3, 9};\n    unordered_set<int> uniq(raw.begin(), raw.end());\n    printSorted(uniq, \"Unique: \");\n    return 0;\n}",
+    "stlOutput": "Set: { 10 20 32 45 }\nfind(32): Found\nUpdated: { 20 37 45 }\nsize=3, buckets=11, load=0.272727\nUnique: { 1 3 5 9 }",
     "stlHighlights": [
       {
         "aspect": "C++17 `extract()`",
@@ -176,7 +176,85 @@ window.DSA_REGISTER_DS({
         "aspect": "No `.contains()` in C++17",
         "detail": "Use `find(k) != end()` or `count(k) > 0` under `-std=c++1z`."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Model `std::unordered_set` basics from scratch: unique-key buckets, duplicate rejection, membership test, update, erase, and load factor.",
+      "approach": [
+        "Maintain a fixed array of 10 linked-list heads holding only `int key`.",
+        "Guard `insert` with `contains` to keep keys unique.",
+        "Track `totalCount` so `load = totalCount / SIZE` is printed in O(1)."
+      ],
+      "explanation": [
+        {
+          "line": "if (contains(key)) { ... return; }",
+          "note": "Prevents duplicate entries and keeps `totalCount` exact."
+        },
+        {
+          "line": "if (!contains(oldKey) || (oldKey != newKey && contains(newKey)))",
+          "note": "Prevents updating a missing key or collapsing two existing keys."
+        },
+        {
+          "line": "double load = static_cast<double>(totalCount) / SIZE;",
+          "note": "Computes floating-point load factor."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 10, 20, 32, 45, 20",
+          "detail": "20 is rejected as duplicate; totalCount = 4, load = 0.4."
+        },
+        {
+          "step": "2. contains(32) & contains(99)",
+          "detail": "32 returns Yes; 99 returns No."
+        },
+        {
+          "step": "3. update(32, 37)",
+          "detail": "Erases 32 from bucket 2 and inserts 37 into bucket 7."
+        },
+        {
+          "step": "4. eraseKey(10) & eraseKey(99)",
+          "detail": "Erases 10 (totalCount = 3, load = 0.3); 99 prints not found."
+        }
+      ],
+      "timeComplexity": "Average O(1) for insert, contains, update, and erase; worst case O(n) if all keys collide. Space: O(n + SIZE)."
+    },
+    "stlGuide": {
+      "problem": "Demonstrate `std::unordered_set` CRUD, bucket stats, and one-line vector deduplication.",
+      "approach": [
+        "Use `reserve(10)` to pre-allocate buckets.",
+        "Use `find(x) != end()` for C++17 membership testing and `erase` + `insert` for updating a key.",
+        "Construct `unordered_set<int>(raw.begin(), raw.end())` to deduplicate a vector quickly."
+      ],
+      "explanation": [
+        {
+          "line": "us.find(32) != us.end()",
+          "note": "C++17-compatible membership check."
+        },
+        {
+          "line": "if (us.erase(32)) us.insert(37);",
+          "note": "Replaces key 32 with 37 cleanly without C++17 `extract()`."
+        },
+        {
+          "line": "unordered_set<int> uniq(raw.begin(), raw.end());",
+          "note": "Removes duplicates in O(n) average time."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 10, 20, 32, 45",
+          "detail": "Sorted view: { 10 20 32 45 }."
+        },
+        {
+          "step": "2. Find 32, replace 32->37, erase 10",
+          "detail": "Updated view: { 20 37 45 }, size=3."
+        },
+        {
+          "step": "3. Deduplicate {5,3,5,1,3,9}",
+          "detail": "Unique view: { 1 3 5 9 }."
+        }
+      ],
+      "timeComplexity": "Average O(1) per operation and O(n) average to deduplicate a vector; O(n log n) only for sorted printing."
+    }
   },
   "complexity": {
     "rows": [

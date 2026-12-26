@@ -132,31 +132,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <unordered_map>\n\nclass LFUCache {\nprivate:\n    struct Node {\n        int key;\n        int value;\n        int freq;\n        Node* prev;\n        Node* next;\n        Node(int k, int v, int f = 1)\n            : key(k), value(v), freq(f), prev(nullptr), next(nullptr) {}\n    };\n\n    struct DoublyLinkedList {\n        Node* head; // MRU inside this frequency bucket\n        Node* tail; // LRU inside this frequency bucket\n        int size;\n\n        DoublyLinkedList()\n            : head(new Node(-1, -1, 0)), tail(new Node(-1, -1, 0)), size(0) {\n            head->next = tail;\n            tail->prev = head;\n        }\n\n        ~DoublyLinkedList() {\n            Node* cur = head;\n            while (cur) {\n                Node* nxt = cur->next;\n                delete cur;\n                cur = nxt;\n            }\n        }\n\n        DoublyLinkedList(const DoublyLinkedList&) = delete;\n        DoublyLinkedList& operator=(const DoublyLinkedList&) = delete;\n\n        bool empty() const { return size == 0; }\n\n        void pushFront(Node* node) {\n            node->next = head->next;\n            node->prev = head;\n            head->next->prev = node;\n            head->next = node;\n            ++size;\n        }\n\n        void remove(Node* node) {\n            node->prev->next = node->next;\n            node->next->prev = node->prev;\n            node->prev = nullptr;\n            node->next = nullptr;\n            --size;\n        }\n\n        Node* popBack() {\n            if (empty()) return nullptr;\n            Node* lru = tail->prev;\n            remove(lru);\n            return lru;\n        }\n    };\n\n    int capacity;\n    int minFreq;\n    std::unordered_map<int, Node*> keyMap;\n    std::unordered_map<int, DoublyLinkedList*> freqMap;\n\n    DoublyLinkedList* getOrCreateList(int freq) {\n        auto it = freqMap.find(freq);\n        if (it == freqMap.end()) {\n            DoublyLinkedList* list = new DoublyLinkedList();\n            freqMap[freq] = list;\n            return list;\n        }\n        return it->second;\n    }\n\n    void promote(Node* node) {\n        int oldFreq = node->freq;\n        DoublyLinkedList* oldList = freqMap[oldFreq];\n        oldList->remove(node);\n        if (oldList->empty()) {\n            if (oldFreq == minFreq) {\n                ++minFreq;\n            }\n            freqMap.erase(oldFreq);\n            delete oldList;\n        }\n        ++node->freq;\n        getOrCreateList(node->freq)->pushFront(node);\n    }\n\npublic:\n    explicit LFUCache(int cap) : capacity(cap < 0 ? 0 : cap), minFreq(0) {}\n\n    ~LFUCache() {\n        for (auto it = freqMap.begin(); it != freqMap.end(); ++it) {\n            delete it->second; // frees all nodes inside each bucket + sentinels\n        }\n    }\n\n    LFUCache(const LFUCache&) = delete;\n    LFUCache& operator=(const LFUCache&) = delete;\n\n    bool empty() const { return keyMap.empty(); }\n    int size() const { return static_cast<int>(keyMap.size()); }\n\n    // READ: O(1) lookup, increments frequency & moves to MRU of next bucket\n    int get(int key) {\n        auto it = keyMap.find(key);\n        if (it == keyMap.end()) return -1;\n        Node* node = it->second;\n        promote(node);\n        return node->value;\n    }\n\n    // CREATE / UPDATE: O(1) insert or update; evicts LFU (tie-break: LRU)\n    void put(int key, int value) {\n        if (capacity == 0) return;\n\n        auto it = keyMap.find(key);\n        if (it != keyMap.end()) {\n            Node* node = it->second;\n            node->value = value;\n            promote(node);\n            return;\n        }\n\n        if (static_cast<int>(keyMap.size()) == capacity) {\n            DoublyLinkedList* minList = freqMap[minFreq];\n            Node* victim = minList->popBack();\n            keyMap.erase(victim->key);\n            delete victim;\n            if (minList->empty()) {\n                freqMap.erase(minFreq);\n                delete minList;\n            }\n        }\n\n        Node* node = new Node(key, value, 1);\n        getOrCreateList(1)->pushFront(node);\n        keyMap[key] = node;\n        minFreq = 1;\n    }\n\n    // DELETE: explicit O(1) removal\n    bool erase(int key) {\n        auto it = keyMap.find(key);\n        if (it == keyMap.end()) return false;\n        Node* node = it->second;\n        int f = node->freq;\n        DoublyLinkedList* list = freqMap[f];\n        list->remove(node);\n        keyMap.erase(it);\n        delete node;\n\n        if (list->empty()) {\n            freqMap.erase(f);\n            delete list;\n            if (keyMap.empty()) {\n                minFreq = 0;\n            } else if (f == minFreq) {\n                // Find next smallest active frequency\n                int nextMin = -1;\n                for (auto fit = freqMap.begin(); fit != freqMap.end(); ++fit) {\n                    if (nextMin == -1 || fit->first < nextMin) {\n                        nextMin = fit->first;\n                    }\n                }\n                minFreq = nextMin;\n            }\n        }\n        return true;\n    }\n\n    void display() const {\n        std::cout << \"LFU (size=\" << size() << \", minFreq=\" << minFreq << \"):\";\n        if (empty()) {\n            std::cout << \" (empty)\\n\";\n            return;\n        }\n        std::cout << \"\\n\";\n        // Print active buckets in ascending frequency order\n        for (int f = minFreq; !freqMap.empty(); ++f) {\n            auto it = freqMap.find(f);\n            if (it == freqMap.end()) {\n                if (f > minFreq + 20) break;\n                continue;\n            }\n            std::cout << \"  freq=\" << f << \": \";\n            Node* cur = it->second->head->next;\n            while (cur != it->second->tail) {\n                std::cout << \"(\" << cur->key << \":\" << cur->value << \")\";\n                cur = cur->next;\n                if (cur != it->second->tail) std::cout << \" <-> \";\n            }\n            std::cout << \"\\n\";\n        }\n    }\n};\n\nint main() {\n    LFUCache cache(3);\n    std::cout << \"Empty LFU? \" << (cache.empty() ? \"yes\" : \"no\") << \"\\n\";\n\n    // Insert 10, 20, 30 (all start at freq=1)\n    cache.put(10, 100);\n    cache.put(20, 200);\n    cache.put(30, 300);\n    cache.display();\n\n    // Access 10 twice and 20 once -> freq(10)=3, freq(20)=2, freq(30)=1\n    std::cout << \"get(10) = \" << cache.get(10) << \"\\n\";\n    std::cout << \"get(10) = \" << cache.get(10) << \"\\n\";\n    std::cout << \"get(20) = \" << cache.get(20) << \"\\n\";\n    cache.display();\n\n    // Update 30 -> value 350 (freq becomes 2; 20 and 30 tie at minFreq=2, 20 is LRU)\n    cache.put(30, 350);\n    std::cout << \"After put(30, 350):\\n\";\n    cache.display();\n\n    // Insert 40 -> evicts LFU=2 tie-break LRU (key 20)\n    cache.put(40, 400);\n    std::cout << \"After put(40, 400) [evicts 20]:\\n\";\n    cache.display();\n    std::cout << \"get(20) = \" << cache.get(20) << \" (evicted)\\n\";\n\n    // Explicit delete key 40 (minFreq updates to 2!)\n    cache.erase(40);\n    std::cout << \"After erase(40):\\n\";\n    cache.display();\n\n    return 0;\n}\n",
-    "scratchOutput": "Empty LFU? yes\nLFU (size=3, minFreq=1):\n  freq=1: (30:300) <-> (20:200) <-> (10:100)\nget(10) = 100\nget(10) = 100\nget(20) = 200\nLFU (size=3, minFreq=1):\n  freq=1: (30:300)\n  freq=2: (20:200)\n  freq=3: (10:100)\nAfter put(30, 350):\nLFU (size=3, minFreq=2):\n  freq=2: (30:350) <-> (20:200)\n  freq=3: (10:100)\nAfter put(40, 400) [evicts 20]:\nLFU (size=3, minFreq=1):\n  freq=1: (40:400)\n  freq=2: (30:350)\n  freq=3: (10:100)\nget(20) = -1 (evicted)\nAfter erase(40):\nLFU (size=2, minFreq=2):\n  freq=2: (30:350)\n  freq=3: (10:100)",
+    "scratchCode": "#include <iostream>\n#include <unordered_map>\nusing namespace std;\n\nstruct Node {\n    int key, val, freq;\n    Node* prev;\n    Node* next;\n    Node(int k, int v) : key(k), val(v), freq(1), prev(nullptr), next(nullptr) {}\n};\n\nstruct FreqList {\n    Node* head;\n    Node* tail;\n    int size = 0;\n    FreqList() {\n        head = new Node(-1, -1);\n        tail = new Node(-1, -1);\n        head->next = tail;\n        tail->prev = head;\n    }\n    void pushFront(Node* x) {\n        x->next = head->next;\n        x->prev = head;\n        head->next->prev = x;\n        head->next = x;\n        size++;\n    }\n    void unlink(Node* x) {\n        x->prev->next = x->next;\n        x->next->prev = x->prev;\n        size--;\n    }\n};\n\nint cap = 3;\nint minFreq = 0;\nunordered_map<int, Node*> nodes;\nunordered_map<int, FreqList*> freqs;\n\nFreqList* getList(int f) {\n    if (!freqs.count(f)) freqs[f] = new FreqList();\n    return freqs[f];\n}\n\nvoid promote(Node* x) {\n    int f = x->freq;\n    freqs[f]->unlink(x);\n    if (f == minFreq && freqs[f]->size == 0) minFreq++;\n    x->freq++;\n    getList(x->freq)->pushFront(x);\n}\n\nint get(int key) {\n    if (!nodes.count(key)) return -1;\n    promote(nodes[key]);\n    return nodes[key]->val;\n}\n\nvoid put(int key, int val) {\n    if (cap == 0) return;\n    if (nodes.count(key)) {\n        nodes[key]->val = val;\n        promote(nodes[key]);\n        return;\n    }\n    if ((int)nodes.size() == cap) {\n        FreqList* fl = freqs[minFreq];\n        Node* victim = fl->tail->prev;  // LRU tie-break inside minFreq\n        fl->unlink(victim);\n        nodes.erase(victim->key);\n        delete victim;\n    }\n    Node* x = new Node(key, val);\n    nodes[key] = x;\n    minFreq = 1;\n    getList(1)->pushFront(x);\n}\n\nvoid eraseKey(int key) {\n    if (!nodes.count(key)) return;\n    Node* x = nodes[key];\n    freqs[x->freq]->unlink(x);\n    nodes.erase(key);\n    delete x;\n    if (nodes.empty()) minFreq = 0;\n    else while (!freqs.count(minFreq) || freqs[minFreq]->size == 0) minFreq++;\n}\n\nvoid display() {\n    cout << \"LFU (minFreq=\" << minFreq << \"):\\n\";\n    for (int f = 1; f <= 5; f++) {\n        if (!freqs.count(f) || freqs[f]->size == 0) continue;\n        cout << \"  freq=\" << f << \": \";\n        Node* cur = freqs[f]->head->next;\n        while (cur != freqs[f]->tail) {\n            cout << \"(\" << cur->key << \":\" << cur->val << \") \";\n            cur = cur->next;\n        }\n        cout << \"\\n\";\n    }\n}\n\nint main() {\n    put(10, 100); put(20, 200); put(30, 300);\n    display();\n\n    cout << \"get(10) = \" << get(10) << \"\\n\";\n    cout << \"get(10) = \" << get(10) << \"\\n\";\n    cout << \"get(20) = \" << get(20) << \"\\n\";\n    display();\n\n    put(40, 400);  // evicts 30 (freq=1)\n    cout << \"After put(40, 400):\\n\";\n    display();\n\n    eraseKey(20);\n    cout << \"After erase(20):\\n\";\n    display();\n    return 0;\n}",
+    "scratchOutput": "LFU (minFreq=1):\n  freq=1: (30:300) (20:200) (10:100) \nget(10) = 100\nget(10) = 100\nget(20) = 200\nLFU (minFreq=1):\n  freq=1: (30:300) \n  freq=2: (20:200) \n  freq=3: (10:100) \nAfter put(40, 400):\nLFU (minFreq=1):\n  freq=1: (40:400) \n  freq=2: (20:200) \n  freq=3: (10:100) \nAfter erase(20):\nLFU (minFreq=1):\n  freq=1: (40:400) \n  freq=3: (10:100) ",
     "codeSections": [
       {
-        "title": "DoublyLinkedList bucket",
-        "explanation": "Self-contained sentinel DLL tracking `size`, supporting `O(1)` `pushFront`, `remove`, and `popBack`."
+        "title": "struct Node & struct FreqList",
+        "explanation": "Each node stores its access count `freq`; each frequency bucket is a tiny doubly linked list with sentinel `head`/`tail`."
       },
       {
-        "title": "promote(node)",
-        "explanation": "Moves `node` from `freqMap[oldFreq]` to `freqMap[oldFreq + 1]`, deletes emptied buckets, and increments `minFreq` if needed."
+        "title": "promote(x)",
+        "explanation": "Moves node `x` from `freqs[f]` to `freqs[f + 1]` and increments `minFreq` if bucket `minFreq` becomes empty."
       },
       {
-        "title": "put & get",
-        "explanation": "Enforces `capacity == 0` guard, evicts `freqMap[minFreq]->popBack()`, and resets `minFreq = 1` on new inserts."
+        "title": "get & put",
+        "explanation": "Evicts `freqs[minFreq]->tail->prev` (LRU tie-breaker among least-frequently-used items) when cache is full."
       },
       {
-        "title": "erase & ~LFUCache",
-        "explanation": "Supports explicit deletion (recomputing `minFreq` when emptied) and frees every bucket + node on destruction."
+        "title": "eraseKey",
+        "explanation": "Unlinks a key from its frequency bucket, frees memory, and repairs `minFreq` if that bucket emptied."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::list + std::unordered_map",
     "stlNote": "Pairing `std::unordered_map<int, std::list<Entry>>` with `std::unordered_map<int, std::list<Entry>::iterator>` uses `std::list::splice` to promote entries across frequency buckets with zero allocations and full RAII safety.",
-    "stlCode": "#include <iostream>\n#include <list>\n#include <unordered_map>\n\nclass LFUCacheSTL {\nprivate:\n    struct Entry {\n        int key;\n        int value;\n        int freq;\n    };\n\n    int capacity;\n    int minFreq;\n    std::unordered_map<int, std::list<Entry>::iterator> keyPos;\n    std::unordered_map<int, std::list<Entry>> freqBuckets;\n\n    void touch(std::list<Entry>::iterator it) {\n        int f = it->freq;\n        auto& nextList = freqBuckets[f + 1];\n        it->freq = f + 1;\n        nextList.splice(nextList.begin(), freqBuckets[f], it);\n        if (freqBuckets[f].empty()) {\n            freqBuckets.erase(f);\n            if (minFreq == f) ++minFreq;\n        }\n    }\n\npublic:\n    explicit LFUCacheSTL(int cap) : capacity(cap < 0 ? 0 : cap), minFreq(0) {}\n\n    int get(int key) {\n        auto it = keyPos.find(key);\n        if (it == keyPos.end()) return -1;\n        touch(it->second);\n        return it->second->value;\n    }\n\n    void put(int key, int value) {\n        if (capacity == 0) return;\n        auto it = keyPos.find(key);\n        if (it != keyPos.end()) {\n            it->second->value = value;\n            touch(it->second);\n            return;\n        }\n        if (static_cast<int>(keyPos.size()) == capacity) {\n            auto& bucket = freqBuckets[minFreq];\n            keyPos.erase(bucket.back().key);\n            bucket.pop_back();\n            if (bucket.empty()) freqBuckets.erase(minFreq);\n        }\n        auto& list1 = freqBuckets[1];\n        list1.push_front({key, value, 1});\n        keyPos[key] = list1.begin();\n        minFreq = 1;\n    }\n};\n\nint main() {\n    LFUCacheSTL cache(2);\n    cache.put(1, 10);\n    cache.put(2, 20);\n    std::cout << \"get(1) = \" << cache.get(1) << \"\\n\"; // freq(1)=2, freq(2)=1\n    cache.put(3, 30);                                  // evicts 2\n    std::cout << \"get(2) = \" << cache.get(2) << \"\\n\"; // -1\n    std::cout << \"get(3) = \" << cache.get(3) << \"\\n\"; // 30\n    cache.put(4, 40);                                  // tie at freq=2: evicts 1 (LRU)\n    std::cout << \"get(1) = \" << cache.get(1) << \"\\n\"; // -1\n    std::cout << \"get(4) = \" << cache.get(4) << \"\\n\"; // 40\n    return 0;\n}\n",
-    "stlOutput": "get(1) = 10\nget(2) = -1\nget(3) = 30\nget(1) = -1\nget(4) = 40",
+    "stlCode": "#include <iostream>\n#include <list>\n#include <unordered_map>\nusing namespace std;\n\nstruct Entry { int key, val, freq; };\nint cap = 3, minFreq = 0;\nunordered_map<int, list<Entry>> buckets;\nunordered_map<int, list<Entry>::iterator> pos;\nvoid promote(list<Entry>::iterator it) {\n    int f = it->freq;\n    buckets[f + 1].splice(buckets[f + 1].begin(), buckets[f], it);\n    it->freq++;\n    if (f == minFreq && buckets[f].empty()) minFreq++;\n}\nint get(int key) {\n    if (!pos.count(key)) return -1;\n    promote(pos[key]);\n    return pos[key]->val;\n}\nvoid put(int key, int val) {\n    if (pos.count(key)) {\n        pos[key]->val = val;\n        promote(pos[key]);\n        return;\n    }\n    if ((int)pos.size() == cap) {\n        pos.erase(buckets[minFreq].back().key);\n        buckets[minFreq].pop_back();\n    }\n    buckets[1].push_front({key, val, 1});\n    pos[key] = buckets[1].begin();\n    minFreq = 1;\n}\n\nint main() {\n    put(10, 100); put(20, 200); put(30, 300);\n    get(10); get(10); get(20);\n    put(40, 400);  // evicts 30 (freq=1)\n    cout << \"get(30) = \" << get(30) << \"\\n\";\n    cout << \"get(10) = \" << get(10) << \"\\n\";\n    cout << \"get(40) = \" << get(40) << \"\\n\";\n    return 0;\n}",
+    "stlOutput": "get(30) = -1\nget(10) = 100\nget(40) = 400",
     "stlHighlights": [
       {
         "aspect": "Cross-list splice",
@@ -170,7 +170,82 @@ window.DSA_REGISTER_DS({
         "aspect": "Compactness",
         "detail": "Under 60 lines of clean, readable C++17."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Design an `O(1)` fixed-capacity cache that evicts the Least Frequently Used key, breaking frequency ties by Least Recently Used.",
+      "approach": [
+        "Track `nodes[key] -> Node*` and `freqs[freq] -> FreqList*` (doubly linked list ordered MRU -> LRU).",
+        "Keep an integer `minFreq` pointing to the smallest non-empty frequency bucket.",
+        "Every `get` or update calls `promote(x)`: move `x` from `freq` to `freq + 1`, bumping `minFreq` if `freqs[minFreq]` empties.",
+        "On overflow in `put`, evict the LRU tail node inside `freqs[minFreq]`, then insert the new node into `freqs[1]` with `minFreq = 1`."
+      ],
+      "explanation": [
+        {
+          "line": "if (f == minFreq && freqs[f]->size == 0) minFreq++;",
+          "note": "Because `x` moved to `f + 1`, if bucket `f` was `minFreq` and is now empty, the new minimum must be `f + 1`."
+        },
+        {
+          "line": "Node* victim = fl->tail->prev;",
+          "note": "Evicting from the tail of `freqs[minFreq]` gives exact LRU tie-breaking."
+        },
+        {
+          "line": "while (!freqs.count(minFreq) || freqs[minFreq]->size == 0) minFreq++;",
+          "note": "Keeps `minFreq` valid even after erasing the last node of the minimum frequency bucket."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "put 10, 20, 30",
+          "detail": "All enter `freq=1`: `(30:300) (20:200) (10:100)`, `minFreq = 1`."
+        },
+        {
+          "step": "get(10), get(10), get(20)",
+          "detail": "`30` stays at `freq=1`, `20` moves to `freq=2`, `10` moves to `freq=3`."
+        },
+        {
+          "step": "put(40, 400)",
+          "detail": "Cache full -> evicts `30` (`minFreq=1`), inserts `40` at `freq=1`."
+        },
+        {
+          "step": "eraseKey(20)",
+          "detail": "Removes `20` from `freq=2`; `40` remains at `freq=1` so `minFreq` stays `1`."
+        }
+      ],
+      "timeComplexity": "get / put / erase: `O(1)` average | Space: `O(capacity)`"
+    },
+    "stlGuide": {
+      "problem": "Build an `O(1)` LFU Cache cleanly using `std::list::splice` and two hash maps with zero manual memory management.",
+      "approach": [
+        "Use `unordered_map<int, list<Entry>> buckets` to group entries by frequency.",
+        "Use `unordered_map<int, list<Entry>::iterator> pos` to jump directly to any key's list node.",
+        "Call `splice` in `promote` to move nodes between frequency buckets in `O(1)` without copying."
+      ],
+      "explanation": [
+        {
+          "line": "buckets[f + 1].splice(buckets[f + 1].begin(), buckets[f], it);",
+          "note": "Transfers the node directly to the front of bucket `f + 1` in `O(1)` while keeping its iterator valid."
+        },
+        {
+          "line": "if (f == minFreq && buckets[f].empty()) minFreq++;",
+          "note": "Tracks the active minimum frequency without scanning buckets."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "put 10, 20, 30",
+          "detail": "All start in `buckets[1]`."
+        },
+        {
+          "step": "get(10), get(10), get(20)",
+          "detail": "`30` remains in `buckets[1]`, `20` in `buckets[2]`, `10` in `buckets[3]`."
+        },
+        {
+          "step": "put(40, 400)",
+          "detail": "Evicts `30` -> `get(30)` returns `-1`, while `get(10)` and `get(40)` return `100` and `400`."
+        }
+      ],
+      "timeComplexity": "get / put: `O(1)` average | Space: `O(capacity)`"
+    }
   },
   "complexity": {
     "rows": [

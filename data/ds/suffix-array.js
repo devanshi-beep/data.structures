@@ -133,24 +133,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <numeric>\n#include <string>\n#include <vector>\n\nclass SuffixArray {\nprivate:\n    std::string text;\n    std::vector<int> sa;  // sorted starting indices of all suffixes\n    std::vector<int> lcp; // lcp[i] = LCP(sa[i], sa[i-1]), lcp[0] = 0\n\n    // Prefix-doubling construction in O(n log^2 n)\n    void buildSA() {\n        int n = static_cast<int>(text.size());\n        sa.resize(n);\n        if (n == 0) {\n            lcp.clear();\n            return;\n        }\n        std::vector<int> rank(n), tmp(n);\n        for (int i = 0; i < n; ++i) {\n            sa[i] = i;\n            rank[i] = static_cast<unsigned char>(text[i]);\n        }\n\n        for (int step = 1; step < n; step <<= 1) {\n            auto cmp = [&](int a, int b) {\n                if (rank[a] != rank[b]) return rank[a] < rank[b];\n                int ra = (a + step < n) ? rank[a + step] : -1;\n                int rb = (b + step < n) ? rank[b + step] : -1;\n                return ra < rb;\n            };\n            std::sort(sa.begin(), sa.end(), cmp);\n\n            tmp[sa[0]] = 0;\n            for (int i = 1; i < n; ++i) {\n                tmp[sa[i]] = tmp[sa[i - 1]] + (cmp(sa[i - 1], sa[i]) ? 1 : 0);\n            }\n            rank = tmp;\n            if (rank[sa[n - 1]] == n - 1) break; // all ranks unique\n        }\n    }\n\n    // Kasai's algorithm for LCP array in O(n)\n    void buildLCP() {\n        int n = static_cast<int>(text.size());\n        lcp.assign(n, 0);\n        if (n == 0) return;\n\n        std::vector<int> inv(n, 0);\n        for (int i = 0; i < n; ++i) {\n            inv[sa[i]] = i;\n        }\n\n        int k = 0;\n        for (int i = 0; i < n; ++i) {\n            if (inv[i] == 0) {\n                k = 0;\n                continue;\n            }\n            int j = sa[inv[i] - 1];\n            while (i + k < n && j + k < n && text[i + k] == text[j + k]) {\n                ++k;\n            }\n            lcp[inv[i]] = k;\n            if (k > 0) --k;\n        }\n    }\n\n    void rebuild() {\n        buildSA();\n        buildLCP();\n    }\n\n    int comparePrefix(int suffixPos, const std::string& pattern) const {\n        int n = static_cast<int>(text.size());\n        int m = static_cast<int>(pattern.size());\n        int len = std::min(n - suffixPos, m);\n        int cmp = text.compare(suffixPos, len, pattern, 0, len);\n        if (cmp != 0) return cmp;\n        if (len < m) return -1; // suffix shorter than pattern\n        return 0;               // suffix starts with pattern\n    }\n\npublic:\n    SuffixArray() = default;\n\n    explicit SuffixArray(const std::string& s) : text(s) {\n        rebuild();\n    }\n\n    // CREATE / SET text and rebuild SA + LCP\n    void build(const std::string& s) {\n        text = s;\n        rebuild();\n    }\n\n    // READ: binary search substring existence in O(|P| log n)\n    bool contains(const std::string& pattern) const {\n        if (pattern.empty()) return true;\n        int lo = 0, hi = static_cast<int>(sa.size()) - 1;\n        while (lo <= hi) {\n            int mid = lo + (hi - lo) / 2;\n            int cmp = comparePrefix(sa[mid], pattern);\n            if (cmp == 0) return true;\n            if (cmp < 0) lo = mid + 1;\n            else hi = mid - 1;\n        }\n        return false;\n    }\n\n    // READ: all occurrence positions (sorted by text index)\n    std::vector<int> findAll(const std::string& pattern) const {\n        std::vector<int> hits;\n        if (pattern.empty() || sa.empty()) return hits;\n\n        // Lower bound\n        int lo = 0, hi = static_cast<int>(sa.size());\n        while (lo < hi) {\n            int mid = lo + (hi - lo) / 2;\n            if (comparePrefix(sa[mid], pattern) < 0) lo = mid + 1;\n            else hi = mid;\n        }\n        int start = lo;\n\n        // Upper bound\n        lo = start;\n        hi = static_cast<int>(sa.size());\n        while (lo < hi) {\n            int mid = lo + (hi - lo) / 2;\n            if (comparePrefix(sa[mid], pattern) <= 0) lo = mid + 1;\n            else hi = mid;\n        }\n        for (int i = start; i < lo; ++i) {\n            hits.push_back(sa[i]);\n        }\n        std::sort(hits.begin(), hits.end());\n        return hits;\n    }\n\n    long long countDistinctSubstrings() const {\n        long long n = static_cast<long long>(text.size());\n        long long total = n * (n + 1) / 2;\n        long long dup = 0;\n        for (int v : lcp) dup += v;\n        return total - dup;\n    }\n\n    // UPDATE: replace first occurrence of oldSub with newSub and rebuild\n    bool replaceFirst(const std::string& oldSub, const std::string& newSub) {\n        size_t pos = text.find(oldSub);\n        if (pos == std::string::npos) return false;\n        text.replace(pos, oldSub.size(), newSub);\n        rebuild();\n        return true;\n    }\n\n    // INSERT: append text and rebuild\n    void append(const std::string& extra) {\n        text += extra;\n        rebuild();\n    }\n\n    // DELETE: remove first occurrence of sub and rebuild\n    bool deleteFirst(const std::string& sub) {\n        size_t pos = text.find(sub);\n        if (pos == std::string::npos) return false;\n        text.erase(pos, sub.size());\n        rebuild();\n        return true;\n    }\n\n    void display() const {\n        std::cout << \"Text: \\\"\" << text << \"\\\" (n=\" << text.size() << \")\\n\";\n        std::cout << \"  idx  SA[i]  LCP[i]  suffix\\n\";\n        for (size_t i = 0; i < sa.size(); ++i) {\n            std::cout << \"   \" << i << \"     \" << sa[i]\n                      << \"      \" << lcp[i]\n                      << \"      \" << text.substr(sa[i]) << \"\\n\";\n        }\n        std::cout << \"  Distinct substrings: \" << countDistinctSubstrings() << \"\\n\";\n    }\n};\n\nint main() {\n    SuffixArray sa(\"banana\");\n    sa.display();\n\n    std::cout << \"contains(\\\"nan\\\"): \" << (sa.contains(\"nan\") ? \"yes\" : \"no\") << \"\\n\";\n    std::cout << \"contains(\\\"xyz\\\"): \" << (sa.contains(\"xyz\") ? \"yes\" : \"no\") << \"\\n\";\n\n    std::vector<int> pos = sa.findAll(\"ana\");\n    std::cout << \"findAll(\\\"ana\\\"): [\";\n    for (size_t i = 0; i < pos.size(); ++i) {\n        std::cout << pos[i] << (i + 1 < pos.size() ? \", \" : \"\");\n    }\n    std::cout << \"]\\n\";\n\n    // Update: \"ana\" -> \"ona\"\n    sa.replaceFirst(\"ana\", \"ona\");\n    std::cout << \"\\nAfter replaceFirst(\\\"ana\\\", \\\"ona\\\"):\\n\";\n    std::cout << \"contains(\\\"bona\\\"): \" << (sa.contains(\"bona\") ? \"yes\" : \"no\") << \"\\n\";\n    std::cout << \"contains(\\\"bon\\\"): \" << (sa.contains(\"bon\") ? \"yes\" : \"no\") << \"\\n\";\n\n    // Delete first \"na\"\n    sa.deleteFirst(\"na\");\n    std::cout << \"After deleteFirst(\\\"na\\\"):\\n\";\n    sa.display();\n\n    return 0;\n}\n",
-    "scratchOutput": "Text: \"banana\" (n=6)\n  idx  SA[i]  LCP[i]  suffix\n   0     5      0      a\n   1     3      1      ana\n   2     1      3      anana\n   3     0      0      banana\n   4     4      0      na\n   5     2      2      nana\n  Distinct substrings: 15\ncontains(\"nan\"): yes\ncontains(\"xyz\"): no\nfindAll(\"ana\"): [1, 3]\n\nAfter replaceFirst(\"ana\", \"ona\"):\ncontains(\"bona\"): yes\ncontains(\"bon\"): yes\nAfter deleteFirst(\"na\"):\nText: \"bona\" (n=4)\n  idx  SA[i]  LCP[i]  suffix\n   0     3      0      a\n   1     0      0      bona\n   2     2      0      na\n   3     1      0      ona\n  Distinct substrings: 10",
+    "scratchCode": "#include <iostream>\n#include <string>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nstring text;\nvector<int> sa;   // suffix starting indices in sorted order\nvector<int> lcp;  // longest common prefix of adjacent suffixes\n\nbool cmpSuffix(int a, int b) {\n    return text.compare(a, text.size() - a, text, b, text.size() - b) < 0;\n}\n\nvoid buildSuffixArray(string s) {\n    text = s;\n    int n = (int)text.size();\n    sa.resize(n);\n    for (int i = 0; i < n; i++) sa[i] = i;\n    sort(sa.begin(), sa.end(), cmpSuffix);\n\n    // Kasai's O(n) LCP construction\n    vector<int> rankPos(n);\n    for (int i = 0; i < n; i++) rankPos[sa[i]] = i;\n\n    lcp.assign(n, 0);\n    int k = 0;\n    for (int i = 0; i < n; i++) {\n        if (rankPos[i] == n - 1) {\n            k = 0;\n            continue;\n        }\n        int j = sa[rankPos[i] + 1];\n        while (i + k < n && j + k < n && text[i + k] == text[j + k]) k++;\n        lcp[rankPos[i] + 1] = k;\n        if (k > 0) k--;\n    }\n}\n\nint searchPattern(string pat) {\n    int lo = 0, hi = (int)sa.size() - 1;\n    int m = (int)pat.size();\n    while (lo <= hi) {\n        int mid = (lo + hi) / 2;\n        int cmp = text.compare(sa[mid], m, pat);\n        if (cmp == 0) return sa[mid];\n        if (cmp < 0) lo = mid + 1;\n        else hi = mid - 1;\n    }\n    return -1;\n}\n\nint countDistinctSubstrings() {\n    int n = (int)text.size();\n    int total = n * (n + 1) / 2;\n    for (int x : lcp) total -= x;\n    return total;\n}\n\nvoid printTable() {\n    cout << \"Text: \\\"\" << text << \"\\\"\\n\";\n    cout << \"idx  SA  LCP  suffix\\n\";\n    for (int i = 0; i < (int)sa.size(); i++) {\n        cout << \" \" << i << \"    \" << sa[i] << \"    \" << lcp[i]\n             << \"    \" << text.substr(sa[i]) << \"\\n\";\n    }\n}\n\nint main() {\n    buildSuffixArray(\"banana\");\n    printTable();\n    cout << \"search(\\\"nan\\\") = index \" << searchPattern(\"nan\") << \"\\n\";\n    cout << \"search(\\\"xyz\\\") = index \" << searchPattern(\"xyz\") << \"\\n\";\n    cout << \"Distinct substrings = \" << countDistinctSubstrings() << \"\\n\";\n    return 0;\n}",
+    "scratchOutput": "Text: \"banana\"\nidx  SA  LCP  suffix\n 0    5    0    a\n 1    3    1    ana\n 2    1    3    anana\n 3    0    0    banana\n 4    4    0    na\n 5    2    2    nana\nsearch(\"nan\") = index 2\nsearch(\"xyz\") = index -1\nDistinct substrings = 15",
     "codeSections": [
       {
-        "title": "buildSA()",
-        "explanation": "Prefix-doubling sort using `(rank[i], rank[i + step])` with early exit when all ranks become unique."
+        "title": "cmpSuffix & buildSuffixArray",
+        "explanation": "Sorts suffix starting indices `[0..n-1]` lexicographically using a plain comparator function (no lambdas)."
       },
       {
-        "title": "buildLCP() (Kasai)",
-        "explanation": "Iterates in text order while decrementing `k` by at most `1` per step to compute all adjacent LCP values in `O(n)`."
+        "title": "Kasai's LCP array",
+        "explanation": "Computes the longest common prefix between every pair of adjacent sorted suffixes in `O(n)`."
       },
       {
-        "title": "contains & findAll",
-        "explanation": "Lower-bound and upper-bound binary search over `SA` using zero-allocation `comparePrefix`."
+        "title": "searchPattern(pat)",
+        "explanation": "Binary searches the sorted suffix array to locate any substring in `O(m log n)`."
       },
       {
-        "title": "replaceFirst / append / deleteFirst",
-        "explanation": "Applies text mutations and cleanly rebuilds `SA` and `LCP`."
+        "title": "countDistinctSubstrings",
+        "explanation": "Subtracts the sum of `lcp[]` (duplicate prefixes) from `n * (n + 1) / 2` total substrings."
       }
     ],
     "stlApplicable": false,
@@ -158,7 +158,53 @@ window.DSA_REGISTER_DS({
     "stlNote": "C++17 STL has no Suffix Array container. `std::string::find` performs a single search in `O(n·m)` worst case without building an index.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Index all suffixes of a string in sorted order so substring search and distinct-substring counting are fast using a tiny array.",
+      "approach": [
+        "Fill `sa[i] = i` for all starting indices `0..n-1` and sort with `cmpSuffix`.",
+        "Build inverse rank array `rankPos[sa[i]] = i` and run Kasai's loop to compute `lcp[]` in `O(n)`.",
+        "Binary search `sa[]` comparing the pattern against the first `m` characters at `sa[mid]`.",
+        "Count distinct substrings as `n*(n+1)/2 - sum(lcp)`."
+      ],
+      "explanation": [
+        {
+          "line": "text.compare(a, text.size()-a, text, b, text.size()-b) < 0",
+          "note": "Compares two suffixes directly without allocating temporary `substr` copies."
+        },
+        {
+          "line": "if (k > 0) k--;",
+          "note": "Key insight of Kasai's algorithm: moving to the next text position drops LCP by at most 1."
+        },
+        {
+          "line": "text.compare(sa[mid], m, pat)",
+          "note": "Checks only the first `m` characters of the suffix at `sa[mid]` during binary search."
+        },
+        {
+          "line": "int total = n * (n + 1) / 2; for (int x : lcp) total -= x;",
+          "note": "Every LCP entry counts prefixes already seen in the previous sorted suffix."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "sort suffixes of \"banana\"",
+          "detail": "`SA = [5, 3, 1, 0, 4, 2]` corresponding to `a, ana, anana, banana, na, nana`."
+        },
+        {
+          "step": "Kasai LCP",
+          "detail": "`LCP = [0, 1, 3, 0, 0, 2]` (sum = `6`)."
+        },
+        {
+          "step": "search(\"nan\")",
+          "detail": "Binary search matches suffix at `sa[5] = 2` (`\"nana\"`)."
+        },
+        {
+          "step": "distinct substrings",
+          "detail": "`6*7/2 - 6 = 21 - 6 = 15`."
+        }
+      ],
+      "timeComplexity": "Build (simple sort): `O(n^2 log n)` | LCP (Kasai): `O(n)` | Pattern Search: `O(m log n)` | Space: `O(n)`"
+    }
   },
   "complexity": {
     "rows": [

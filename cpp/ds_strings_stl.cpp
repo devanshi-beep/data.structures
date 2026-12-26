@@ -1,33 +1,29 @@
 #include <iostream>
 #include <string>
+#include <algorithm>
+using namespace std;
 
 int main() {
-    std::string s;
-    const char* tokens[] = {"10", " 20", " 30", " 40", " 50"};
-    for (const char* t : tokens) {
-        s.append(t);
-    }
-    std::cout << "After Insert \"" << s << "\" (len=" << s.size() << ")\n";
+    string s = "10 20 30 40 50";
+    cout << "Initial: " << s << " (len=" << s.length() << ")\n";
 
-    // Read & Search
-    std::cout << "Read index 6: '" << s.at(6) << "'\n";
-    std::size_t pos30 = s.find("30");
-    if (pos30 != std::string::npos) {
-        std::cout << "Search \"30\": index " << pos30 << "\n";
+    size_t pos = s.find("30");
+    if (pos != string::npos) {
+        cout << "Found \"30\" at index " << pos << "\n";
+        s.replace(pos, 2, "35");
     }
+    cout << "After replace: " << s << "\n";
 
-    // Update 30 -> 35
-    if (pos30 != std::string::npos) {
-        s.replace(pos30, 2, "35");
-    }
-    std::cout << "After Update 30->35 \"" << s << "\" (len=" << s.size() << ")\n";
+    s.append(" 60");
+    cout << "After append: " << s << "\n";
 
-    // Delete "20 "
-    std::size_t pos20 = s.find("20 ");
-    if (pos20 != std::string::npos) {
-        s.erase(pos20, 3);
-    }
-    std::cout << "Final \"" << s << "\" (len=" << s.size() << ")\n";
+    s.erase(3, 3);
+    cout << "After erase: " << s << "\n";
+
+    cout << "Slice(0, 5): " << s.substr(0, 5) << "\n";
+
+    reverse(s.begin(), s.end());
+    cout << "After reverse: " << s << "\n";
 
     return 0;
 }

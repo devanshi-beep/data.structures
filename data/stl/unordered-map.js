@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **forward iterators** only (`begin`/`end`, `cbegin`/`cend`). Rehashing invalidates all iterators, while pointers/references to existing key-value pairs stay valid. Erasing invalidates only the erased element's iterator.",
   "traversal": "Supports range-based `for (const auto& kv : um)` (using `kv.first`, `kv.second`) and forward iterator loops. Iteration order is arbitrary—copy to a `std::vector` and sort when deterministic output is required.",
-  "code": "#include <iostream>\n#include <unordered_map>\n#include <string>\n#include <vector>\n#include <algorithm>\n\nvoid printSorted(const std::unordered_map<std::string, int>& um, const char* label) {\n    std::vector<std::pair<std::string, int>> items(um.begin(), um.end());\n    std::sort(items.begin(), items.end());\n    std::cout << label << \" (size=\" << items.size() << \"): {\";\n    for (std::size_t i = 0; i < items.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << items[i].first << \":\" << items[i].second;\n    }\n    std::cout << \"}\\n\";\n}\n\nint main() {\n    // Declaration and initialization\n    std::unordered_map<std::string, int> counts = {\n        {\"banana\", 2},\n        {\"apple\", 5}\n    };\n    counts.reserve(16); // avoid rehashing during bulk inserts\n    printSorted(counts, \"Init (sorted display)\");\n\n    // CREATE\n    counts[\"cherry\"] = 4;\n    counts.emplace(\"date\", 1);\n    auto res = counts.insert(std::make_pair(\"apple\", 99)); // ignored, key exists\n    std::cout << \"Duplicate insert apple ok=\" << (res.second ? \"true\" : \"false\") << \"\\n\";\n    printSorted(counts, \"After create\");\n\n    // READ & SEARCH (safe: find / at / count)\n    auto it = counts.find(\"banana\");\n    if (it != counts.end()) {\n        std::cout << \"find(banana)=\" << it->second << \", at(apple)=\" << counts.at(\"apple\") << \"\\n\";\n    }\n    std::cout << \"count(mango)=\" << counts.count(\"mango\") << \"\\n\";\n\n    // UPDATE\n    counts[\"banana\"] += 3; // 2 -> 5\n    counts.at(\"date\") = 7;\n    printSorted(counts, \"After update\");\n\n    // DELETE\n    counts.erase(\"date\");\n    for (auto cur = counts.begin(); cur != counts.end(); ) {\n        if (cur->second < 5) {\n            cur = counts.erase(cur);\n        } else {\n            ++cur;\n        }\n    }\n    printSorted(counts, \"After delete (<5)\");\n\n    // Classic interview demo: Two Sum in O(N)\n    std::vector<int> nums = {2, 7, 11, 15};\n    int target = 9;\n    std::unordered_map<int, int> seen; // value -> index\n    for (int i = 0; i < static_cast<int>(nums.size()); ++i) {\n        int need = target - nums[i];\n        auto f = seen.find(need);\n        if (f != seen.end()) {\n            std::cout << \"Two Sum indices: [\" << f->second << \", \" << i << \"]\\n\";\n            break;\n        }\n        seen[nums[i]] = i;\n    }\n\n    // Frequency counter & subarray sum equals k\n    std::vector<int> arr = {1, 2, 3, -2, 2, 1};\n    int k = 3, prefix = 0, ways = 0;\n    std::unordered_map<int, int> prefCount;\n    prefCount[0] = 1;\n    for (int x : arr) {\n        prefix += x;\n        auto p = prefCount.find(prefix - k);\n        if (p != prefCount.end()) ways += p->second;\n        prefCount[prefix]++;\n    }\n    std::cout << \"Subarrays summing to \" << k << \": \" << ways << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "Init (sorted display) (size=2): {apple:5, banana:2}\nDuplicate insert apple ok=false\nAfter create (size=4): {apple:5, banana:2, cherry:4, date:1}\nfind(banana)=2, at(apple)=5\ncount(mango)=0\nAfter update (size=4): {apple:5, banana:5, cherry:4, date:7}\nAfter delete (<5) (size=2): {apple:5, banana:5}\nTwo Sum indices: [0, 1]\nSubarrays summing to 3: 5",
+  "code": "#include <iostream>\n#include <unordered_map>\n#include <string>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    // 1. Declare a hash map\n    unordered_map<string, int> um;\n\n    // 2. Create (insert key-value pairs)\n    um[\"banana\"] = 2;\n    um[\"apple\"] = 5;\n    um.insert(make_pair(\"cherry\", 4));\n\n    // 3. Read and search safely with find/count\n    auto it = um.find(\"banana\");\n    if (it != um.end()) cout << \"banana: \" << it->second << \"\\n\";\n    cout << \"count(mango): \" << um.count(\"mango\") << \"\\n\";\n\n    // 4. Update existing value\n    um[\"banana\"] = 8;\n\n    // 5. Delete by key\n    um.erase(\"cherry\");\n\n    // 6. Traverse (sort pairs for deterministic output)\n    vector<pair<string, int>> items(um.begin(), um.end());\n    sort(items.begin(), items.end());\n    cout << \"Unordered map (sorted): \";\n    for (auto p : items) cout << p.first << \":\" << p.second << \" \";\n    cout << \"\\n\";\n    return 0;\n}\n",
+  "output": "banana: 2\ncount(mango): 0\nUnordered map (sorted): apple:5 banana:8 ",
+  "codeGuide": {
+    "problem": "Demonstrate average O(1) dictionary create, safe lookup, update, delete, and deterministic printing using `std::unordered_map`.",
+    "approach": [
+      "Insert `banana`, `apple`, and `cherry` entries into `unordered_map<string, int>`.",
+      "Use `find(\"banana\")` and `count(\"mango\")` to read without creating unwanted keys.",
+      "Update `banana` to `8`, erase `cherry`, then sort a vector copy before printing."
+    ],
+    "explanation": [
+      {
+        "line": "um[\"banana\"] = 2; um.insert(make_pair(\"cherry\", 4));",
+        "note": "`[]` inserts or updates; `insert` only adds if the key is absent."
+      },
+      {
+        "line": "auto it = um.find(\"banana\");",
+        "note": "Safe lookup—unlike `um[\"missing\"]`, `find` does not insert a default `0`."
+      },
+      {
+        "line": "um[\"banana\"] = 8;",
+        "note": "Overwrites the value associated with `\"banana\"`."
+      },
+      {
+        "line": "um.erase(\"cherry\");",
+        "note": "Deletes the key-value pair for `\"cherry\"`."
+      },
+      {
+        "line": "vector<pair<string, int>> items(um.begin(), um.end());",
+        "note": "Copies pairs into a vector and sorts them for predictable output."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "Map stores `{apple:5, banana:2, cherry:4}`."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`find(\"banana\")` returns `2`; `count(\"mango\")` is `0`."
+      },
+      {
+        "step": "3. Update & Delete",
+        "detail": "`banana` becomes `8`, `cherry` is erased."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "Sorted output is `apple:5 banana:8`."
+      }
+    ],
+    "timeComplexity": "`insert`, `[]`, `find`, `count`, and `erase` are **average O(1)** (worst-case **O(N)** on hash collisions)."
+  },
   "methods": [
     {
       "name": "operator[](key)",

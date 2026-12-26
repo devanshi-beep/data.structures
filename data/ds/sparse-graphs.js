@@ -140,24 +140,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iomanip>\n#include <iostream>\n#include <queue>\n#include <stack>\n#include <unordered_map>\n#include <unordered_set>\n#include <vector>\n\nclass SparseGraph {\nprivate:\n    std::unordered_map<int, std::vector<int>> adj;\n    bool directed;\n\npublic:\n    explicit SparseGraph(bool isDirected = true) : directed(isDirected) {}\n\n    std::size_t vertexCount() const { return adj.size(); }\n\n    std::size_t edgeCount() const {\n        std::size_t total = 0;\n        for (std::unordered_map<int, std::vector<int>>::const_iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            total += it->second.size();\n        }\n        return directed ? total : total / 2;\n    }\n\n    // Density = E / (V * (V - 1)) for directed, or 2E / (V * (V - 1)) for undirected\n    double density() const {\n        std::size_t v = adj.size();\n        if (v < 2) return 0.0;\n        double e = static_cast<double>(edgeCount());\n        double maxE = static_cast<double>(v) * static_cast<double>(v - 1);\n        return directed ? (e / maxE) : ((2.0 * e) / maxE);\n    }\n\n    // CREATE: add vertex\n    bool addVertex(int v) {\n        if (adj.find(v) != adj.end()) return false;\n        adj[v] = std::vector<int>();\n        return true;\n    }\n\n    // CREATE: add edge\n    bool addEdge(int u, int v) {\n        if (adj.find(u) == adj.end() || adj.find(v) == adj.end()) return false;\n        std::vector<int>& nu = adj[u];\n        if (std::find(nu.begin(), nu.end(), v) != nu.end()) return false;\n        nu.push_back(v);\n        if (!directed && u != v) {\n            adj[v].push_back(u);\n        }\n        return true;\n    }\n\n    // READ: query vertex / edge\n    bool hasVertex(int v) const { return adj.find(v) != adj.end(); }\n\n    bool hasEdge(int u, int v) const {\n        std::unordered_map<int, std::vector<int>>::const_iterator it = adj.find(u);\n        if (it == adj.end()) return false;\n        return std::find(it->second.begin(), it->second.end(), v) != it->second.end();\n    }\n\n    // READ: BFS traversal\n    std::vector<int> bfs(int start) const {\n        std::vector<int> order;\n        if (adj.find(start) == adj.end()) return order;\n        std::unordered_set<int> visited;\n        std::queue<int> q;\n        visited.insert(start);\n        q.push(start);\n        while (!q.empty()) {\n            int curr = q.front();\n            q.pop();\n            order.push_back(curr);\n            std::vector<int> nbrs = adj.find(curr)->second;\n            std::sort(nbrs.begin(), nbrs.end());\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                if (visited.insert(nbrs[i]).second) {\n                    q.push(nbrs[i]);\n                }\n            }\n        }\n        return order;\n    }\n\n    // READ: Iterative DFS traversal\n    std::vector<int> dfs(int start) const {\n        std::vector<int> order;\n        if (adj.find(start) == adj.end()) return order;\n        std::unordered_set<int> visited;\n        std::stack<int> st;\n        st.push(start);\n        while (!st.empty()) {\n            int curr = st.top();\n            st.pop();\n            if (!visited.insert(curr).second) continue;\n            order.push_back(curr);\n            std::vector<int> nbrs = adj.find(curr)->second;\n            std::sort(nbrs.rbegin(), nbrs.rend()); // push reverse for sorted visit order\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                if (visited.find(nbrs[i]) == visited.end()) {\n                    st.push(nbrs[i]);\n                }\n            }\n        }\n        return order;\n    }\n\n    // UPDATE: rename vertex oldVal -> newVal\n    bool updateVertex(int oldVal, int newVal) {\n        if (adj.find(oldVal) == adj.end() || adj.find(newVal) != adj.end()) return false;\n        std::vector<int> outgoing = adj[oldVal];\n        adj.erase(oldVal);\n        adj[newVal] = outgoing;\n        for (std::unordered_map<int, std::vector<int>>::iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            std::vector<int>& nbrs = it->second;\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                if (nbrs[i] == oldVal) nbrs[i] = newVal;\n            }\n        }\n        return true;\n    }\n\n    // DELETE: remove edge\n    bool removeEdge(int u, int v) {\n        std::unordered_map<int, std::vector<int>>::iterator it = adj.find(u);\n        if (it == adj.end()) return false;\n        std::vector<int>& nu = it->second;\n        std::vector<int>::iterator pos = std::find(nu.begin(), nu.end(), v);\n        if (pos == nu.end()) return false;\n        nu.erase(pos);\n        if (!directed && u != v) {\n            std::vector<int>& nv = adj[v];\n            nv.erase(std::remove(nv.begin(), nv.end(), u), nv.end());\n        }\n        return true;\n    }\n\n    // DELETE: remove vertex and all incident edges\n    bool removeVertex(int v) {\n        if (adj.find(v) == adj.end()) return false;\n        adj.erase(v);\n        for (std::unordered_map<int, std::vector<int>>::iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            std::vector<int>& nbrs = it->second;\n            nbrs.erase(std::remove(nbrs.begin(), nbrs.end(), v), nbrs.end());\n        }\n        return true;\n    }\n\n    void display() const {\n        if (adj.empty()) {\n            std::cout << \"  (empty sparse graph)\\n\";\n            return;\n        }\n        std::vector<int> keys;\n        for (std::unordered_map<int, std::vector<int>>::const_iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            keys.push_back(it->first);\n        }\n        std::sort(keys.begin(), keys.end());\n        for (std::size_t i = 0; i < keys.size(); ++i) {\n            int u = keys[i];\n            std::vector<int> nbrs = adj.find(u)->second;\n            std::sort(nbrs.begin(), nbrs.end());\n            std::cout << \"  \" << u << \" -> [\";\n            for (std::size_t j = 0; j < nbrs.size(); ++j) {\n                if (j > 0) std::cout << \", \";\n                std::cout << nbrs[j];\n            }\n            std::cout << \"]\\n\";\n        }\n        std::cout << std::fixed << std::setprecision(3)\n                  << \"  V=\" << vertexCount() << \", E=\" << edgeCount()\n                  << \", Density=\" << density() << \"\\n\";\n    }\n};\n\nvoid printVec(const char* label, const std::vector<int>& v) {\n    std::cout << \"  \" << label << \": \";\n    for (std::size_t i = 0; i < v.size(); ++i) {\n        if (i > 0) std::cout << \" -> \";\n        std::cout << v[i];\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    SparseGraph g(true);\n    std::cout << \"=== Sparse Graph (Adjacency List) CRUD Demo ===\\n\";\n    std::cout << \"Step 1 (Empty): V=\" << g.vertexCount() << \", E=\" << g.edgeCount()\n              << \", Density=\" << g.density() << \"\\n\";\n\n    // Step 2: Insert vertices 10..50 and only 4 edges (sparse: E << V*(V-1))\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);\n    g.addEdge(10, 20);\n    g.addEdge(10, 30);\n    g.addEdge(30, 40);\n    g.addEdge(40, 50);\n\n    std::cout << \"\\nStep 2 (After Inserts):\\n\";\n    g.display();\n\n    // Step 3: Read / Search / Traversals\n    std::cout << \"\\nStep 3 (Read & Traversals):\\n\";\n    std::cout << \"  hasEdge(10, 30): \" << (g.hasEdge(10, 30) ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"  hasEdge(20, 50): \" << (g.hasEdge(20, 50) ? \"true\" : \"false\") << \"\\n\";\n    printVec(\"BFS(10)\", g.bfs(10));\n    printVec(\"DFS(10)\", g.dfs(10));\n\n    // Step 4: Update vertex 30 -> 35\n    g.updateVertex(30, 35);\n    std::cout << \"\\nStep 4 (After Update 30 -> 35):\\n\";\n    g.display();\n\n    // Step 5: Delete vertex 20\n    g.removeVertex(20);\n    std::cout << \"\\nStep 5 (After Delete 20):\\n\";\n    g.display();\n\n    // Step 6: Final traversals\n    std::cout << \"\\nStep 6 (Final):\\n\";\n    printVec(\"BFS(10)\", g.bfs(10));\n    return 0;\n}\n",
-    "scratchOutput": "=== Sparse Graph (Adjacency List) CRUD Demo ===\nStep 1 (Empty): V=0, E=0, Density=0\n\nStep 2 (After Inserts):\n  10 -> [20, 30]\n  20 -> []\n  30 -> [40]\n  40 -> [50]\n  50 -> []\n  V=5, E=4, Density=0.200\n\nStep 3 (Read & Traversals):\n  hasEdge(10, 30): true\n  hasEdge(20, 50): false\n  BFS(10): 10 -> 20 -> 30 -> 40 -> 50\n  DFS(10): 10 -> 20 -> 30 -> 40 -> 50\n\nStep 4 (After Update 30 -> 35):\n  10 -> [20, 35]\n  20 -> []\n  35 -> [40]\n  40 -> [50]\n  50 -> []\n  V=5, E=4, Density=0.200\n\nStep 5 (After Delete 20):\n  10 -> [35]\n  35 -> [40]\n  40 -> [50]\n  50 -> []\n  V=4, E=3, Density=0.250\n\nStep 6 (Final):\n  BFS(10): 10 -> 35 -> 40 -> 50",
+    "scratchCode": "#include <iostream>\n#include <vector>\n#include <queue>\n#include <iomanip>\nusing namespace std;\n\nconst int MAXN = 10;\nvector<int> adj[MAXN];\n\nbool hasEdge(int u, int v) {\n    for (int i = 0; i < (int)adj[u].size(); i++) {\n        if (adj[u][i] == v) return true;\n    }\n    return false;\n}\n\nvoid addEdge(int u, int v) {\n    if (u == v || hasEdge(u, v)) return;\n    adj[u].push_back(v);\n    adj[v].push_back(u);\n}\n\nvoid removeEdge(int u, int v) {\n    for (int i = 0; i < (int)adj[u].size(); i++) {\n        if (adj[u][i] == v) {\n            adj[u].erase(adj[u].begin() + i);\n            break;\n        }\n    }\n    for (int i = 0; i < (int)adj[v].size(); i++) {\n        if (adj[v][i] == u) {\n            adj[v].erase(adj[v].begin() + i);\n            break;\n        }\n    }\n}\n\nint countEdges(int n) {\n    int total = 0;\n    for (int i = 0; i < n; i++) total += (int)adj[i].size();\n    return total / 2;\n}\n\ndouble density(int n) {\n    if (n < 2) return 0.0;\n    return (2.0 * countEdges(n)) / (n * (n - 1));\n}\n\nvoid bfs(int start) {\n    bool visited[MAXN] = {false};\n    queue<int> q;\n    visited[start] = true;\n    q.push(start);\n\n    cout << \"BFS from \" << start << \": \";\n    while (!q.empty()) {\n        int u = q.front();\n        q.pop();\n        cout << u << \" \";\n        for (int i = 0; i < (int)adj[u].size(); i++) {\n            int v = adj[u][i];\n            if (!visited[v]) {\n                visited[v] = true;\n                q.push(v);\n            }\n        }\n    }\n    cout << endl;\n}\n\nvoid printGraph(int n) {\n    for (int u = 0; u < n; u++) {\n        cout << \"  \" << u << \" -> \";\n        for (int i = 0; i < (int)adj[u].size(); i++) cout << adj[u][i] << \" \";\n        cout << endl;\n    }\n}\n\nint main() {\n    int n = 6;\n    addEdge(0, 1);\n    addEdge(0, 2);\n    addEdge(1, 3);\n    addEdge(2, 4);\n    addEdge(4, 5);\n\n    cout << \"Sparse Graph Adjacency List:\" << endl;\n    printGraph(n);\n    cout << fixed << setprecision(3);\n    cout << \"Edges: \" << countEdges(n) << \", Density: \" << density(n) << endl;\n\n    bfs(0);\n\n    removeEdge(2, 4);\n    cout << \"After removing edge (2, 4), Edges: \" << countEdges(n)\n         << \", Density: \" << density(n) << endl;\n    return 0;\n}",
+    "scratchOutput": "Sparse Graph Adjacency List:\n  0 -> 1 2 \n  1 -> 0 3 \n  2 -> 0 4 \n  3 -> 1 \n  4 -> 2 5 \n  5 -> 4 \nEdges: 5, Density: 0.333\nBFS from 0: 0 1 2 3 4 5 \nAfter removing edge (2, 4), Edges: 4, Density: 0.267",
     "codeSections": [
       {
-        "title": "density()",
-        "explanation": "Computes `E / (V*(V-1))` for directed graphs and `2E / (V*(V-1))` for undirected graphs, guarding `V < 2` to avoid division by zero."
+        "title": "adj[MAXN] & addEdge/removeEdge",
+        "explanation": "Stores only existing neighbors per vertex, keeping memory proportional to `V + E`."
       },
       {
-        "title": "addVertex & addEdge",
-        "explanation": "Maintains unique vertices and prevents duplicate edges inside each adjacency vector. Handles both directed and undirected modes."
+        "title": "countEdges & density",
+        "explanation": "Computes undirected graph density `2E / (V*(V-1))`, confirming the graph is sparse."
       },
       {
-        "title": "bfs(start) & dfs(start)",
-        "explanation": "Iterative BFS (queue) and DFS (stack) over only existing outgoing edges, avoiding quadratic scans of absent pairs."
+        "title": "bfs(start)",
+        "explanation": "Traverses only actual neighbors of each vertex without scanning empty pairs."
       },
       {
-        "title": "updateVertex & removeVertex",
-        "explanation": "Updates or removes vertex labels cleanly across all adjacency lists so no dangling neighbor IDs remain."
+        "title": "printGraph(n)",
+        "explanation": "Prints each vertex followed by its list of connected neighbors."
       }
     ],
     "stlApplicable": false,
@@ -165,7 +165,49 @@ window.DSA_REGISTER_DS({
     "stlNote": "C++17 STL provides no single graph class. Sparse graphs are canonically built using `std::vector<std::vector<int>>` (for dense `0..V-1` vertex IDs) or `std::unordered_map<int, std::vector<int>>` (for arbitrary vertex IDs).",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Represent an undirected sparse graph (few edges compared to V^2) without wasting memory, measure its density, and run BFS.",
+      "approach": [
+        "Maintain a vector of neighbors `adj[u]` for every vertex `u`.",
+        "For undirected edges, push `v` into `adj[u]` and `u` into `adj[v]` (skip duplicates and self-loops).",
+        "Calculate density as `2E / (V*(V-1))` where `E` is half the sum of all adjacency list lengths.",
+        "Use a queue and `visited[]` array for BFS, looping only over existing neighbors."
+      ],
+      "explanation": [
+        {
+          "line": "vector<int> adj[MAXN];",
+          "note": "Adjacency list uses O(V + E) memory instead of O(V^2)."
+        },
+        {
+          "line": "return total / 2;",
+          "note": "Each undirected edge appears twice across the adjacency lists."
+        },
+        {
+          "line": "return (2.0 * countEdges(n)) / (n * (n - 1));",
+          "note": "Undirected density compares `E` to the max possible `V*(V-1)/2` edges."
+        },
+        {
+          "line": "for (int i = 0; i < (int)adj[u].size(); i++)",
+          "note": "BFS skips non-edges completely, running fast on sparse graphs."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Add 5 edges on 6 nodes",
+          "detail": "Max edges = 6*5/2 = 15. With 5 edges, density = 10/30 = 0.333."
+        },
+        {
+          "step": "BFS from 0",
+          "detail": "Queue visits 0 -> neighbors 1, 2 -> then 3 (from 1), 4 (from 2) -> then 5 (from 4)."
+        },
+        {
+          "step": "Remove (2, 4)",
+          "detail": "Erases 4 from `adj[2]` and 2 from `adj[4]`. Edges drop to 4, density = 8/30 = 0.267."
+        }
+      ],
+      "timeComplexity": "Space: O(V + E). Add/remove/check edge: O(deg(u)). BFS: O(V + E)."
+    }
   },
   "complexity": {
     "rows": [

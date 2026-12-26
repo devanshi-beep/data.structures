@@ -1,77 +1,36 @@
 #include <iostream>
 #include <stack>
-#include <vector>
-#include <deque>
-#include <string>
-
-bool isBalanced(const std::string& expr) {
-    std::stack<char> st;
-    for (char ch : expr) {
-        if (ch == '(' || ch == '[' || ch == '{') {
-            st.push(ch);
-        } else if (ch == ')' || ch == ']' || ch == '}') {
-            if (st.empty()) return false;
-            char top = st.top();
-            st.pop();
-            if ((ch == ')' && top != '(') ||
-                (ch == ']' && top != '[') ||
-                (ch == '}' && top != '{')) {
-                return false;
-            }
-        }
-    }
-    return st.empty();
-}
+using namespace std;
 
 int main() {
-    // Declaration and initialization
-    std::stack<int> st;
-    std::stack<int, std::vector<int>> vecStack; // faster contiguous backing
-    std::deque<int> seed = {10, 20};
-    std::stack<int> fromDeque(seed); // 20 is on top
-    std::cout << "fromDeque top=" << fromDeque.top() << "\n";
+    // 1. Declare a LIFO stack
+    stack<int> st;
 
-    // CREATE
+    // 2. Create (push onto top)
     st.push(10);
     st.push(20);
-    st.emplace(30);
-    vecStack.push(100);
-    std::cout << "After create: size=" << st.size() << ", top=" << st.top() << "\n";
+    st.push(30);
 
-    // READ
-    std::cout << "empty=" << (st.empty() ? "true" : "false")
-              << ", top=" << st.top() << ", vecStack.top()=" << vecStack.top() << "\n";
+    // 3. Read top and size
+    cout << "Top: " << st.top() << ", Size: " << st.size() << "\n";
 
-    // UPDATE top element in place
+    // 4. Update top element
     st.top() = 35;
-    std::cout << "After update top: " << st.top() << "\n";
+    cout << "Updated top: " << st.top() << "\n";
 
-    // SEARCH (non-destructive via copy)
-    int target = 20;
+    // 5. Delete top element (pop)
+    st.pop(); // removes 35
+
+    // 6. Search and traverse (pop from a copy, LIFO order)
+    stack<int> temp = st;
     bool found = false;
-    std::stack<int> tmp = st;
-    while (!tmp.empty()) {
-        if (tmp.top() == target) { found = true; break; }
-        tmp.pop();
+    cout << "Stack (top to bottom): ";
+    while (!temp.empty()) {
+        if (temp.top() == 10) found = true;
+        cout << temp.top() << " ";
+        temp.pop();
     }
-    std::cout << "Search " << target << ": " << (found ? "found" : "not found") << "\n";
-
-    // DELETE: pop() returns void, always read top() first
-    int popped = st.top();
-    st.pop();
-    std::cout << "Popped " << popped << ", new top=" << st.top() << "\n";
-
-    // TRAVERSAL (destructive drain of remaining items)
-    std::cout << "Drain remaining (LIFO): ";
-    while (!st.empty()) {
-        std::cout << st.top() << " ";
-        st.pop();
-    }
-    std::cout << "(size=" << st.size() << ")\n";
-
-    // Classic interview use: balanced parentheses
-    std::cout << "'({[]})' balanced: " << (isBalanced("({[]})") ? "true" : "false") << "\n";
-    std::cout << "'([)]' balanced: " << (isBalanced("([)]") ? "true" : "false") << "\n";
+    cout << "\nFound 10: " << (found ? "yes" : "no") << "\n";
 
     return 0;
 }

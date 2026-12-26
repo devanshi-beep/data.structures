@@ -138,31 +138,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <cstddef>\n#include <iostream>\n#include <stdexcept>\n#include <utility>\n\n// Doubly Linked List supporting O(1) head/tail ops, O(1) unlink, and reverse traversal.\nclass DoublyLinkedList {\nprivate:\n    struct Node {\n        int data;\n        Node* prev;\n        Node* next;\n        Node(int val, Node* p = nullptr, Node* n = nullptr)\n            : data(val), prev(p), next(n) {}\n    };\n\n    Node* head;\n    Node* tail;\n    std::size_t sz;\n\n    // Helper: pick closer end (head or tail) to reach index in <= sz/2 hops\n    Node* nodeAt(std::size_t index) const {\n        if (index >= sz) {\n            throw std::out_of_range(\"Index out of bounds\");\n        }\n        if (index < sz / 2) {\n            Node* curr = head;\n            for (std::size_t i = 0; i < index; ++i) {\n                curr = curr->next;\n            }\n            return curr;\n        } else {\n            Node* curr = tail;\n            for (std::size_t i = sz - 1; i > index; --i) {\n                curr = curr->prev;\n            }\n            return curr;\n        }\n    }\n\n    // Helper: O(1) unlink any valid node belonging to this list\n    void unlinkAndDelete(Node* node) {\n        if (node->prev != nullptr) {\n            node->prev->next = node->next;\n        } else {\n            head = node->next;\n        }\n        if (node->next != nullptr) {\n            node->next->prev = node->prev;\n        } else {\n            tail = node->prev;\n        }\n        delete node;\n        --sz;\n    }\n\npublic:\n    DoublyLinkedList() : head(nullptr), tail(nullptr), sz(0) {}\n\n    DoublyLinkedList(const DoublyLinkedList& other)\n        : head(nullptr), tail(nullptr), sz(0) {\n        for (Node* curr = other.head; curr != nullptr; curr = curr->next) {\n            insertTail(curr->data);\n        }\n    }\n\n    DoublyLinkedList& operator=(const DoublyLinkedList& other) {\n        if (this == &other) {\n            return *this;\n        }\n        DoublyLinkedList temp(other);\n        std::swap(head, temp.head);\n        std::swap(tail, temp.tail);\n        std::swap(sz, temp.sz);\n        return *this;\n    }\n\n    ~DoublyLinkedList() {\n        clear();\n    }\n\n    void clear() {\n        Node* curr = head;\n        while (curr != nullptr) {\n            Node* nextNode = curr->next;\n            delete curr;\n            curr = nextNode;\n        }\n        head = nullptr;\n        tail = nullptr;\n        sz = 0;\n    }\n\n    // CREATE / populate from array\n    void create(const int* values, std::size_t count) {\n        clear();\n        for (std::size_t i = 0; i < count; ++i) {\n            insertTail(values[i]);\n        }\n    }\n\n    // INSERT at head (O(1))\n    void insertHead(int value) {\n        Node* node = new Node(value, nullptr, head);\n        if (head != nullptr) {\n            head->prev = node;\n        } else {\n            tail = node;\n        }\n        head = node;\n        ++sz;\n    }\n\n    // INSERT at tail (O(1))\n    void insertTail(int value) {\n        Node* node = new Node(value, tail, nullptr);\n        if (tail != nullptr) {\n            tail->next = node;\n        } else {\n            head = node;\n        }\n        tail = node;\n        ++sz;\n    }\n\n    // READ at index (O(n), traverses from nearer end)\n    int read(std::size_t index) const {\n        return nodeAt(index)->data;\n    }\n\n    // SEARCH first occurrence returning index or -1 (O(n))\n    int search(int target) const {\n        Node* curr = head;\n        std::size_t idx = 0;\n        while (curr != nullptr) {\n            if (curr->data == target) {\n                return static_cast<int>(idx);\n            }\n            curr = curr->next;\n            ++idx;\n        }\n        return -1;\n    }\n\n    // UPDATE value at index\n    void update(std::size_t index, int newValue) {\n        nodeAt(index)->data = newValue;\n    }\n\n    // UPDATE first occurrence of oldValue\n    bool updateValue(int oldValue, int newValue) {\n        for (Node* curr = head; curr != nullptr; curr = curr->next) {\n            if (curr->data == oldValue) {\n                curr->data = newValue;\n                return true;\n            }\n        }\n        return false;\n    }\n\n    // DELETE first occurrence (O(n) search + O(1) unlink)\n    bool deleteElement(int target) {\n        for (Node* curr = head; curr != nullptr; curr = curr->next) {\n            if (curr->data == target) {\n                unlinkAndDelete(curr);\n                return true;\n            }\n        }\n        return false;\n    }\n\n    std::size_t size() const { return sz; }\n\n    void display(const char* label = \"DLL\") const {\n        std::cout << label << \" (fwd): \";\n        for (Node* curr = head; curr != nullptr; curr = curr->next) {\n            std::cout << curr->data;\n            if (curr->next != nullptr) std::cout << \" <-> \";\n        }\n        std::cout << \" (size=\" << sz << \")\\n\";\n    }\n\n    void displayReverse(const char* label = \"DLL\") const {\n        std::cout << label << \" (rev): \";\n        for (Node* curr = tail; curr != nullptr; curr = curr->prev) {\n            std::cout << curr->data;\n            if (curr->prev != nullptr) std::cout << \" <-> \";\n        }\n        std::cout << \" (size=\" << sz << \")\\n\";\n    }\n};\n\nint main() {\n    DoublyLinkedList list;\n    list.display(\"Initial\");\n\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int v : vals) {\n        list.insertTail(v);\n    }\n    list.display(\"After Insert\");\n\n    std::cout << \"Read index 2: \" << list.read(2) << \"\\n\";\n    std::cout << \"Search 40: index \" << list.search(40) << \"\\n\";\n\n    list.updateValue(30, 35);\n    list.display(\"After Update 30->35\");\n\n    list.deleteElement(20);\n    list.display(\"Final\");\n    list.displayReverse(\"Final\");\n    return 0;\n}\n",
-    "scratchOutput": "Initial (fwd):  (size=0)\nAfter Insert (fwd): 10 <-> 20 <-> 30 <-> 40 <-> 50 (size=5)\nRead index 2: 30\nSearch 40: index 3\nAfter Update 30->35 (fwd): 10 <-> 20 <-> 35 <-> 40 <-> 50 (size=5)\nFinal (fwd): 10 <-> 35 <-> 40 <-> 50 (size=4)\nFinal (rev): 50 <-> 40 <-> 35 <-> 10 (size=4)",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nstruct Node {\n    int data;\n    Node* prev;\n    Node* next;\n};\n\nNode* createNode(int val) {\n    Node* n = new Node;\n    n->data = val;\n    n->prev = nullptr;\n    n->next = nullptr;\n    return n;\n}\n\nvoid displayForward(Node* head) {\n    for (Node* c = head; c; c = c->next) cout << c->data << \" <-> \";\n    cout << \"NULL\\n\";\n}\n\nvoid displayBackward(Node* head) {\n    if (!head) { cout << \"NULL\\n\"; return; }\n    Node* tail = head;\n    while (tail->next) tail = tail->next;\n    for (Node* c = tail; c; c = c->prev) cout << c->data << \" <-> \";\n    cout << \"NULL\\n\";\n}\n\nvoid insertBegin(Node* &head, int val) {\n    Node* n = createNode(val);\n    n->next = head;\n    if (head) head->prev = n;\n    head = n;\n}\n\nvoid insertEnd(Node* &head, int val) {\n    if (!head) { insertBegin(head, val); return; }\n    Node* curr = head;\n    while (curr->next) curr = curr->next;\n    Node* n = createNode(val);\n    curr->next = n;\n    n->prev = curr;\n}\n\nvoid insertAtPos(Node* &head, int pos, int val) {\n    if (pos <= 1) { insertBegin(head, val); return; }\n    Node* curr = head;\n    for (int i = 1; i < pos - 1 && curr; i++) curr = curr->next;\n    if (!curr) { cout << \"Invalid position\\n\"; return; }\n    Node* n = createNode(val);\n    n->next = curr->next;\n    n->prev = curr;\n    if (curr->next) curr->next->prev = n;\n    curr->next = n;\n}\n\nvoid deleteBegin(Node* &head) {\n    if (!head) return;\n    Node* temp = head;\n    head = head->next;\n    if (head) head->prev = nullptr;\n    delete temp;\n}\n\nvoid deleteEnd(Node* &head) {\n    if (!head) return;\n    if (!head->next) { delete head; head = nullptr; return; }\n    Node* curr = head;\n    while (curr->next) curr = curr->next;\n    curr->prev->next = nullptr;\n    delete curr;\n}\n\nvoid deleteAtPos(Node* &head, int pos) {\n    if (!head || pos < 1) { cout << \"Invalid position\\n\"; return; }\n    if (pos == 1) { deleteBegin(head); return; }\n    Node* curr = head;\n    for (int i = 1; i < pos && curr; i++) curr = curr->next;\n    if (!curr) { cout << \"Invalid position\\n\"; return; }\n    curr->prev->next = curr->next;\n    if (curr->next) curr->next->prev = curr->prev;\n    delete curr;\n}\n\nint search(Node* head, int key) {\n    int pos = 1;\n    for (Node* c = head; c; c = c->next, pos++) if (c->data == key) return pos;\n    return -1;\n}\n\nvoid update(Node* head, int pos, int val) {\n    Node* c = head;\n    for (int i = 1; i < pos && c; i++) c = c->next;\n    if (!c || pos < 1) { cout << \"Invalid position\\n\"; return; }\n    c->data = val;\n}\n\nvoid freeList(Node* &head) {\n    while (head) deleteBegin(head);\n}\n\nint main() {\n    Node* head = nullptr;\n    for (int x = 10; x <= 50; x += 10) insertEnd(head, x);\n    cout << \"Forward: \"; displayForward(head);\n\n    insertBegin(head, 5);\n    insertAtPos(head, 3, 15);\n    cout << \"After inserts: \"; displayForward(head);\n    cout << \"Search 40 -> pos \" << search(head, 40) << \"\\n\";\n    update(head, 4, 25);\n    deleteBegin(head);\n    deleteEnd(head);\n    deleteAtPos(head, 2);\n\n    cout << \"Final Forward: \"; displayForward(head);\n    cout << \"Final Backward: \"; displayBackward(head);\n    freeList(head);\n    return 0;\n}",
+    "scratchOutput": "Forward: 10 <-> 20 <-> 30 <-> 40 <-> 50 <-> NULL\nAfter inserts: 5 <-> 10 <-> 15 <-> 20 <-> 30 <-> 40 <-> 50 <-> NULL\nSearch 40 -> pos 6\nFinal Forward: 10 <-> 25 <-> 30 <-> 40 <-> NULL\nFinal Backward: 40 <-> 30 <-> 25 <-> 10 <-> NULL",
     "codeSections": [
       {
-        "title": "Bidirectional nodeAt() Lookup",
-        "explanation": "Traverses forward from `head` when `index < sz / 2` and backward from `tail` otherwise, cutting worst-case hops in half."
+        "title": "Node with Prev & Next",
+        "explanation": "Each `Node` stores `data`, `prev`, and `next`. Having `prev` lets `displayBackward()` walk from the tail back to `head`."
       },
       {
-        "title": "Unified O(1) unlinkAndDelete()",
-        "explanation": "Handles all 4 pointer cases (head, tail, middle, single-node) cleanly in one helper without scanning for `prev`."
+        "title": "Doubly Linked Insertions",
+        "explanation": "`insertBegin`, `insertEnd`, and `insertAtPos` update **both** `next` and `prev` pointers carefully, checking for `nullptr` at the ends."
       },
       {
-        "title": "Symmetric Insertions",
-        "explanation": "`insertHead()` and `insertTail()` both execute in strictly `O(1)` while maintaining `head->prev == nullptr` and `tail->next == nullptr`."
+        "title": "Doubly Linked Deletions",
+        "explanation": "Because every node knows its `prev` neighbor, `deleteAtPos()` and `deleteEnd()` unlink `curr` directly via `curr->prev->next`."
       },
       {
-        "title": "Copy-and-Swap Rule of Three",
-        "explanation": "Builds a deep copy in `temp` and swaps `{head, tail, sz}` to prevent leaks or partial corruption."
+        "title": "Search, Update & Cleanup",
+        "explanation": "`search()` returns the 1-based position, `update()` modifies `c->data`, and `freeList()` frees every node cleanly."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::list<T>",
     "stlNote": "`std::list<T>` (in `<list>`) is C++'s standard doubly linked list with `O(1)` `size()` (since C++11), bidirectional iterators, `O(1)` `splice()`, and iterator stability across insertions and unrelated erasures.",
-    "stlCode": "#include <algorithm>\n#include <iostream>\n#include <list>\n\nint main() {\n    std::list<int> lst;\n\n    // Insert 10, 20, 30, 40, 50 at back in O(1) each\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int v : vals) {\n        lst.push_back(v);\n    }\n\n    auto display = [&](const char* label) {\n        std::cout << label << \" (fwd): \";\n        for (auto it = lst.begin(); it != lst.end(); ++it) {\n            if (it != lst.begin()) std::cout << \" <-> \";\n            std::cout << *it;\n        }\n        std::cout << \" (size=\" << lst.size() << \")\\n\";\n    };\n\n    display(\"After Insert\");\n\n    // Read index 2 & Search 40\n    std::cout << \"Read index 2: \" << *std::next(lst.begin(), 2) << \"\\n\";\n    auto found = std::find(lst.begin(), lst.end(), 40);\n    if (found != lst.end()) {\n        std::cout << \"Search 40: index \" << std::distance(lst.begin(), found) << \"\\n\";\n    }\n\n    // Update 30 -> 35\n    std::replace(lst.begin(), lst.end(), 30, 35);\n    display(\"After Update 30->35\");\n\n    // Delete 20 (erase is O(1) once iterator is found)\n    auto del = std::find(lst.begin(), lst.end(), 20);\n    if (del != lst.end()) {\n        lst.erase(del);\n    }\n    display(\"Final\");\n\n    // Reverse traversal via reverse iterators\n    std::cout << \"Final (rev): \";\n    for (auto rit = lst.rbegin(); rit != lst.rend(); ++rit) {\n        if (rit != lst.rbegin()) std::cout << \" <-> \";\n        std::cout << *rit;\n    }\n    std::cout << \"\\n\";\n\n    return 0;\n}\n",
-    "stlOutput": "After Insert (fwd): 10 <-> 20 <-> 30 <-> 40 <-> 50 (size=5)\nRead index 2: 30\nSearch 40: index 3\nAfter Update 30->35 (fwd): 10 <-> 20 <-> 35 <-> 40 <-> 50 (size=5)\nFinal (fwd): 10 <-> 35 <-> 40 <-> 50 (size=4)\nFinal (rev): 50 <-> 40 <-> 35 <-> 10",
+    "stlCode": "#include <iostream>\n#include <list>\nusing namespace std;\n\nint main() {\n    list<int> lst = {10, 20, 30, 40, 50};\n\n    lst.push_front(5);\n    lst.push_back(60);\n    cout << \"After pushes: \";\n    for (int x : lst) cout << x << \" <-> \";\n    cout << \"NULL\\n\";\n\n    lst.pop_front();\n    lst.pop_back();\n    lst.remove(30);\n\n    cout << \"Forward: \";\n    for (int x : lst) cout << x << \" <-> \";\n    cout << \"NULL\\n\";\n\n    cout << \"Backward: \";\n    for (auto it = lst.rbegin(); it != lst.rend(); ++it) cout << *it << \" <-> \";\n    cout << \"NULL\\n\";\n\n    return 0;\n}",
+    "stlOutput": "After pushes: 5 <-> 10 <-> 20 <-> 30 <-> 40 <-> 50 <-> 60 <-> NULL\nForward: 10 <-> 20 <-> 40 <-> 50 <-> NULL\nBackward: 50 <-> 40 <-> 20 <-> 10 <-> NULL",
     "stlHighlights": [
       {
         "aspect": "Declaration",
@@ -184,7 +184,105 @@ window.DSA_REGISTER_DS({
         "aspect": "Own sort() Method",
         "detail": "`std::sort` requires random-access iterators; call `lst.sort()` instead (uses `O(n log n)` merge sort)."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a doubly linked list supporting forward/backward traversal, insert (begin/end/position), delete (begin/end/position), search, and update.",
+      "approach": [
+        "Define `struct Node { int data; Node* prev; Node* next; };`.",
+        "On every insert or delete, update both `next` and `prev` links and guard against `nullptr`.",
+        "Use 1-based positions for `insertAtPos`, `deleteAtPos`, `search`, and `update`, and free all nodes at the end."
+      ],
+      "explanation": [
+        {
+          "line": "if (head) head->prev = n;",
+          "note": "Sets the old head's back pointer to the new head."
+        },
+        {
+          "line": "if (curr->next) curr->next->prev = n;",
+          "note": "Updates the following node's `prev` link when inserting in the middle."
+        },
+        {
+          "line": "curr->prev->next = curr->next;",
+          "note": "Bypasses `curr` from the left side during deletion."
+        },
+        {
+          "line": "if (curr->next) curr->next->prev = curr->prev;",
+          "note": "Bypasses `curr` from the right side during deletion."
+        },
+        {
+          "line": "for (Node* c = tail; c; c = c->prev)",
+          "note": "Traverses backward using `prev` pointers."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Build 10..50",
+          "detail": "10 <-> 20 <-> 30 <-> 40 <-> 50 <-> NULL."
+        },
+        {
+          "step": "2. Inserts",
+          "detail": "insertBegin(5) and insertAtPos(3, 15) -> 5 <-> 10 <-> 15 <-> 20 <-> 30 <-> 40 <-> 50 <-> NULL."
+        },
+        {
+          "step": "3. Search & Update",
+          "detail": "40 found at pos 6; update pos 4 (20) to 25."
+        },
+        {
+          "step": "4. Deletes",
+          "detail": "deleteBegin removes 5, deleteEnd removes 50, deleteAtPos(2) removes 15."
+        },
+        {
+          "step": "5. Final List",
+          "detail": "Forward: 10 <-> 25 <-> 30 <-> 40 <-> NULL; Backward: 40 <-> 30 <-> 25 <-> 10 <-> NULL."
+        }
+      ],
+      "timeComplexity": "`insertBegin` and `deleteBegin` are O(1) (and tail ops are O(1) if a tail pointer is kept). Position ops, `search`, `update`, and traversals take O(n). Extra space is O(1)."
+    },
+    "stlGuide": {
+      "problem": "Use `std::list` as C++'s standard doubly linked list with O(1) endpoint edits and bidirectional iteration.",
+      "approach": [
+        "Initialize `list<int> lst = {10, 20, 30, 40, 50}`.",
+        "Edit both ends in O(1) with `push_front`, `push_back`, `pop_front`, and `pop_back`.",
+        "Remove matching values with `remove()` and print backward using `rbegin()`/`rend()`."
+      ],
+      "explanation": [
+        {
+          "line": "lst.push_front(5); lst.push_back(60);",
+          "note": "Adds nodes at either end in O(1)."
+        },
+        {
+          "line": "lst.pop_front(); lst.pop_back();",
+          "note": "Deletes head and tail nodes in O(1)."
+        },
+        {
+          "line": "lst.remove(30);",
+          "note": "Deletes every node with value 30."
+        },
+        {
+          "line": "for (auto it = lst.rbegin(); it != lst.rend(); ++it)",
+          "note": "Iterates from tail to head using reverse iterators."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Init & Push",
+          "detail": "5 <-> 10 <-> 20 <-> 30 <-> 40 <-> 50 <-> 60 <-> NULL."
+        },
+        {
+          "step": "2. Pop Ends",
+          "detail": "Removes 5 and 60 -> 10 <-> 20 <-> 30 <-> 40 <-> 50 <-> NULL."
+        },
+        {
+          "step": "3. Remove(30)",
+          "detail": "Forward: 10 <-> 20 <-> 40 <-> 50 <-> NULL."
+        },
+        {
+          "step": "4. Backward",
+          "detail": "50 <-> 40 <-> 20 <-> 10 <-> NULL."
+        }
+      ],
+      "timeComplexity": "Front/back pushes and pops are O(1). `remove` and forward/backward traversals take O(n) time and O(1) extra space."
+    }
   },
   "complexity": {
     "rows": [

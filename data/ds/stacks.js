@@ -143,27 +143,27 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <stdexcept>\n\nclass Stack {\nprivate:\n    int* data;\n    int topIdx;   // -1 when empty\n    int cap;\n\n    void grow() {\n        int newCap = cap * 2;\n        int* next = new int[newCap];\n        for (int i = 0; i <= topIdx; ++i) {\n            next[i] = data[i];\n        }\n        delete[] data;\n        data = next;\n        cap = newCap;\n    }\n\npublic:\n    explicit Stack(int initialCap = 4)\n        : data(nullptr), topIdx(-1), cap(initialCap > 0 ? initialCap : 4) {\n        data = new int[cap];\n    }\n\n    Stack(const Stack&) = delete;\n    Stack& operator=(const Stack&) = delete;\n\n    ~Stack() {\n        delete[] data;\n    }\n\n    bool empty() const { return topIdx == -1; }\n    int size() const { return topIdx + 1; }\n    int capacity() const { return cap; }\n\n    // CREATE: Push onto top - O(1) amortized\n    void push(int val) {\n        if (topIdx + 1 == cap) {\n            grow();\n        }\n        data[++topIdx] = val;\n    }\n\n    // READ: Peek top element - O(1)\n    int top() const {\n        if (empty()) {\n            throw std::underflow_error(\"top(): stack is empty\");\n        }\n        return data[topIdx];\n    }\n\n    // DELETE: Pop top element - O(1)\n    int pop() {\n        if (empty()) {\n            throw std::underflow_error(\"pop(): stack is empty\");\n        }\n        return data[topIdx--];\n    }\n\n    // --- Auxiliary CRUD helpers preserving LIFO discipline (O(n) time & space) ---\n\n    // READ: Distance from top (0 = top), or -1 if not found - O(n)\n    int searchFromTop(int target) {\n        Stack temp(cap);\n        int dist = 0;\n        int found = -1;\n\n        while (!empty()) {\n            int val = pop();\n            temp.push(val);\n            if (val == target && found == -1) {\n                found = dist;\n                break;\n            }\n            ++dist;\n        }\n        while (!temp.empty()) {\n            push(temp.pop());\n        }\n        return found;\n    }\n\n    // UPDATE: Replace top occurrence matching oldVal -> newVal - O(n)\n    bool updateValue(int oldVal, int newVal) {\n        Stack temp(cap);\n        bool updated = false;\n\n        while (!empty()) {\n            int val = pop();\n            if (val == oldVal && !updated) {\n                temp.push(newVal);\n                updated = true;\n                break;\n            }\n            temp.push(val);\n        }\n        while (!temp.empty()) {\n            push(temp.pop());\n        }\n        return updated;\n    }\n\n    // DELETE: Remove first (top-most) occurrence matching val - O(n)\n    bool deleteValue(int target) {\n        Stack temp(cap);\n        bool removed = false;\n\n        while (!empty()) {\n            int val = pop();\n            if (val == target && !removed) {\n                removed = true;\n                break;\n            }\n            temp.push(val);\n        }\n        while (!temp.empty()) {\n            push(temp.pop());\n        }\n        return removed;\n    }\n\n    // READ: Display from bottom to top without losing elements\n    void display() const {\n        if (empty()) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        std::cout << \"[bottom] \";\n        for (int i = 0; i <= topIdx; ++i) {\n            std::cout << data[i];\n            if (i < topIdx) std::cout << \" | \";\n        }\n        std::cout << \" [top=\" << data[topIdx] << \", size=\" << size() << \"]\\n\";\n    }\n};\n\nint main() {\n    Stack st;\n\n    std::cout << \"Initial: \";\n    st.display();\n\n    // CREATE: push 10..50 (triggers dynamic resize from cap=4 -> cap=8)\n    st.push(10);\n    st.push(20);\n    st.push(30);\n    st.push(40);\n    st.push(50);\n    std::cout << \"After push(10..50): \";\n    st.display();\n    std::cout << \"Capacity after resize: \" << st.capacity() << \"\\n\";\n\n    // READ\n    std::cout << \"top() -> \" << st.top() << \"\\n\";\n    std::cout << \"searchFromTop(30) -> distance \" << st.searchFromTop(30) << \"\\n\";\n    std::cout << \"searchFromTop(99) -> \" << st.searchFromTop(99) << \"\\n\";\n\n    // UPDATE (via temporary stack, preserving LIFO order)\n    st.updateValue(30, 35);\n    std::cout << \"After updateValue(30, 35): \";\n    st.display();\n\n    // DELETE (arbitrary element via temporary stack)\n    st.deleteValue(20);\n    std::cout << \"After deleteValue(20): \";\n    st.display();\n\n    // Native O(1) pop\n    int popped = st.pop();\n    std::cout << \"pop() -> \" << popped << \", remaining: \";\n    st.display();\n\n    // Underflow protection check\n    Stack emptySt;\n    try {\n        emptySt.pop();\n    } catch (const std::underflow_error& e) {\n        std::cout << \"Caught underflow: \" << e.what() << \"\\n\";\n    }\n\n    return 0;\n}\n",
-    "scratchOutput": "Initial: [empty]\nAfter push(10..50): [bottom] 10 | 20 | 30 | 40 | 50 [top=50, size=5]\nCapacity after resize: 8\ntop() -> 50\nsearchFromTop(30) -> distance 2\nsearchFromTop(99) -> -1\nAfter updateValue(30, 35): [bottom] 10 | 20 | 35 | 40 | 50 [top=50, size=5]\nAfter deleteValue(20): [bottom] 10 | 35 | 40 | 50 [top=50, size=4]\npop() -> 50, remaining: [bottom] 10 | 35 | 40 [top=40, size=3]\nCaught underflow: pop(): stack is empty",
+    "scratchCode": "#include <iostream>\n#include <string>\nusing namespace std;\n\nconst int MAX = 5;\nint arr[MAX];\nint top = -1;\n\nvoid push(int x) {\n    if (top == MAX - 1) {\n        cout << \"Stack Overflow! Cannot push \" << x << endl;\n        return;\n    }\n    top++;\n    arr[top] = x;\n    cout << \"Pushed: \" << x << endl;\n}\n\nvoid pop() {\n    if (top == -1) {\n        cout << \"Stack Underflow! Stack is empty\" << endl;\n        return;\n    }\n    cout << \"Popped: \" << arr[top] << endl;\n    top--;\n}\n\nvoid peek() {\n    if (top == -1) {\n        cout << \"Stack is empty\" << endl;\n        return;\n    }\n    cout << \"Top element: \" << arr[top] << endl;\n}\n\nvoid display() {\n    if (top == -1) {\n        cout << \"Stack is empty\" << endl;\n        return;\n    }\n    cout << \"Stack (top to bottom): \";\n    for (int i = top; i >= 0; i--)\n        cout << arr[i] << \" \";\n    cout << endl;\n}\n\nbool isBalanced(string s) {\n    char st[100];\n    int t = -1;\n    for (int i = 0; i < (int)s.length(); i++) {\n        char c = s[i];\n        if (c == '(' || c == '{' || c == '[') {\n            st[++t] = c;\n        } else if (c == ')' || c == '}' || c == ']') {\n            if (t == -1) return false;\n            char open = st[t--];\n            if ((c == ')' && open != '(') ||\n                (c == '}' && open != '{') ||\n                (c == ']' && open != '['))\n                return false;\n        }\n    }\n    return t == -1;\n}\n\nint main() {\n    push(10);\n    push(20);\n    push(30);\n    push(40);\n    push(50);\n    push(60);\n    display();\n    peek();\n    pop();\n    pop();\n    display();\n    cout << \"{[()]} balanced? \" << (isBalanced(\"{[()]}\") ? \"Yes\" : \"No\") << endl;\n    cout << \"([)]   balanced? \" << (isBalanced(\"([)]\") ? \"Yes\" : \"No\") << endl;\n    return 0;\n}",
+    "scratchOutput": "Pushed: 10\nPushed: 20\nPushed: 30\nPushed: 40\nPushed: 50\nStack Overflow! Cannot push 60\nStack (top to bottom): 50 40 30 20 10 \nTop element: 50\nPopped: 50\nPopped: 40\nStack (top to bottom): 30 20 10 \n{[()]} balanced? Yes\n([)]   balanced? No",
     "codeSections": [
       {
-        "title": "Dynamic Array + Doubling grow()",
-        "explanation": "Starts with capacity 4 and doubles whenever `topIdx + 1 == cap`, demonstrating exact reallocation behavior (`cap=4 -> 8` on the 5th push)."
+        "title": "Fixed Array & top Index",
+        "explanation": "Uses `int arr[MAX]` with `top = -1` to represent an empty stack. `top == MAX - 1` means full."
       },
       {
-        "title": "Guarded pop() & top()",
-        "explanation": "Throws `std::underflow_error` on empty access instead of reading out-of-bounds memory like `data[-1]`."
+        "title": "push, pop, peek & display",
+        "explanation": "`push()` increments `top` after checking overflow. `pop()` reads `arr[top]` and decrements `top` after checking underflow. `display()` walks from `top` down to `0`."
       },
       {
-        "title": "Auxiliary-Stack CRUD Helpers",
-        "explanation": "`searchFromTop`, `updateValue`, and `deleteValue` honor strict LIFO access by only calling `push()`/`pop()`, unloading to `temp` and restoring exact order."
+        "title": "Balanced Parentheses Application",
+        "explanation": "`isBalanced()` pushes opening brackets onto a small char stack and checks that every closing bracket matches the most recent opening bracket."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::stack<T>",
     "stlNote": "Defined in `<stack>`, `std::stack<T>` is a **container adapter** wrapping `std::deque<T>` by default (you can substitute `std::vector<T>` or `std::list<T>` as the second template parameter). Notice `pop()` returns `void` in C++ STL for exception safety — always call `top()` before `pop()`!",
-    "stlCode": "#include <iostream>\n#include <stack>\n#include <vector>\n\nvoid printStack(std::stack<int> st) {\n    // Passed by value so the caller's stack is preserved\n    if (st.empty()) {\n        std::cout << \"[empty]\\n\";\n        return;\n    }\n    std::vector<int> items;\n    while (!st.empty()) {\n        items.push_back(st.top());\n        st.pop();\n    }\n    std::cout << \"[bottom] \";\n    for (int i = static_cast<int>(items.size()) - 1; i >= 0; --i) {\n        std::cout << items[i];\n        if (i > 0) std::cout << \" | \";\n    }\n    std::cout << \" [top=\" << items.front() << \", size=\" << items.size() << \"]\\n\";\n}\n\nbool updateStackValue(std::stack<int>& st, int oldVal, int newVal) {\n    std::stack<int> temp;\n    bool updated = false;\n    while (!st.empty()) {\n        int val = st.top();\n        st.pop();\n        if (val == oldVal && !updated) {\n            temp.push(newVal);\n            updated = true;\n            break;\n        }\n        temp.push(val);\n    }\n    while (!temp.empty()) {\n        st.push(temp.top());\n        temp.pop();\n    }\n    return updated;\n}\n\nbool deleteStackValue(std::stack<int>& st, int target) {\n    std::stack<int> temp;\n    bool removed = false;\n    while (!st.empty()) {\n        int val = st.top();\n        st.pop();\n        if (val == target && !removed) {\n            removed = true;\n            break;\n        }\n        temp.push(val);\n    }\n    while (!temp.empty()) {\n        st.push(temp.top());\n        temp.pop();\n    }\n    return removed;\n}\n\nint main() {\n    std::stack<int> st;\n\n    // CREATE\n    for (int x : {10, 20, 30, 40, 50}) {\n        st.push(x);\n    }\n    std::cout << \"After push(10..50): \";\n    printStack(st);\n\n    // READ\n    std::cout << \"top() -> \" << st.top() << \", size() -> \" << st.size() << \"\\n\";\n\n    // UPDATE (using auxiliary stack)\n    updateStackValue(st, 30, 35);\n    std::cout << \"After update(30 -> 35): \";\n    printStack(st);\n\n    // DELETE (arbitrary element using auxiliary stack)\n    deleteStackValue(st, 20);\n    std::cout << \"After delete(20): \";\n    printStack(st);\n\n    // Native O(1) pop\n    st.pop();\n    std::cout << \"After pop(): \";\n    printStack(st);\n\n    // Underlying container note: std::stack<int> defaults to std::deque<int>\n    std::stack<int, std::vector<int>> vecStack;\n    vecStack.emplace(100);\n    vecStack.emplace(200);\n    std::cout << \"vector-backed stack top() -> \" << vecStack.top() << \"\\n\";\n\n    return 0;\n}\n",
-    "stlOutput": "After push(10..50): [bottom] 10 | 20 | 30 | 40 | 50 [top=50, size=5]\ntop() -> 50, size() -> 5\nAfter update(30 -> 35): [bottom] 10 | 20 | 35 | 40 | 50 [top=50, size=5]\nAfter delete(20): [bottom] 10 | 35 | 40 | 50 [top=50, size=4]\nAfter pop(): [bottom] 10 | 35 | 40 [top=40, size=3]\nvector-backed stack top() -> 200",
+    "stlCode": "#include <iostream>\n#include <stack>\n#include <string>\nusing namespace std;\n\nint main() {\n    stack<int> st;\n    st.push(10);\n    st.push(20);\n    st.push(30);\n\n    cout << \"Size: \" << st.size() << endl;\n    cout << \"Top: \" << st.top() << endl;\n\n    cout << \"Popping: \";\n    while (!st.empty()) {\n        cout << st.top() << \" \";\n        st.pop();\n    }\n    cout << endl;\n\n    string s = \"HELLO\";\n    stack<char> cs;\n    for (int i = 0; i < (int)s.length(); i++)\n        cs.push(s[i]);\n\n    cout << \"Reversed: \";\n    while (!cs.empty()) {\n        cout << cs.top();\n        cs.pop();\n    }\n    cout << endl;\n    return 0;\n}",
+    "stlOutput": "Size: 3\nTop: 30\nPopping: 30 20 10 \nReversed: OLLEH",
     "stlHighlights": [
       {
         "aspect": "Header & Default Backing",
@@ -181,7 +181,90 @@ window.DSA_REGISTER_DS({
         "aspect": "`emplace(args...)`",
         "detail": "Constructs the top element in-place without creating a temporary copy."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement an array-based Stack (push, pop, peek, display) with overflow/underflow checks, plus a balanced parentheses checker.",
+      "approach": [
+        "Maintain an array `arr[MAX]` and index `top` initialized to `-1`.",
+        "On `push`, check `top == MAX - 1` (overflow), increment `top`, and store `x`.",
+        "On `pop`, check `top == -1` (underflow), print `arr[top]`, and decrement `top`.",
+        "For balanced parentheses, push opening brackets and match closing brackets against the top of a char stack."
+      ],
+      "explanation": [
+        {
+          "line": "if (top == MAX - 1)",
+          "note": "Prevents writing past the end of the fixed-size array (stack overflow)."
+        },
+        {
+          "line": "if (top == -1)",
+          "note": "Prevents popping or peeking from an empty stack (stack underflow)."
+        },
+        {
+          "line": "for (int i = top; i >= 0; i--)",
+          "note": "Prints elements in LIFO order from top to bottom."
+        },
+        {
+          "line": "return t == -1;",
+          "note": "The expression is balanced only if no unmatched opening brackets remain."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Push 10, 20, 30, 40, 50",
+          "detail": "`top` moves from `-1` to `4`; array holds `[10, 20, 30, 40, 50]`."
+        },
+        {
+          "step": "Push 60",
+          "detail": "`top == 4 == MAX - 1`, so overflow is reported."
+        },
+        {
+          "step": "Pop twice",
+          "detail": "Removes `50` then `40`; `top` becomes `2`, stack is `30 20 10`."
+        },
+        {
+          "step": "isBalanced checks",
+          "detail": "`{[()]}` empties the char stack (`Yes`); `([)]` mismatches `]` with `(` (`No`)."
+        }
+      ],
+      "timeComplexity": "Push, Pop, Peek: O(1), Display: O(n), isBalanced: O(n), Space: O(n)"
+    },
+    "stlGuide": {
+      "problem": "Use C++ STL `std::stack` to perform LIFO operations and reverse a string.",
+      "approach": [
+        "Include `<stack>` and declare `stack<int> st;`.",
+        "Call `push()` to add elements, `top()` to read the top, and `pop()` to remove it.",
+        "Push every character of a string onto `stack<char>` and pop them out to print it in reverse."
+      ],
+      "explanation": [
+        {
+          "line": "stack<int> st;",
+          "note": "Declares an STL stack backed by `std::deque<int>` by default."
+        },
+        {
+          "line": "cout << st.top() << \" \"; st.pop();",
+          "note": "In C++ STL, `pop()` returns `void`, so always read `top()` before calling `pop()`."
+        },
+        {
+          "line": "while (!st.empty())",
+          "note": "Safe loop guard that prevents reading `top()` on an empty stack."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Push 10, 20, 30",
+          "detail": "`size()` is 3 and `top()` is 30."
+        },
+        {
+          "step": "Drain stack",
+          "detail": "Prints `30 20 10` in LIFO order."
+        },
+        {
+          "step": "Reverse \"HELLO\"",
+          "detail": "Pushes H, E, L, L, O and pops O, L, L, E, H -> `OLLEH`."
+        }
+      ],
+      "timeComplexity": "push, pop, top, size, empty: O(1), String reverse: O(n)"
+    }
   },
   "complexity": {
     "rows": [

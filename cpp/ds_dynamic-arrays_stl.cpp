@@ -1,46 +1,33 @@
-#include <algorithm>
 #include <iostream>
 #include <vector>
+#include <algorithm>
+using namespace std;
 
 int main() {
-    std::vector<int> vec;
-    vec.reserve(2); // start with capacity 2 to observe growth
+    vector<int> arr;
+    for (int val = 10; val <= 50; val += 10) {
+        arr.push_back(val);
+    }
+    cout << "Initial: ";
+    for (int x : arr) cout << x << " ";
+    cout << "(size=" << arr.size() << ", cap=" << arr.capacity() << ")\n";
 
-    int vals[] = {10, 20, 30, 40, 50};
-    for (int v : vals) {
-        vec.push_back(v);
+    arr.insert(arr.begin() + 2, 25);
+    auto it = find(arr.begin(), arr.end(), 40);
+    if (it != arr.end()) {
+        cout << "Found 40 at index " << (it - arr.begin()) << "\n";
     }
 
-    auto display = [&](const char* label) {
-        std::cout << label << " [";
-        for (std::size_t i = 0; i < vec.size(); ++i) {
-            if (i > 0) std::cout << ", ";
-            std::cout << vec[i];
-        }
-        std::cout << "] (size=" << vec.size() << ", cap=" << vec.capacity() << ")\n";
-    };
+    arr[0] = 15;
+    arr.erase(arr.begin() + 3);
+    cout << "After edits: ";
+    for (int x : arr) cout << x << " ";
+    cout << "\n";
 
-    display("After Insert");
-
-    std::cout << "Read index 2: " << vec.at(2) << "\n";
-    auto it = std::find(vec.begin(), vec.end(), 40);
-    if (it != vec.end()) {
-        std::cout << "Search 40: index " << (it - vec.begin()) << "\n";
-    }
-
-    // Update 30 -> 35
-    auto upd = std::find(vec.begin(), vec.end(), 30);
-    if (upd != vec.end()) {
-        *upd = 35;
-    }
-    display("After Update 30->35");
-
-    // Delete 20
-    auto del = std::find(vec.begin(), vec.end(), 20);
-    if (del != vec.end()) {
-        vec.erase(del);
-    }
-    display("Final");
+    arr.pop_back();
+    cout << "After pop_back: ";
+    for (int x : arr) cout << x << " ";
+    cout << "\n";
 
     return 0;
 }

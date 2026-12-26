@@ -138,31 +138,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <vector>\n#include <algorithm>\n\nclass HashSet {\nprivate:\n    struct Node {\n        int key;\n        Node* next;\n        Node(int k, Node* n) : key(k), next(n) {}\n    };\n\n    std::vector<Node*> buckets;\n    size_t count;\n    double maxLoad;\n\n    size_t hashIndex(int key, size_t cap) const {\n        long long k = static_cast<long long>(key);\n        long long m = static_cast<long long>(cap);\n        return static_cast<size_t>(((k % m) + m) % m);\n    }\n\n    void rehash(size_t newCap) {\n        std::vector<Node*> nextBuckets(newCap, nullptr);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nxt = curr->next;\n                size_t idx = hashIndex(curr->key, newCap);\n                curr->next = nextBuckets[idx];\n                nextBuckets[idx] = curr;\n                curr = nxt;\n            }\n        }\n        buckets.swap(nextBuckets);\n    }\n\npublic:\n    explicit HashSet(size_t initialCap = 7, double loadThreshold = 0.75)\n        : buckets(initialCap > 0 ? initialCap : 7, nullptr),\n          count(0),\n          maxLoad(loadThreshold) {}\n\n    ~HashSet() { clear(); }\n\n    HashSet(const HashSet&) = delete;\n    HashSet& operator=(const HashSet&) = delete;\n\n    void clear() {\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nxt = curr->next;\n                delete curr;\n                curr = nxt;\n            }\n            buckets[i] = nullptr;\n        }\n        count = 0;\n    }\n\n    // CREATE: returns false if duplicate\n    bool insert(int key) {\n        size_t idx = hashIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        while (curr != nullptr) {\n            if (curr->key == key) return false;\n            curr = curr->next;\n        }\n        if (static_cast<double>(count + 1) / buckets.size() > maxLoad) {\n            rehash(buckets.size() * 2 + 1);\n            idx = hashIndex(key, buckets.size());\n        }\n        buckets[idx] = new Node(key, buckets[idx]);\n        ++count;\n        return true;\n    }\n\n    // READ: membership check\n    bool contains(int key) const {\n        size_t idx = hashIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        while (curr != nullptr) {\n            if (curr->key == key) return true;\n            curr = curr->next;\n        }\n        return false;\n    }\n\n    // DELETE\n    bool remove(int key) {\n        size_t idx = hashIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        Node* prev = nullptr;\n        while (curr != nullptr) {\n            if (curr->key == key) {\n                if (prev == nullptr) buckets[idx] = curr->next;\n                else prev->next = curr->next;\n                delete curr;\n                --count;\n                return true;\n            }\n            prev = curr;\n            curr = curr->next;\n        }\n        return false;\n    }\n\n    // UPDATE: safely replace oldKey with newKey (re-hashed!)\n    bool update(int oldKey, int newKey) {\n        if (!contains(oldKey)) return false;\n        if (oldKey == newKey) return true;\n        if (contains(newKey)) return false; // prevent collapsing two keys\n        remove(oldKey);\n        insert(newKey);\n        return true;\n    }\n\n    size_t size() const { return count; }\n    size_t bucketCount() const { return buckets.size(); }\n\n    std::vector<int> toSortedVector() const {\n        std::vector<int> out;\n        out.reserve(count);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                out.push_back(curr->key);\n                curr = curr->next;\n            }\n        }\n        std::sort(out.begin(), out.end());\n        return out;\n    }\n\n    std::vector<int> intersectionWith(const HashSet& other) const {\n        std::vector<int> res;\n        const HashSet& smaller = (count <= other.count) ? *this : other;\n        const HashSet& larger  = (count <= other.count) ? other : *this;\n        for (size_t i = 0; i < smaller.buckets.size(); ++i) {\n            Node* curr = smaller.buckets[i];\n            while (curr != nullptr) {\n                if (larger.contains(curr->key)) res.push_back(curr->key);\n                curr = curr->next;\n            }\n        }\n        std::sort(res.begin(), res.end());\n        return res;\n    }\n\n    void displaySorted(const char* label) const {\n        std::vector<int> vals = toSortedVector();\n        std::cout << label << \"{ \";\n        for (size_t i = 0; i < vals.size(); ++i) {\n            std::cout << vals[i];\n            if (i + 1 < vals.size()) std::cout << \", \";\n        }\n        std::cout << \" } (size=\" << count << \", buckets=\" << buckets.size() << \")\\n\";\n    }\n};\n\nint main() {\n    HashSet hs(7, 0.75);\n\n    std::cout << \"=== CREATE ===\\n\";\n    hs.insert(10);\n    hs.insert(20);\n    hs.insert(30);\n    hs.insert(40);\n    hs.insert(50);\n    std::cout << \"duplicate insert(30): \" << (hs.insert(30) ? \"ADDED\" : \"REJECTED\") << \"\\n\";\n    hs.displaySorted(\"Set: \");\n\n    std::cout << \"=== READ ===\\n\";\n    std::cout << \"contains(30): \" << (hs.contains(30) ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"contains(99): \" << (hs.contains(99) ? \"true\" : \"false\") << \"\\n\";\n\n    std::cout << \"=== UPDATE (30 -> 35) ===\\n\";\n    hs.update(30, 35);\n    hs.displaySorted(\"After update: \");\n\n    std::cout << \"=== DELETE (20) ===\\n\";\n    hs.remove(20);\n    hs.displaySorted(\"After delete: \");\n\n    HashSet other;\n    other.insert(35);\n    other.insert(50);\n    other.insert(99);\n    std::vector<int> inter = hs.intersectionWith(other);\n    std::cout << \"Intersection with {35, 50, 99}: { \";\n    for (size_t i = 0; i < inter.size(); ++i) {\n        std::cout << inter[i] << (i + 1 < inter.size() ? \", \" : \" \");\n    }\n    std::cout << \"}\\n\";\n    return 0;\n}",
-    "scratchOutput": "=== CREATE ===\nduplicate insert(30): REJECTED\nSet: { 10, 20, 30, 40, 50 } (size=5, buckets=7)\n=== READ ===\ncontains(30): true\ncontains(99): false\n=== UPDATE (30 -> 35) ===\nAfter update: { 10, 20, 35, 40, 50 } (size=5, buckets=7)\n=== DELETE (20) ===\nAfter delete: { 10, 35, 40, 50 } (size=4, buckets=7)\nIntersection with {35, 50, 99}: { 35, 50 }",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int SIZE = 10;\n\nstruct Node {\n    int key;\n    Node* next;\n};\n\nNode* table[SIZE];\n\nint hashFunc(int key) {\n    return ((key % SIZE) + SIZE) % SIZE;\n}\n\nbool contains(int key) {\n    int idx = hashFunc(key);\n    for (Node* temp = table[idx]; temp != nullptr; temp = temp->next)\n        if (temp->key == key) return true;\n    return false;\n}\n\nvoid insert(int key) {\n    if (contains(key)) {\n        cout << \"Duplicate \" << key << \" rejected\\n\";\n        return;\n    }\n    int idx = hashFunc(key);\n    table[idx] = new Node{key, table[idx]};\n}\n\nvoid removeKey(int key) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    Node* prev = nullptr;\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            if (prev == nullptr) table[idx] = temp->next;\n            else prev->next = temp->next;\n            delete temp;\n            cout << \"Deleted \" << key << \"\\n\";\n            return;\n        }\n        prev = temp;\n        temp = temp->next;\n    }\n    cout << key << \" not found\\n\";\n}\n\nvoid update(int oldKey, int newKey) {\n    if (!contains(oldKey)) {\n        cout << oldKey << \" not found\\n\";\n        return;\n    }\n    if (oldKey != newKey && contains(newKey)) {\n        cout << newKey << \" already exists\\n\";\n        return;\n    }\n    removeKey(oldKey);\n    insert(newKey);\n}\n\nvoid display() {\n    bool empty = true;\n    for (int i = 0; i < SIZE; i++) {\n        if (table[i] == nullptr) continue;\n        empty = false;\n        cout << \"[\" << i << \"] -> \";\n        for (Node* temp = table[i]; temp != nullptr; temp = temp->next)\n            cout << temp->key << \" \";\n        cout << \"\\n\";\n    }\n    if (empty) cout << \"(empty set)\\n\";\n}\n\nint main() {\n    insert(10);\n    insert(20);\n    insert(35);\n    insert(20);\n    display();\n    cout << \"contains(35): \" << (contains(35) ? \"Yes\" : \"No\") << \"\\n\";\n    cout << \"contains(99): \" << (contains(99) ? \"Yes\" : \"No\") << \"\\n\";\n    update(35, 37);\n    removeKey(10);\n    removeKey(99);\n    display();\n    return 0;\n}",
+    "scratchOutput": "Duplicate 20 rejected\n[0] -> 20 10 \n[5] -> 35 \ncontains(35): Yes\ncontains(99): No\nDeleted 35\nDeleted 10\n99 not found\n[0] -> 20 \n[7] -> 37 ",
     "codeSections": [
       {
-        "title": "Key-Only `Node`",
-        "explanation": "Stores only `int key` and `Node* next`, saving memory compared to a key-value map node."
+        "title": "Key-Only Bucket Storage",
+        "explanation": "Each `Node` stores only `key` and `next` (no value field), saving memory for membership-only collections."
       },
       {
-        "title": "Duplicate Rejection",
-        "explanation": "`insert()` scans the bucket chain first and returns `false` if `key` is already stored, guaranteeing set uniqueness."
+        "title": "Duplicate Check in `insert()`",
+        "explanation": "`insert` calls `contains(key)` first so every element in the hash set stays strictly unique."
       },
       {
         "title": "Safe `update(oldKey, newKey)`",
-        "explanation": "Refuses to overwrite if `oldKey` is missing or `newKey` already exists, then performs `remove(oldKey)` + `insert(newKey)` so `newKey` is placed in its true hash bucket."
+        "explanation": "Because changing a key changes its hash bucket, `update` verifies preconditions then deletes `oldKey` and inserts `newKey`."
       },
       {
-        "title": "Set Intersection Helper",
-        "explanation": "`intersectionWith` iterates the **smaller** set and probes the **larger** set in `O(min(|A|, |B|))` average time, returning a sorted `std::vector<int>` cleanly without copying the non-copyable `HashSet`."
+        "title": "Edge-Case Handling",
+        "explanation": "`removeKey` and `display` cleanly handle missing keys and an empty set."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::unordered_set",
     "stlNote": "The C++17 STL provides `std::unordered_set<Key>` in `<unordered_set>`, supporting automatic deduplication, `insert`, `find`, `count`, `erase`, and bucket tuning.",
-    "stlCode": "#include <iostream>\n#include <unordered_set>\n#include <vector>\n#include <algorithm>\n\nvoid printSorted(const std::unordered_set<int>& s, const char* label) {\n    std::vector<int> v(s.begin(), s.end());\n    std::sort(v.begin(), v.end());\n    std::cout << label << \"{ \";\n    for (size_t i = 0; i < v.size(); ++i) {\n        std::cout << v[i];\n        if (i + 1 < v.size()) std::cout << \", \";\n    }\n    std::cout << \" }\\n\";\n}\n\nint main() {\n    std::unordered_set<int> s;\n\n    // CREATE\n    s.insert(10);\n    s.insert(20);\n    s.insert(30);\n    s.insert(40);\n    s.insert(50);\n    auto dup = s.insert(30);\n    std::cout << \"insert(30) again inserted? \" << (dup.second ? \"YES\" : \"NO\") << \"\\n\";\n    printSorted(s, \"After CREATE: \");\n\n    // READ\n    std::cout << \"count(30): \" << s.count(30) << \", found(99): \"\n              << (s.find(99) != s.end() ? \"YES\" : \"NO\") << \"\\n\";\n\n    // UPDATE (erase + insert)\n    if (s.erase(30) > 0) s.insert(35);\n    printSorted(s, \"After UPDATE (30->35): \");\n\n    // DELETE\n    s.erase(20);\n    printSorted(s, \"After DELETE (20): \");\n    std::cout << \"size=\" << s.size() << \", buckets=\" << s.bucket_count()\n              << \", load=\" << s.load_factor() << \"\\n\";\n    return 0;\n}",
-    "stlOutput": "insert(30) again inserted? NO\nAfter CREATE: { 10, 20, 30, 40, 50 }\ncount(30): 1, found(99): NO\nAfter UPDATE (30->35): { 10, 20, 35, 40, 50 }\nAfter DELETE (20): { 10, 35, 40, 50 }\nsize=4, buckets=11, load=0.363636",
+    "stlCode": "#include <iostream>\n#include <unordered_set>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nvoid printSorted(const unordered_set<int>& s) {\n    vector<int> v(s.begin(), s.end());\n    sort(v.begin(), v.end());\n    cout << \"{ \";\n    for (int x : v) cout << x << \" \";\n    cout << \"}\\n\";\n}\n\nint main() {\n    unordered_set<int> s;\n    s.insert(10);\n    s.insert(20);\n    s.insert(35);\n    auto res = s.insert(20);\n    cout << \"insert(20) again? \" << (res.second ? \"Yes\" : \"No\") << \"\\n\";\n    printSorted(s);\n\n    cout << \"contains(35): \" << (s.count(35) ? \"Yes\" : \"No\") << \"\\n\";\n    cout << \"contains(99): \" << (s.find(99) != s.end() ? \"Yes\" : \"No\") << \"\\n\";\n\n    if (s.erase(35)) s.insert(37);\n    s.erase(10);\n    printSorted(s);\n    cout << \"size=\" << s.size() << \", buckets=\" << s.bucket_count() << \"\\n\";\n    return 0;\n}",
+    "stlOutput": "insert(20) again? No\n{ 10 20 35 }\ncontains(35): Yes\ncontains(99): No\n{ 20 37 }\nsize=2, buckets=5",
     "stlHighlights": [
       {
         "aspect": "Return Value of `insert()`",
@@ -176,7 +176,85 @@ window.DSA_REGISTER_DS({
         "aspect": "No Update Operator",
         "detail": "Keys are `const` inside `std::unordered_set`; update via `erase(old)` + `insert(new)` (or C++17 `extract()` node handle)."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Build a Hash Set from scratch that stores unique integers and supports insert, membership check, update, delete, and display.",
+      "approach": [
+        "Use a fixed bucket array `Node* table[SIZE]` (`SIZE = 10`) with key-only linked list nodes.",
+        "Reject duplicate insertions using `contains(key)`.",
+        "Update a key safely by deleting `oldKey` and inserting `newKey` so it re-hashes to its new bucket."
+      ],
+      "explanation": [
+        {
+          "line": "struct Node { int key; Node* next; };",
+          "note": "No value field is needed because a set stores only keys."
+        },
+        {
+          "line": "if (contains(key)) { ... return; }",
+          "note": "Enforces uniqueness on every insertion."
+        },
+        {
+          "line": "removeKey(oldKey); insert(newKey);",
+          "note": "Moves the updated key to its correct hash bucket."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 10, 20, 35, 20",
+          "detail": "10 and 20 go to bucket 0; 35 goes to bucket 5; duplicate 20 is rejected."
+        },
+        {
+          "step": "2. contains(35) & contains(99)",
+          "detail": "Returns Yes for 35 and No for 99."
+        },
+        {
+          "step": "3. update(35, 37)",
+          "detail": "Deletes 35 from bucket 5 and inserts 37 into bucket 7."
+        },
+        {
+          "step": "4. removeKey(10) & removeKey(99)",
+          "detail": "Removes 10 from bucket 0; 99 prints not found."
+        }
+      ],
+      "timeComplexity": "Average O(1) for insert, contains, update, and delete; worst case O(n) if all keys collide. Space: O(n + SIZE)."
+    },
+    "stlGuide": {
+      "problem": "Demonstrate unique-key storage and duplicate detection using `std::unordered_set`.",
+      "approach": [
+        "Use `s.insert(x)` and inspect `.second` to detect duplicates.",
+        "Use `s.count(x)` or `s.find(x) != s.end()` for C++17 membership checks.",
+        "Update keys with `erase(old)` followed by `insert(new)`, and sort before printing."
+      ],
+      "explanation": [
+        {
+          "line": "auto res = s.insert(20);",
+          "note": "`res.second` is `false` when 20 is already in the set."
+        },
+        {
+          "line": "s.find(99) != s.end()",
+          "note": "C++17 membership check since `.contains()` arrived in C++20."
+        },
+        {
+          "line": "if (s.erase(35)) s.insert(37);",
+          "note": "Replaces immutable key 35 with 37 safely."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 10, 20, 35, 20",
+          "detail": "Second 20 returns false; set has { 10 20 35 }."
+        },
+        {
+          "step": "2. Check 35 & 99",
+          "detail": "35 -> Yes, 99 -> No."
+        },
+        {
+          "step": "3. Replace 35->37 & erase 10",
+          "detail": "Final set: { 20 37 }, size=2."
+        }
+      ],
+      "timeComplexity": "Average O(1) per set operation; O(n log n) only to sort output for display."
+    }
   },
   "complexity": {
     "rows": [

@@ -129,20 +129,20 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <queue>\n#include <vector>\n\nclass FullBinaryTree {\nprivate:\n    struct Node {\n        int data;\n        Node* left;\n        Node* right;\n        explicit Node(int val) : data(val), left(nullptr), right(nullptr) {}\n    };\n\n    Node* root;\n\n    void clearSubtree(Node* node) {\n        if (!node) return;\n        clearSubtree(node->left);\n        clearSubtree(node->right);\n        delete node;\n    }\n\n    Node* findNode(int target) const {\n        if (!root) return nullptr;\n        std::queue<Node*> q;\n        q.push(root);\n        while (!q.empty()) {\n            Node* cur = q.front();\n            q.pop();\n            if (cur->data == target) return cur;\n            if (cur->left) q.push(cur->left);\n            if (cur->right) q.push(cur->right);\n        }\n        return nullptr;\n    }\n\n    bool isFullHelper(Node* node) const {\n        if (!node) return true;\n        bool hasLeft = (node->left != nullptr);\n        bool hasRight = (node->right != nullptr);\n        if (hasLeft != hasRight) return false; // exactly 1 child violates fullness!\n        return isFullHelper(node->left) && isFullHelper(node->right);\n    }\n\n    void countHelper(Node* node, int& leaves, int& internal) const {\n        if (!node) return;\n        if (!node->left && !node->right) {\n            ++leaves;\n        } else {\n            ++internal;\n            countHelper(node->left, leaves, internal);\n            countHelper(node->right, leaves, internal);\n        }\n    }\n\n    void inorderHelper(Node* node, std::vector<int>& out) const {\n        if (!node) return;\n        inorderHelper(node->left, out);\n        out.push_back(node->data);\n        inorderHelper(node->right, out);\n    }\n\npublic:\n    FullBinaryTree() : root(nullptr) {}\n    FullBinaryTree(const FullBinaryTree&) = delete;\n    FullBinaryTree& operator=(const FullBinaryTree&) = delete;\n    ~FullBinaryTree() { clear(); }\n\n    void clear() {\n        clearSubtree(root);\n        root = nullptr;\n    }\n\n    bool createRoot(int val) {\n        clear();\n        root = new Node(val);\n        return true;\n    }\n\n    // Preserves Full Binary Tree property: attaches BOTH left and right to a LEAF node\n    bool insertPair(int parentVal, int leftVal, int rightVal) {\n        Node* p = findNode(parentVal);\n        if (!p) {\n            std::cout << \"  [Reject] Parent \" << parentVal << \" not found.\\n\";\n            return false;\n        }\n        if (p->left || p->right) {\n            std::cout << \"  [Reject] Node \" << parentVal << \" already has children.\\n\";\n            return false;\n        }\n        p->left = new Node(leftVal);\n        p->right = new Node(rightVal);\n        return true;\n    }\n\n    bool search(int target) const {\n        return findNode(target) != nullptr;\n    }\n\n    bool update(int oldVal, int newVal) {\n        Node* n = findNode(oldVal);\n        if (!n) return false;\n        n->data = newVal;\n        return true;\n    }\n\n    // Preserves Full Binary Tree property: deletes BOTH children only if both are leaves\n    bool deleteLeafPair(int parentVal) {\n        Node* p = findNode(parentVal);\n        if (!p || !p->left || !p->right) {\n            std::cout << \"  [Reject] Node \" << parentVal << \" does not have a pair of children.\\n\";\n            return false;\n        }\n        bool leftIsLeaf = (!p->left->left && !p->left->right);\n        bool rightIsLeaf = (!p->right->left && !p->right->right);\n        if (!leftIsLeaf || !rightIsLeaf) {\n            std::cout << \"  [Reject] Children of \" << parentVal << \" are not both leaves.\\n\";\n            return false;\n        }\n        delete p->left;\n        delete p->right;\n        p->left = nullptr;\n        p->right = nullptr;\n        return true;\n    }\n\n    bool isFullBinaryTree() const {\n        return isFullHelper(root);\n    }\n\n    void display(const char* label) const {\n        std::vector<int> in;\n        inorderHelper(root, in);\n        int leaves = 0, internal = 0;\n        countHelper(root, leaves, internal);\n\n        std::cout << label << \"\\n  Level-order: [\";\n        if (root) {\n            std::queue<Node*> q;\n            q.push(root);\n            bool first = true;\n            while (!q.empty()) {\n                Node* cur = q.front();\n                q.pop();\n                if (!first) std::cout << \", \";\n                first = false;\n                std::cout << cur->data;\n                if (cur->left) q.push(cur->left);\n                if (cur->right) q.push(cur->right);\n            }\n        }\n        std::cout << \"]\\n  Inorder    : [\";\n        for (std::size_t i = 0; i < in.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << in[i];\n        }\n        std::cout << \"]\\n  Leaves(L)=\" << leaves << \", Internal(I)=\" << internal\n                  << \", Total(N)=\" << (leaves + internal)\n                  << \" | L==I+1? \" << (leaves == internal + 1 ? \"Yes\" : \"No\")\n                  << \" | Full? \" << (isFullBinaryTree() ? \"Yes\" : \"No\") << \"\\n\";\n    }\n};\n\nint main() {\n    FullBinaryTree fbt;\n    fbt.createRoot(10);\n    fbt.insertPair(10, 20, 30);\n    fbt.insertPair(20, 40, 50);\n    fbt.display(\"After creating root 10 and inserting pairs (20,30) & (40,50):\");\n\n    std::cout << \"\\nSearch 50: \" << (fbt.search(50) ? \"Found\" : \"Not found\") << \"\\n\";\n\n    std::cout << \"\\nUpdate 30 -> 35:\\n\";\n    fbt.update(30, 35);\n    fbt.display(\"After update 30 -> 35:\");\n\n    std::cout << \"\\nAttempt invalid deleteLeafPair(10) (child 20 is internal):\\n\";\n    fbt.deleteLeafPair(10);\n\n    std::cout << \"\\nValid deleteLeafPair(20) (removes 40 and 50 together):\\n\";\n    fbt.deleteLeafPair(20);\n    fbt.display(\"Final Full Binary Tree:\");\n    return 0;\n}\n",
-    "scratchOutput": "After creating root 10 and inserting pairs (20,30) & (40,50):\n  Level-order: [10, 20, 30, 40, 50]\n  Inorder    : [40, 20, 50, 10, 30]\n  Leaves(L)=3, Internal(I)=2, Total(N)=5 | L==I+1? Yes | Full? Yes\n\nSearch 50: Found\n\nUpdate 30 -> 35:\nAfter update 30 -> 35:\n  Level-order: [10, 20, 35, 40, 50]\n  Inorder    : [40, 20, 50, 10, 35]\n  Leaves(L)=3, Internal(I)=2, Total(N)=5 | L==I+1? Yes | Full? Yes\n\nAttempt invalid deleteLeafPair(10) (child 20 is internal):\n  [Reject] Children of 10 are not both leaves.\n\nValid deleteLeafPair(20) (removes 40 and 50 together):\nFinal Full Binary Tree:\n  Level-order: [10, 20, 35]\n  Inorder    : [20, 10, 35]\n  Leaves(L)=2, Internal(I)=1, Total(N)=3 | L==I+1? Yes | Full? Yes",
+    "scratchCode": "#include <iostream>\n#include <queue>\nusing namespace std;\n\nstruct Node {\n    int data;\n    Node* left;\n    Node* right;\n};\n\nNode* createNode(int val) {\n    Node* n = new Node();\n    n->data = val;\n    n->left = nullptr;\n    n->right = nullptr;\n    return n;\n}\n\nNode* search(Node* root, int key) {\n    if (root == nullptr) return nullptr;\n    if (root->data == key) return root;\n    Node* found = search(root->left, key);\n    return found != nullptr ? found : search(root->right, key);\n}\n\nbool insertPair(Node* root, int parentVal, int leftVal, int rightVal) {\n    Node* p = search(root, parentVal);\n    if (p == nullptr || p->left != nullptr || p->right != nullptr)\n        return false; // parent must exist and be a leaf\n    p->left = createNode(leftVal);\n    p->right = createNode(rightVal);\n    return true;\n}\n\nbool isLeaf(Node* n) {\n    return n != nullptr && n->left == nullptr && n->right == nullptr;\n}\n\nbool deleteLeafPair(Node* root, int parentVal) {\n    Node* p = search(root, parentVal);\n    if (p == nullptr || !isLeaf(p->left) || !isLeaf(p->right))\n        return false; // both children must exist and be leaves\n    delete p->left;\n    delete p->right;\n    p->left = nullptr;\n    p->right = nullptr;\n    return true;\n}\n\nbool update(Node* root, int oldVal, int newVal) {\n    Node* target = search(root, oldVal);\n    if (target == nullptr) return false;\n    target->data = newVal;\n    return true;\n}\n\nbool isFull(Node* root) {\n    if (root == nullptr) return true;\n    if (isLeaf(root)) return true;\n    if (root->left != nullptr && root->right != nullptr)\n        return isFull(root->left) && isFull(root->right);\n    return false;\n}\n\nvoid countNodes(Node* root, int& leaves, int& internal) {\n    if (root == nullptr) return;\n    if (isLeaf(root)) leaves++;\n    else internal++;\n    countNodes(root->left, leaves, internal);\n    countNodes(root->right, leaves, internal);\n}\n\nvoid inorder(Node* root) {\n    if (root == nullptr) return;\n    inorder(root->left);\n    cout << root->data << \" \";\n    inorder(root->right);\n}\n\nvoid levelOrder(Node* root) {\n    if (root == nullptr) return;\n    queue<Node*> q;\n    q.push(root);\n    while (!q.empty()) {\n        Node* curr = q.front();\n        q.pop();\n        cout << curr->data << \" \";\n        if (curr->left != nullptr) q.push(curr->left);\n        if (curr->right != nullptr) q.push(curr->right);\n    }\n}\n\nvoid showStats(Node* root) {\n    int leaves = 0, internal = 0;\n    countNodes(root, leaves, internal);\n    cout << \"Level-order: \"; levelOrder(root); cout << \"\\n\";\n    cout << \"Inorder    : \"; inorder(root); cout << \"\\n\";\n    cout << \"Leaves=\" << leaves << \", Internal=\" << internal\n         << \", L==I+1? \" << (leaves == internal + 1 ? \"Yes\" : \"No\")\n         << \", Full? \" << (isFull(root) ? \"Yes\" : \"No\") << \"\\n\";\n}\n\nint main() {\n    Node* root = createNode(10);\n    insertPair(root, 10, 20, 30);\n    insertPair(root, 20, 40, 50);\n    showStats(root);\n\n    cout << \"Try insertPair on internal node 10: \"\n         << (insertPair(root, 10, 60, 70) ? \"OK\" : \"Rejected\") << \"\\n\";\n\n    update(root, 30, 35);\n    cout << \"After update 30 -> 35: \"; levelOrder(root); cout << \"\\n\";\n\n    deleteLeafPair(root, 20);\n    cout << \"After deleteLeafPair(20):\\n\";\n    showStats(root);\n    return 0;\n}\n",
+    "scratchOutput": "Level-order: 10 20 30 40 50 \nInorder    : 40 20 50 10 30 \nLeaves=3, Internal=2, L==I+1? Yes, Full? Yes\nTry insertPair on internal node 10: Rejected\nAfter update 30 -> 35: 10 20 35 40 50 \nAfter deleteLeafPair(20):\nLevel-order: 10 20 35 \nInorder    : 20 10 35 \nLeaves=2, Internal=1, L==I+1? Yes, Full? Yes",
     "codeSections": [
       {
         "title": "Paired Insert (`insertPair`)",
-        "explanation": "Strictly rejects missing parents or non-leaf parents so every expansion turns one leaf into one internal node with two new leaf children."
+        "explanation": "Adds a left and right child together only if the parent exists and is currently a leaf, preserving fullness."
       },
       {
         "title": "Paired Delete (`deleteLeafPair`)",
-        "explanation": "Refuses deletion unless both children exist and are themselves leaves, guaranteeing no dangling single-child node can ever appear."
+        "explanation": "Deletes both children of a parent only when both are leaves, preventing single-child nodes from ever appearing."
       },
       {
-        "title": "Fullness & Theorem Verifier",
-        "explanation": "`isFullHelper` validates `(left != nullptr) == (right != nullptr)` recursively, while `countHelper` verifies `L == I + 1`."
+        "title": "Fullness Check & Theorem",
+        "explanation": "`isFull()` verifies every node has 0 or 2 children, and `countNodes()` checks the Full Binary Tree theorem `L = I + 1`."
       }
     ],
     "stlApplicable": false,
@@ -150,7 +150,52 @@ window.DSA_REGISTER_DS({
     "stlNote": "The C++17 STL has no container enforcing the full binary tree invariant. Model it with a custom pointer-based `Node` class exposing paired mutation methods.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Implement a Full (Strict) Binary Tree where every node has either 0 or 2 children, enforcing paired inserts and deletes.",
+      "approach": [
+        "Start with a single root node (which is a valid full tree with 0 children).",
+        "Allow adding children only in pairs to a leaf (`insertPair`) and removing children only in leaf pairs (`deleteLeafPair`).",
+        "Verify fullness recursively and check `leaves == internal + 1`."
+      ],
+      "explanation": [
+        {
+          "line": "if (p == nullptr || p->left != nullptr || p->right != nullptr) return false;",
+          "note": "Refuses to overwrite existing children or attach under a missing node."
+        },
+        {
+          "line": "if (p == nullptr || !isLeaf(p->left) || !isLeaf(p->right)) return false;",
+          "note": "Ensures deleting children never orphans deeper subtrees or leaves a 1-child node."
+        },
+        {
+          "line": "if (root->left != nullptr && root->right != nullptr) return isFull(root->left) && isFull(root->right);",
+          "note": "A node is valid only when it has 0 children (leaf) or both children and both subtrees are full."
+        },
+        {
+          "line": "leaves == internal + 1",
+          "note": "In any non-empty full binary tree, the number of leaves is always one more than internal nodes."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Root 10 + pairs (20,30) & (40,50)",
+          "detail": "Leaves = {40, 50, 30} (3), Internal = {10, 20} (2). 3 == 2 + 1, Full = Yes."
+        },
+        {
+          "step": "Try insertPair on 10",
+          "detail": "Rejected because node 10 is already an internal node."
+        },
+        {
+          "step": "update(30, 35)",
+          "detail": "Changes leaf 30 to 35; structure stays full."
+        },
+        {
+          "step": "deleteLeafPair(20)",
+          "detail": "Both 40 and 50 are leaves, so both are removed. Now Leaves = {20, 35} (2), Internal = {10} (1). Full = Yes."
+        }
+      ],
+      "timeComplexity": "InsertPair / DeleteLeafPair / Search / Update / isFull: O(n) | Space: O(n)."
+    }
   },
   "complexity": {
     "rows": [

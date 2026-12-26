@@ -140,31 +140,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <vector>\n#include <functional>\n#include <stdexcept>\n#include <algorithm>\n#include <cmath>\n#include <utility>\n\ntemplate <typename K, typename V, typename Hash = std::hash<K>>\nclass CustomUnorderedMap {\nprivate:\n    struct Node {\n        K key;\n        V value;\n        Node* next;\n        Node(const K& k, const V& v, Node* n) : key(k), value(v), next(n) {}\n    };\n\n    std::vector<Node*> buckets;\n    size_t elemCount;\n    float maxLoad;\n    Hash hasher;\n\n    static bool isPrime(size_t n) {\n        if (n < 2) return false;\n        if (n == 2 || n == 3) return true;\n        if (n % 2 == 0 || n % 3 == 0) return false;\n        for (size_t i = 5; i * i <= n; i += 6) {\n            if (n % i == 0 || n % (i + 2) == 0) return false;\n        }\n        return true;\n    }\n\n    static size_t nextPrime(size_t n) {\n        while (!isPrime(n)) ++n;\n        return n;\n    }\n\n    void maybeGrow() {\n        if (static_cast<float>(elemCount + 1) > maxLoad * buckets.size()) {\n            size_t target = nextPrime(std::max<size_t>(buckets.size() * 2, 5));\n            rehash(target);\n        }\n    }\n\npublic:\n    explicit CustomUnorderedMap(size_t initialBuckets = 5, float maxLoadFactorVal = 1.0f)\n        : buckets(initialBuckets > 0 ? initialBuckets : 5, nullptr),\n          elemCount(0),\n          maxLoad(maxLoadFactorVal > 0.0f ? maxLoadFactorVal : 1.0f) {}\n\n    ~CustomUnorderedMap() { clear(); }\n\n    CustomUnorderedMap(const CustomUnorderedMap&) = delete;\n    CustomUnorderedMap& operator=(const CustomUnorderedMap&) = delete;\n\n    // Hash-policy interface mirroring std::unordered_map\n    size_t size() const { return elemCount; }\n    bool empty() const { return elemCount == 0; }\n    size_t bucket_count() const { return buckets.size(); }\n    float load_factor() const {\n        return static_cast<float>(elemCount) / static_cast<float>(buckets.size());\n    }\n    float max_load_factor() const { return maxLoad; }\n    void max_load_factor(float ml) { if (ml > 0.0f) maxLoad = ml; }\n\n    size_t bucket(const K& key) const {\n        return hasher(key) % buckets.size();\n    }\n\n    size_t bucket_size(size_t b) const {\n        size_t cnt = 0;\n        Node* curr = buckets[b];\n        while (curr != nullptr) { ++cnt; curr = curr->next; }\n        return cnt;\n    }\n\n    void rehash(size_t n) {\n        size_t minNeeded = static_cast<size_t>(std::ceil(static_cast<double>(elemCount) / maxLoad));\n        size_t newCap = nextPrime(std::max(n, std::max<size_t>(minNeeded, 1)));\n        if (newCap == buckets.size()) return;\n        std::vector<Node*> newBuckets(newCap, nullptr);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nxt = curr->next;\n                size_t idx = hasher(curr->key) % newCap;\n                curr->next = newBuckets[idx];\n                newBuckets[idx] = curr;\n                curr = nxt;\n            }\n        }\n        buckets.swap(newBuckets);\n    }\n\n    void reserve(size_t expectedElements) {\n        size_t needed = static_cast<size_t>(std::ceil(static_cast<double>(expectedElements) / maxLoad));\n        if (needed > buckets.size()) rehash(needed);\n    }\n\n    void clear() {\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nxt = curr->next;\n                delete curr;\n                curr = nxt;\n            }\n            buckets[i] = nullptr;\n        }\n        elemCount = 0;\n    }\n\n    // CREATE: insert without overwriting\n    bool insert(const K& key, const V& value) {\n        size_t idx = bucket(key);\n        for (Node* c = buckets[idx]; c != nullptr; c = c->next) {\n            if (c->key == key) return false;\n        }\n        maybeGrow();\n        idx = bucket(key);\n        buckets[idx] = new Node(key, value, buckets[idx]);\n        ++elemCount;\n        return true;\n    }\n\n    // READ: throws std::out_of_range if absent\n    V& at(const K& key) {\n        size_t idx = bucket(key);\n        for (Node* c = buckets[idx]; c != nullptr; c = c->next) {\n            if (c->key == key) return c->value;\n        }\n        throw std::out_of_range(\"CustomUnorderedMap::at: key not found\");\n    }\n\n    const V& at(const K& key) const {\n        size_t idx = bucket(key);\n        for (Node* c = buckets[idx]; c != nullptr; c = c->next) {\n            if (c->key == key) return c->value;\n        }\n        throw std::out_of_range(\"CustomUnorderedMap::at: key not found\");\n    }\n\n    size_t count(const K& key) const {\n        size_t idx = bucket(key);\n        for (Node* c = buckets[idx]; c != nullptr; c = c->next) {\n            if (c->key == key) return 1;\n        }\n        return 0;\n    }\n\n    // UPDATE / UPSERT via operator[]\n    V& operator[](const K& key) {\n        size_t idx = bucket(key);\n        for (Node* c = buckets[idx]; c != nullptr; c = c->next) {\n            if (c->key == key) return c->value;\n        }\n        maybeGrow();\n        idx = bucket(key);\n        buckets[idx] = new Node(key, V(), buckets[idx]);\n        ++elemCount;\n        return buckets[idx]->value;\n    }\n\n    // DELETE\n    size_t erase(const K& key) {\n        size_t idx = bucket(key);\n        Node* curr = buckets[idx];\n        Node* prev = nullptr;\n        while (curr != nullptr) {\n            if (curr->key == key) {\n                if (prev == nullptr) buckets[idx] = curr->next;\n                else prev->next = curr->next;\n                delete curr;\n                --elemCount;\n                return 1;\n            }\n            prev = curr;\n            curr = curr->next;\n        }\n        return 0;\n    }\n\n    void displaySorted() const {\n        std::vector<std::pair<K, V>> items;\n        items.reserve(elemCount);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            for (Node* c = buckets[i]; c != nullptr; c = c->next) {\n                items.push_back(std::make_pair(c->key, c->value));\n            }\n        }\n        std::sort(items.begin(), items.end());\n        std::cout << \"{ \";\n        for (size_t i = 0; i < items.size(); ++i) {\n            std::cout << items[i].first << \":\" << items[i].second;\n            if (i + 1 < items.size()) std::cout << \", \";\n        }\n        std::cout << \" } | size=\" << elemCount << \", buckets=\" << buckets.size()\n                  << \", load=\" << load_factor() << \"\\n\";\n    }\n};\n\nint main() {\n    CustomUnorderedMap<int, int> um(5, 1.0f);\n\n    std::cout << \"=== CREATE ===\\n\";\n    um.insert(10, 100);\n    um.insert(20, 200);\n    um.insert(30, 300);\n    um.insert(40, 400);\n    um.insert(50, 500);\n    um.displaySorted();\n\n    std::cout << \"=== READ ===\\n\";\n    std::cout << \"at(30) = \" << um.at(30) << \", count(99) = \" << um.count(99) << \"\\n\";\n    try {\n        std::cout << um.at(99) << \"\\n\";\n    } catch (const std::out_of_range& e) {\n        std::cout << \"Caught expected exception: \" << e.what() << \"\\n\";\n    }\n\n    std::cout << \"=== UPDATE (30 -> 35) & RESERVE ===\\n\";\n    um[30] = 35;\n    um.reserve(10); // ensures capacity >= 10 without rehashing per insert\n    um.displaySorted();\n\n    std::cout << \"=== DELETE (20) ===\\n\";\n    std::cout << \"erase(20) returned: \" << um.erase(20) << \"\\n\";\n    um.displaySorted();\n    return 0;\n}",
-    "scratchOutput": "=== CREATE ===\n{ 10:100, 20:200, 30:300, 40:400, 50:500 } | size=5, buckets=5, load=1\n=== READ ===\nat(30) = 300, count(99) = 0\nCaught expected exception: CustomUnorderedMap::at: key not found\n=== UPDATE (30 -> 35) & RESERVE ===\n{ 10:100, 20:200, 30:35, 40:400, 50:500 } | size=5, buckets=11, load=0.454545\n=== DELETE (20) ===\nerase(20) returned: 1\n{ 10:100, 30:35, 40:400, 50:500 } | size=4, buckets=11, load=0.363636",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int SIZE = 10;\n\nstruct Node {\n    int key, val;\n    Node* next;\n};\n\nNode* table[SIZE];\nint totalCount = 0;\n\nint hashFunc(int key) {\n    return ((key % SIZE) + SIZE) % SIZE;\n}\n\nvoid insert(int key, int val) {\n    int idx = hashFunc(key);\n    for (Node* temp = table[idx]; temp != nullptr; temp = temp->next) {\n        if (temp->key == key) {\n            temp->val = val;\n            return;\n        }\n    }\n    table[idx] = new Node{key, val, table[idx]};\n    totalCount++;\n}\n\nvoid findKey(int key) {\n    int idx = hashFunc(key);\n    for (Node* temp = table[idx]; temp != nullptr; temp = temp->next) {\n        if (temp->key == key) {\n            cout << \"find(\" << key << \") = \" << temp->val << \"\\n\";\n            return;\n        }\n    }\n    cout << \"find(\" << key << \") = not found\\n\";\n}\n\nvoid eraseKey(int key) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    Node* prev = nullptr;\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            if (prev == nullptr) table[idx] = temp->next;\n            else prev->next = temp->next;\n            delete temp;\n            totalCount--;\n            cout << \"Erased \" << key << \"\\n\";\n            return;\n        }\n        prev = temp;\n        temp = temp->next;\n    }\n    cout << \"Key \" << key << \" not found\\n\";\n}\n\nvoid displayStats() {\n    double load = static_cast<double>(totalCount) / SIZE;\n    cout << \"size=\" << totalCount << \", buckets=\" << SIZE << \", load=\" << load << \"\\n\";\n    for (int i = 0; i < SIZE; i++) {\n        if (table[i] == nullptr) continue;\n        cout << \"[\" << i << \"] -> \";\n        for (Node* temp = table[i]; temp != nullptr; temp = temp->next)\n            cout << \"(\" << temp->key << \":\" << temp->val << \") \";\n        cout << \"\\n\";\n    }\n}\n\nint main() {\n    insert(10, 100);\n    insert(20, 200);\n    insert(33, 330);\n    insert(47, 470);\n    insert(20, 250);\n    displayStats();\n    findKey(33);\n    findKey(99);\n    eraseKey(20);\n    eraseKey(99);\n    displayStats();\n    return 0;\n}",
+    "scratchOutput": "size=4, buckets=10, load=0.4\n[0] -> (20:250) (10:100) \n[3] -> (33:330) \n[7] -> (47:470) \nfind(33) = 330\nfind(99) = not found\nErased 20\nKey 99 not found\nsize=3, buckets=10, load=0.3\n[0] -> (10:100) \n[3] -> (33:330) \n[7] -> (47:470) ",
     "codeSections": [
       {
-        "title": "Full Hash-Policy API",
-        "explanation": "Implements `bucket_count()`, `bucket(k)`, `bucket_size(b)`, `load_factor()`, `max_load_factor()`, `rehash(n)`, and `reserve(n)` matching `std::unordered_map` semantics."
+        "title": "Buckets & Element Counter",
+        "explanation": "Tracks `table[SIZE]` (`SIZE = 10`) alongside `totalCount` so load factor (`totalCount / SIZE`) is always `O(1)` to compute."
       },
       {
-        "title": "Exception-Safe `at()` vs Upsert `operator[]`",
-        "explanation": "`at()` throws `std::out_of_range` when the key is missing (never mutates the map), whereas `operator[]` default-inserts `V()` if absent and returns a mutable reference."
+        "title": "Insert / Update",
+        "explanation": "`insert` updates existing keys in place without changing `totalCount`, and prepends new nodes while incrementing `totalCount`."
       },
       {
-        "title": "Default `max_load_factor = 1.0f`",
-        "explanation": "Mirrors the C++ standard's default threshold, growing to the next prime when `elemCount + 1 > maxLoad * buckets.size()`."
+        "title": "Lookup & Safe Erase",
+        "explanation": "`findKey` searches one bucket chain; `eraseKey` unlinks head or interior nodes and decrements `totalCount`."
       },
       {
-        "title": "Node Relinking in `rehash()`",
-        "explanation": "Reuses already-allocated `Node` objects directly, preserving pointer/reference stability for mapped values."
+        "title": "Bucket Diagnostics",
+        "explanation": "`displayStats` prints `size`, `buckets`, and `load` alongside non-empty bucket chains."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::unordered_map",
     "stlNote": "Direct C++17 STL demonstration using `<unordered_map>`, including safe lookup, C++17 `insert_or_assign`, custom hash functor for `std::pair<int,int>`, and bucket inspection.",
-    "stlCode": "#include <iostream>\n#include <unordered_map>\n#include <vector>\n#include <algorithm>\n#include <utility>\n#include <stdexcept>\n\nstruct PairHash {\n    size_t operator()(const std::pair<int, int>& p) const {\n        size_t h1 = std::hash<int>()(p.first);\n        size_t h2 = std::hash<int>()(p.second);\n        return h1 ^ (h2 + 0x9e3779b9 + (h1 << 6) + (h1 >> 2));\n    }\n};\n\nvoid printSorted(const std::unordered_map<int, int>& um) {\n    std::vector<std::pair<int, int>> v(um.begin(), um.end());\n    std::sort(v.begin(), v.end());\n    std::cout << \"{ \";\n    for (size_t i = 0; i < v.size(); ++i) {\n        std::cout << v[i].first << \":\" << v[i].second;\n        if (i + 1 < v.size()) std::cout << \", \";\n    }\n    std::cout << \" }\\n\";\n}\n\nint main() {\n    std::unordered_map<int, int> um;\n    um.reserve(10);\n\n    // CREATE\n    um.insert(std::make_pair(10, 100));\n    um.emplace(20, 200);\n    um.try_emplace(30, 300);\n    um[40] = 400;\n    um.insert_or_assign(50, 500);\n    std::cout << \"After CREATE: \";\n    printSorted(um);\n\n    // READ\n    std::cout << \"at(30) = \" << um.at(30) << \"\\n\";\n    auto it = um.find(99);\n    std::cout << \"find(99) missing? \" << (it == um.end() ? \"YES\" : \"NO\") << \"\\n\";\n\n    // UPDATE\n    um.insert_or_assign(30, 35);\n    std::cout << \"After UPDATE (30->35): \";\n    printSorted(um);\n\n    // DELETE\n    um.erase(20);\n    std::cout << \"After DELETE (20): \";\n    printSorted(um);\n    std::cout << \"buckets=\" << um.bucket_count() << \", load=\" << um.load_factor() << \"\\n\";\n\n    // Custom key example: pair<int, int>\n    std::unordered_map<std::pair<int, int>, int, PairHash> grid;\n    grid[std::make_pair(2, 3)] = 42;\n    std::cout << \"grid[(2,3)] = \" << grid.at(std::make_pair(2, 3)) << \"\\n\";\n    return 0;\n}",
-    "stlOutput": "After CREATE: { 10:100, 20:200, 30:300, 40:400, 50:500 }\nat(30) = 300\nfind(99) missing? YES\nAfter UPDATE (30->35): { 10:100, 20:200, 30:35, 40:400, 50:500 }\nAfter DELETE (20): { 10:100, 30:35, 40:400, 50:500 }\nbuckets=11, load=0.363636\ngrid[(2,3)] = 42",
+    "stlCode": "#include <iostream>\n#include <unordered_map>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nvoid printSorted(const unordered_map<int, int>& um) {\n    vector<pair<int, int>> v(um.begin(), um.end());\n    sort(v.begin(), v.end());\n    cout << \"{ \";\n    for (auto& p : v) cout << p.first << \":\" << p.second << \" \";\n    cout << \"}\\n\";\n}\n\nint main() {\n    unordered_map<int, int> um;\n    um.reserve(10);\n    um[10] = 100;\n    um[20] = 200;\n    um[33] = 330;\n    um[47] = 470;\n    printSorted(um);\n\n    cout << \"at(33) = \" << um.at(33) << \"\\n\";\n    cout << \"find(99) missing? \" << (um.find(99) == um.end() ? \"Yes\" : \"No\") << \"\\n\";\n\n    um[20] = 250;\n    um.erase(33);\n    printSorted(um);\n    cout << \"size=\" << um.size() << \", buckets=\" << um.bucket_count()\n         << \", load=\" << um.load_factor() << \"\\n\";\n    return 0;\n}",
+    "stlOutput": "{ 10:100 20:200 33:330 47:470 }\nat(33) = 330\nfind(99) missing? Yes\n{ 10:100 20:250 47:470 }\nsize=3, buckets=11, load=0.272727",
     "stlHighlights": [
       {
         "aspect": "Custom Hash Functor",
@@ -182,7 +182,85 @@ window.DSA_REGISTER_DS({
         "aspect": "Unordered Guarantee",
         "detail": "Iteration order is unspecified and may differ across compilers or runs — never rely on it."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Model `std::unordered_map` basics from scratch: unique key-value buckets, upsert, lookup, erase, and load-factor reporting.",
+      "approach": [
+        "Use a fixed array of 10 bucket pointers with separate chaining.",
+        "Maintain `totalCount` to compute `load = totalCount / SIZE` in constant time.",
+        "Implement `insert` (upsert), `findKey`, `eraseKey`, and `displayStats`."
+      ],
+      "explanation": [
+        {
+          "line": "int totalCount = 0;",
+          "note": "Tracks number of stored unique keys for O(1) size and load factor."
+        },
+        {
+          "line": "double load = static_cast<double>(totalCount) / SIZE;",
+          "note": "Casts to `double` to avoid integer division truncation."
+        },
+        {
+          "line": "if (temp->key == key) { temp->val = val; return; }",
+          "note": "Updates existing key without incrementing `totalCount`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 10, 20, 33, 47",
+          "detail": "Buckets 0 (20, 10), 3 (33), 7 (47); totalCount = 4, load = 0.4."
+        },
+        {
+          "step": "2. insert(20, 250)",
+          "detail": "Key 20 updates in place; totalCount stays 4."
+        },
+        {
+          "step": "3. findKey(33) & findKey(99)",
+          "detail": "Prints 330 for 33 and not found for 99."
+        },
+        {
+          "step": "4. eraseKey(20) & eraseKey(99)",
+          "detail": "Deletes 20 so totalCount = 3, load = 0.3; 99 prints not found."
+        }
+      ],
+      "timeComplexity": "Average O(1) for insert, find, update, and erase; worst case O(n) if all keys collide in one bucket. Space: O(n + SIZE)."
+    },
+    "stlGuide": {
+      "problem": "Show core `std::unordered_map` features: `reserve`, `operator[]`, `at`, `find`, `erase`, `bucket_count`, and `load_factor`.",
+      "approach": [
+        "Pre-size buckets with `reserve(10)` to avoid repeated rehashing.",
+        "Use `at()` when a key must exist and `find()` when it may be missing.",
+        "Sort entries before printing for deterministic stdout."
+      ],
+      "explanation": [
+        {
+          "line": "um.reserve(10);",
+          "note": "Pre-allocates enough buckets for at least 10 elements."
+        },
+        {
+          "line": "um.at(33)",
+          "note": "Reads key 33 safely without inserting a default value."
+        },
+        {
+          "line": "um.bucket_count() / um.load_factor()",
+          "note": "Exposes internal hash-table bucket count and load factor."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Reserve & insert 4 keys",
+          "detail": "Sorted map: { 10:100 20:200 33:330 47:470 }."
+        },
+        {
+          "step": "2. Read 33 & check 99",
+          "detail": "at(33) returns 330; find(99) equals end()."
+        },
+        {
+          "step": "3. Update 20 & erase 33",
+          "detail": "Final map: { 10:100 20:250 47:470 }, size=3."
+        }
+      ],
+      "timeComplexity": "Average O(1) for insert, at, find, update, and erase; O(n log n) only to sort output."
+    }
   },
   "complexity": {
     "rows": [

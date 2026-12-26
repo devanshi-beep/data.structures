@@ -135,27 +135,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <stdexcept>\n#include <vector>\n\n// Custom doubly-linked deque implemented from scratch for sliding window problems.\nclass CustomDeque {\nprivate:\n    struct Node {\n        int val;\n        Node* prev;\n        Node* next;\n        explicit Node(int v) : val(v), prev(nullptr), next(nullptr) {}\n    };\n    Node* head;\n    Node* tail;\n    std::size_t sz;\n\npublic:\n    CustomDeque() : head(nullptr), tail(nullptr), sz(0) {}\n    ~CustomDeque() { clear(); }\n\n    // Prevent shallow copy double-free\n    CustomDeque(const CustomDeque&) = delete;\n    CustomDeque& operator=(const CustomDeque&) = delete;\n\n    bool empty() const { return sz == 0; }\n    std::size_t size() const { return sz; }\n\n    void clear() {\n        while (!empty()) popFront();\n    }\n\n    // CREATE: push front / back in O(1)\n    void pushFront(int val) {\n        Node* n = new Node(val);\n        if (!head) {\n            head = tail = n;\n        } else {\n            n->next = head;\n            head->prev = n;\n            head = n;\n        }\n        ++sz;\n    }\n\n    void pushBack(int val) {\n        Node* n = new Node(val);\n        if (!tail) {\n            head = tail = n;\n        } else {\n            tail->next = n;\n            n->prev = tail;\n            tail = n;\n        }\n        ++sz;\n    }\n\n    // READ: front / back / search\n    int front() const {\n        if (!head) throw std::underflow_error(\"Deque is empty\");\n        return head->val;\n    }\n\n    int back() const {\n        if (!tail) throw std::underflow_error(\"Deque is empty\");\n        return tail->val;\n    }\n\n    int search(int val) const {\n        int idx = 0;\n        for (Node* cur = head; cur != nullptr; cur = cur->next, ++idx) {\n            if (cur->val == val) return idx;\n        }\n        return -1;\n    }\n\n    // UPDATE: update first occurrence oldVal -> newVal\n    bool update(int oldVal, int newVal) {\n        for (Node* cur = head; cur != nullptr; cur = cur->next) {\n            if (cur->val == oldVal) {\n                cur->val = newVal;\n                return true;\n            }\n        }\n        return false;\n    }\n\n    // DELETE: pop front / back in O(1)\n    bool popFront() {\n        if (!head) return false;\n        Node* tmp = head;\n        head = head->next;\n        if (head) head->prev = nullptr;\n        else tail = nullptr;\n        delete tmp;\n        --sz;\n        return true;\n    }\n\n    bool popBack() {\n        if (!tail) return false;\n        Node* tmp = tail;\n        tail = tail->prev;\n        if (tail) tail->next = nullptr;\n        else head = nullptr;\n        delete tmp;\n        --sz;\n        return true;\n    }\n\n    // DELETE: remove first occurrence of a value in O(n)\n    bool deleteValue(int val) {\n        for (Node* cur = head; cur != nullptr; cur = cur->next) {\n            if (cur->val == val) {\n                if (cur->prev) cur->prev->next = cur->next;\n                else head = cur->next;\n                if (cur->next) cur->next->prev = cur->prev;\n                else tail = cur->prev;\n                delete cur;\n                --sz;\n                return true;\n            }\n        }\n        return false;\n    }\n\n    void display(const char* label) const {\n        std::cout << \"  \" << label << \": [\";\n        for (Node* cur = head; cur != nullptr; cur = cur->next) {\n            if (cur != head) std::cout << \", \";\n            std::cout << cur->val;\n        }\n        std::cout << \"]\\n\";\n    }\n};\n\n// Sliding Window Maximum & Minimum using our custom deque of indices in O(n)\nstd::vector<int> slidingWindowMax(const std::vector<int>& arr, std::size_t k) {\n    std::vector<int> out;\n    if (k == 0 || k > arr.size()) return out;\n    CustomDeque idxDq;\n    for (std::size_t i = 0; i < arr.size(); ++i) {\n        while (!idxDq.empty() && static_cast<std::size_t>(idxDq.front()) + k <= i) {\n            idxDq.popFront();\n        }\n        while (!idxDq.empty() && arr[idxDq.back()] <= arr[i]) {\n            idxDq.popBack();\n        }\n        idxDq.pushBack(static_cast<int>(i));\n        if (i + 1 >= k) {\n            out.push_back(arr[idxDq.front()]);\n        }\n    }\n    return out;\n}\n\nstd::vector<int> slidingWindowMin(const std::vector<int>& arr, std::size_t k) {\n    std::vector<int> out;\n    if (k == 0 || k > arr.size()) return out;\n    CustomDeque idxDq;\n    for (std::size_t i = 0; i < arr.size(); ++i) {\n        while (!idxDq.empty() && static_cast<std::size_t>(idxDq.front()) + k <= i) {\n            idxDq.popFront();\n        }\n        while (!idxDq.empty() && arr[idxDq.back()] >= arr[i]) {\n            idxDq.popBack();\n        }\n        idxDq.pushBack(static_cast<int>(i));\n        if (i + 1 >= k) {\n            out.push_back(arr[idxDq.front()]);\n        }\n    }\n    return out;\n}\n\nvoid printVec(const char* label, const std::vector<int>& v) {\n    std::cout << \"  \" << label << \": [\";\n    for (std::size_t i = 0; i < v.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << v[i];\n    }\n    std::cout << \"]\\n\";\n}\n\nint main() {\n    CustomDeque dq;\n    std::cout << \"=== Custom Deque & Sliding Window CRUD Demo ===\\n\";\n    std::cout << \"Step 1 (Empty): empty=\" << (dq.empty() ? \"true\" : \"false\") << \"\\n\";\n\n    // Step 2: Insert 10, 20, 30, 40, 50\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) dq.pushBack(vals[i]);\n    std::cout << \"\\nStep 2 (After pushBack 10..50):\\n\";\n    dq.display(\"Deque\");\n\n    // Step 3: Read front, back, search\n    std::cout << \"\\nStep 3 (Read/Search):\\n\";\n    std::cout << \"  front=\" << dq.front() << \", back=\" << dq.back()\n              << \", search(30)=index \" << dq.search(30) << \"\\n\";\n\n    // Step 4: Update 30 -> 35\n    dq.update(30, 35);\n    std::cout << \"\\nStep 4 (After Update 30 -> 35):\\n\";\n    dq.display(\"Deque\");\n\n    // Step 5: Delete 20\n    dq.deleteValue(20);\n    std::cout << \"\\nStep 5 (After Delete 20):\\n\";\n    dq.display(\"Deque\");\n\n    // Step 6: Slide window forward (popFront + pushBack(60))\n    dq.popFront();\n    dq.pushBack(60);\n    std::cout << \"\\nStep 6 (Slide Window: popFront + pushBack(60)):\\n\";\n    dq.display(\"Deque\");\n\n    // Sliding Window Max/Min demonstration\n    std::vector<int> stream = {1, 3, -1, -3, 5, 3, 6, 7};\n    std::cout << \"\\nSliding Window Demo (k=3):\\n\";\n    printVec(\"Stream\", stream);\n    printVec(\"Max   \", slidingWindowMax(stream, 3));\n    printVec(\"Min   \", slidingWindowMin(stream, 3));\n    return 0;\n}\n",
-    "scratchOutput": "=== Custom Deque & Sliding Window CRUD Demo ===\nStep 1 (Empty): empty=true\n\nStep 2 (After pushBack 10..50):\n  Deque: [10, 20, 30, 40, 50]\n\nStep 3 (Read/Search):\n  front=10, back=50, search(30)=index 2\n\nStep 4 (After Update 30 -> 35):\n  Deque: [10, 20, 35, 40, 50]\n\nStep 5 (After Delete 20):\n  Deque: [10, 35, 40, 50]\n\nStep 6 (Slide Window: popFront + pushBack(60)):\n  Deque: [35, 40, 50, 60]\n\nSliding Window Demo (k=3):\n  Stream: [1, 3, -1, -3, 5, 3, 6, 7]\n  Max   : [3, 3, 5, 5, 6, 7]\n  Min   : [-1, -3, -3, -3, 3, 3]",
+    "scratchCode": "#include <deque>\n#include <iostream>\n#include <vector>\nusing namespace std;\n\nvector<int> slidingWindowMax(int arr[], int n, int k) {\n    deque<int> dq; // stores indices, values decreasing front -> back\n    vector<int> res;\n\n    for (int i = 0; i < n; i++) {\n        // 1. Remove expired index from front\n        if (!dq.empty() && dq.front() <= i - k) {\n            dq.pop_front();\n        }\n        // 2. Remove smaller or equal values from back\n        while (!dq.empty() && arr[dq.back()] <= arr[i]) {\n            dq.pop_back();\n        }\n        // 3. Push current index\n        dq.push_back(i);\n        // 4. Record window max once size reaches k\n        if (i >= k - 1) {\n            res.push_back(arr[dq.front()]);\n        }\n    }\n    return res;\n}\n\nint main() {\n    int arr[] = {1, 3, -1, -3, 5, 3, 6, 7};\n    int n = 8, k = 3;\n\n    vector<int> ans = slidingWindowMax(arr, n, k);\n\n    cout << \"Array (k=\" << k << \"): \";\n    for (int i = 0; i < n; i++) cout << arr[i] << \" \";\n    cout << \"\\nWindow Max: \";\n    for (int i = 0; i < (int)ans.size(); i++) cout << ans[i] << \" \";\n    cout << endl;\n    return 0;\n}",
+    "scratchOutput": "Array (k=3): 1 3 -1 -3 5 3 6 7 \nWindow Max: 3 3 5 5 6 7 ",
     "codeSections": [
       {
-        "title": "CustomDeque (Doubly Linked)",
-        "explanation": "Implements full CRUD (`pushFront`, `pushBack`, `front`, `back`, `search`, `update`, `popFront`, `popBack`, `deleteValue`) with safe memory cleanup and non-copyable Rule-of-Three guards."
+        "title": "deque<int> dq",
+        "explanation": "Stores array indices whose values are kept strictly decreasing from front to back."
       },
       {
-        "title": "slidingWindowMax(arr, k)",
-        "explanation": "Stores indices inside `CustomDeque`; expires out-of-window front indices using overflow-safe `front() + k <= i` and pops smaller/equal back indices."
+        "title": "Expire front index",
+        "explanation": "Checks `dq.front() <= i - k` and pops any index that slid out of the window."
       },
       {
-        "title": "slidingWindowMin(arr, k)",
-        "explanation": "Flips only the back comparison (`>=` instead of `<=`) to extract every window minimum in `O(n)`."
+        "title": "Maintain decreasing back",
+        "explanation": "Pops all back indices with values `<= arr[i]` because they can never beat `arr[i]` in future windows."
+      },
+      {
+        "title": "Record window max",
+        "explanation": "When `i >= k - 1`, `arr[dq.front()]` is the maximum of the current window."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::deque<int>",
     "stlNote": "Prefer C++17's `std::deque<std::size_t>` in production and contests for contiguous block cache locality and zero manual memory management.",
-    "stlCode": "#include <deque>\n#include <iostream>\n#include <vector>\n\nstd::vector<int> maxSlidingWindow(const std::vector<int>& nums, std::size_t k) {\n    std::vector<int> res;\n    std::deque<std::size_t> dq;\n    for (std::size_t i = 0; i < nums.size(); ++i) {\n        if (!dq.empty() && dq.front() + k <= i) dq.pop_front();\n        while (!dq.empty() && nums[dq.back()] <= nums[i]) dq.pop_back();\n        dq.push_back(i);\n        if (i + 1 >= k) res.push_back(nums[dq.front()]);\n    }\n    return res;\n}\n\nint main() {\n    std::vector<int> nums = {1, 3, -1, -3, 5, 3, 6, 7};\n    std::vector<int> ans = maxSlidingWindow(nums, 3);\n    std::cout << \"std::deque Sliding Window Max (k=3): [\";\n    for (std::size_t i = 0; i < ans.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << ans[i];\n    }\n    std::cout << \"]\\n\";\n    return 0;\n}\n",
-    "stlOutput": "std::deque Sliding Window Max (k=3): [3, 3, 5, 5, 6, 7]",
+    "stlCode": "#include <deque>\n#include <iostream>\n#include <vector>\nusing namespace std;\n\nvector<int> maxSlidingWindow(vector<int> nums, int k) {\n    deque<int> dq;\n    vector<int> res;\n    int n = (int)nums.size();\n\n    for (int i = 0; i < n; i++) {\n        if (!dq.empty() && dq.front() <= i - k) dq.pop_front();\n        while (!dq.empty() && nums[dq.back()] <= nums[i]) dq.pop_back();\n        dq.push_back(i);\n        if (i >= k - 1) res.push_back(nums[dq.front()]);\n    }\n    return res;\n}\n\nint main() {\n    vector<int> nums = {1, 3, -1, -3, 5, 3, 6, 7};\n    vector<int> ans = maxSlidingWindow(nums, 3);\n\n    cout << \"Sliding Window Max (k=3): \";\n    for (int i = 0; i < (int)ans.size(); i++) cout << ans[i] << \" \";\n    cout << endl;\n    return 0;\n}",
+    "stlOutput": "Sliding Window Max (k=3): 3 3 5 5 6 7 ",
     "stlHighlights": [
       {
         "aspect": "Chunked array blocks",
@@ -169,7 +173,99 @@ window.DSA_REGISTER_DS({
         "aspect": "Minimal code",
         "detail": "The entire sliding window maximum function fits in ~11 clean lines of C++17."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Given an array of `n` integers and window size `k`, return the maximum element in every sliding window of length `k`.",
+      "approach": [
+        "Maintain a `deque<int> dq` of indices whose values decrease from front to back.",
+        "At each step `i`, pop the front if it is outside `[i - k + 1, i]`.",
+        "Pop the back while `arr[dq.back()] <= arr[i]`.",
+        "Push `i`, and once `i >= k - 1`, append `arr[dq.front()]` to the result."
+      ],
+      "explanation": [
+        {
+          "line": "if (!dq.empty() && dq.front() <= i - k) dq.pop_front();",
+          "note": "Removes an index once it is more than `k-1` steps behind `i`."
+        },
+        {
+          "line": "while (!dq.empty() && arr[dq.back()] <= arr[i]) dq.pop_back();",
+          "note": "Discards elements that are both older and smaller/equal than `arr[i]`."
+        },
+        {
+          "line": "dq.push_back(i);",
+          "note": "Inserts the new index into the deque."
+        },
+        {
+          "line": "if (i >= k - 1) res.push_back(arr[dq.front()]);",
+          "note": "Front of the deque is guaranteed to be the window maximum."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "i=0 (1), i=1 (3), i=2 (-1)",
+          "detail": "dq=[1, 2] (values 3, -1). Window max = 3."
+        },
+        {
+          "step": "i=3 (-3)",
+          "detail": "dq=[1, 2, 3]. Window [3,-1,-3] max = 3."
+        },
+        {
+          "step": "i=4 (5)",
+          "detail": "1 expires; 5 pops 2 and 3. dq=[4] -> max = 5."
+        },
+        {
+          "step": "i=5 (3), i=6 (6), i=7 (7)",
+          "detail": "Windows [-3,5,3] -> 5, [5,3,6] -> 6, [3,6,7] -> 7."
+        }
+      ],
+      "timeComplexity": "O(n) time (each index enters and leaves `dq` at most once) and O(k) deque space."
+    },
+    "stlGuide": {
+      "problem": "Solve Sliding Window Maximum concisely using STL `std::deque<int>`.",
+      "approach": [
+        "Use `deque<int>` storing indices in decreasing value order.",
+        "Remove expired front index when `dq.front() <= i - k`.",
+        "Pop back indices with `nums[dq.back()] <= nums[i]`.",
+        "Push `i` and save `nums[dq.front()]` once the window has size `k`."
+      ],
+      "explanation": [
+        {
+          "line": "deque<int> dq;",
+          "note": "STL deque gives O(1) push/pop at both front and back."
+        },
+        {
+          "line": "if (!dq.empty() && dq.front() <= i - k)",
+          "note": "Ensures only indices inside the current window remain."
+        },
+        {
+          "line": "while (!dq.empty() && nums[dq.back()] <= nums[i])",
+          "note": "Removes smaller elements that can never be the max."
+        },
+        {
+          "line": "res.push_back(nums[dq.front()]);",
+          "note": "Appends the maximum for the current window."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "i=0..2",
+          "detail": "Window [1,3,-1]: dq=[1,2], max=3."
+        },
+        {
+          "step": "i=3",
+          "detail": "Window [3,-1,-3]: dq=[1,2,3], max=3."
+        },
+        {
+          "step": "i=4",
+          "detail": "Window [-1,-3,5]: dq=[4], max=5."
+        },
+        {
+          "step": "i=5..7",
+          "detail": "Windows produce 5, 6, 7."
+        }
+      ],
+      "timeComplexity": "O(n) time and O(k) deque space."
+    }
   },
   "complexity": {
     "rows": [

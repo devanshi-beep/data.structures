@@ -1,90 +1,25 @@
 #include <iostream>
 #include <queue>
-#include <list>
-
-void printQueue(std::queue<int> q) {
-    // Passed by value to avoid mutating caller's queue
-    if (q.empty()) {
-        std::cout << "[empty]\n";
-        return;
-    }
-    std::cout << "[front] ";
-    while (!q.empty()) {
-        std::cout << q.front();
-        q.pop();
-        if (!q.empty()) std::cout << " <- ";
-    }
-    std::cout << " [rear]\n";
-}
-
-bool updateQueueValue(std::queue<int>& q, int oldVal, int newVal) {
-    std::queue<int> temp;
-    bool updated = false;
-    while (!q.empty()) {
-        int val = q.front();
-        q.pop();
-        if (val == oldVal && !updated) {
-            temp.push(newVal);
-            updated = true;
-        } else {
-            temp.push(val);
-        }
-    }
-    q.swap(temp); // O(1) pointer swap
-    return updated;
-}
-
-bool deleteQueueValue(std::queue<int>& q, int target) {
-    std::queue<int> temp;
-    bool removed = false;
-    while (!q.empty()) {
-        int val = q.front();
-        q.pop();
-        if (val == target && !removed) {
-            removed = true;
-        } else {
-            temp.push(val);
-        }
-    }
-    q.swap(temp);
-    return removed;
-}
+using namespace std;
 
 int main() {
-    std::queue<int> q;
+    queue<int> q;
+    q.push(10);
+    q.push(20);
+    q.push(30);
 
-    // CREATE
-    for (int x : {10, 20, 30, 40, 50}) {
-        q.push(x);
-    }
-    std::cout << "After push(10..50): ";
-    printQueue(q);
+    cout << "Size: " << q.size() << endl;
+    cout << "Front: " << q.front() << endl;
+    cout << "Back: " << q.back() << endl;
 
-    // READ
-    std::cout << "front() -> " << q.front() << ", back() -> " << q.back()
-              << ", size() -> " << q.size() << "\n";
-
-    // UPDATE (helper drains into temp queue and swaps in O(1))
-    updateQueueValue(q, 30, 35);
-    std::cout << "After update(30 -> 35): ";
-    printQueue(q);
-
-    // DELETE (arbitrary item via temp queue)
-    deleteQueueValue(q, 20);
-    std::cout << "After delete(20): ";
-    printQueue(q);
-
-    // Native O(1) pop
     q.pop();
-    std::cout << "After pop(): ";
-    printQueue(q);
+    cout << "After pop, Front: " << q.front() << endl;
 
-    // Custom underlying container: std::list
-    std::queue<int, std::list<int>> listQ;
-    listQ.emplace(100);
-    listQ.emplace(200);
-    std::cout << "list-backed queue front() -> " << listQ.front()
-              << ", back() -> " << listQ.back() << "\n";
-
+    cout << "Remaining: ";
+    while (!q.empty()) {
+        cout << q.front() << " ";
+        q.pop();
+    }
+    cout << endl;
     return 0;
 }

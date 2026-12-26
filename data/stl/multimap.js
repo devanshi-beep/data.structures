@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **bidirectional iterators** (`begin`/`end`, `rbegin`/`rend`). Insertion never invalidates iterators; erasure invalidates only iterators to erased nodes.",
   "traversal": "Supports range-based `for (const auto& kv : mm)`, forward/reverse iterators, and duplicate-key bucket traversal via `equal_range(key)`.",
-  "code": "#include <iostream>\n#include <map>\n#include <string>\n\nvoid printMM(const std::multimap<std::string, int>& mm, const char* label) {\n    std::cout << label << \" (size=\" << mm.size() << \"): {\";\n    bool first = true;\n    for (const auto& kv : mm) {\n        if (!first) std::cout << \", \";\n        first = false;\n        std::cout << kv.first << \"->\" << kv.second;\n    }\n    std::cout << \"}\\n\";\n}\n\nint main() {\n    // Declaration and initialization (duplicate keys allowed, sorted by key)\n    std::multimap<std::string, int> grades = {\n        {\"alice\", 90},\n        {\"bob\", 82},\n        {\"alice\", 95}\n    };\n    printMM(grades, \"Init\");\n\n    // CREATE (no [] or at() exists; insert returns iterator)\n    grades.emplace(\"bob\", 88);\n    auto itChar = grades.insert(std::make_pair(\"charlie\", 79));\n    grades.insert(std::make_pair(\"alice\", 85));\n    printMM(grades, \"After create\");\n\n    // READ all values for a single key using equal_range\n    std::cout << \"count(alice)=\" << grades.count(\"alice\") << \", scores: \";\n    auto range = grades.equal_range(\"alice\");\n    for (auto it = range.first; it != range.second; ++it) {\n        std::cout << it->second << \" \";\n    }\n    std::cout << \"\\n\";\n\n    // UPDATE value via iterator\n    itChar->second = 84;\n    std::cout << \"Updated charlie -> \" << itChar->second << \"\\n\";\n\n    // DELETE ONE specific (key, value) pair: bob->82\n    auto bRange = grades.equal_range(\"bob\");\n    for (auto it = bRange.first; it != bRange.second; ++it) {\n        if (it->second == 82) {\n            grades.erase(it);\n            break;\n        }\n    }\n    printMM(grades, \"After deleting bob->82\");\n\n    // DELETE ALL entries for a key\n    std::size_t removed = grades.erase(\"alice\");\n    std::cout << \"erase('alice') removed \" << removed << \" entries\\n\";\n    printMM(grades, \"After erase('alice')\");\n\n    // Reverse traversal\n    std::cout << \"Reverse: \";\n    for (auto rit = grades.rbegin(); rit != grades.rend(); ++rit) {\n        std::cout << rit->first << \":\" << rit->second << \" \";\n    }\n    std::cout << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "Init (size=3): {alice->90, alice->95, bob->82}\nAfter create (size=6): {alice->90, alice->95, alice->85, bob->82, bob->88, charlie->79}\ncount(alice)=3, scores: 90 95 85 \nUpdated charlie -> 84\nAfter deleting bob->82 (size=5): {alice->90, alice->95, alice->85, bob->88, charlie->84}\nerase('alice') removed 3 entries\nAfter erase('alice') (size=2): {bob->88, charlie->84}\nReverse: charlie:84 bob:88",
+  "code": "#include <iostream>\n#include <map>\n#include <string>\nusing namespace std;\n\nint main() {\n    // 1. Declare a sorted multimap (duplicate keys allowed)\n    multimap<string, int> mm;\n\n    // 2. Create (insert duplicate keys)\n    mm.insert(make_pair(\"a\", 1));\n    mm.insert(make_pair(\"b\", 2));\n    mm.insert(make_pair(\"a\", 3));\n\n    // 3. Read and search all values for key \"a\"\n    cout << \"count(a): \" << mm.count(\"a\") << \"\\n\";\n    auto range = mm.equal_range(\"a\");\n    cout << \"Values for a: \";\n    for (auto it = range.first; it != range.second; ++it)\n        cout << it->second << \" \";\n    cout << \"\\n\";\n\n    // 4. Update value via iterator (no [] operator)\n    auto it = mm.find(\"b\");\n    if (it != mm.end()) it->second = 20;\n\n    // 5. Delete ONE entry for \"a\" (erase(\"a\") removes all)\n    auto firstA = mm.find(\"a\");\n    if (firstA != mm.end()) mm.erase(firstA);\n\n    // 6. Traverse (sorted by key)\n    cout << \"Multimap: \";\n    for (auto p : mm) cout << p.first << \":\" << p.second << \" \";\n    cout << \"\\n\";\n    return 0;\n}\n",
+  "output": "count(a): 2\nValues for a: 1 3 \nMultimap: a:3 b:20 ",
+  "codeGuide": {
+    "problem": "Demonstrate duplicate-key storage, `equal_range` lookup, iterator update, single-entry erase, and sorted traversal with `std::multimap`.",
+    "approach": [
+      "Insert two entries for key `\"a\"` and one for `\"b\"` using `insert(make_pair(...))`.",
+      "Count `\"a\"` and print all its values with `equal_range(\"a\")`.",
+      "Update `\"b\"` via `find`, erase only the first `\"a\"` entry, and print remaining pairs."
+    ],
+    "explanation": [
+      {
+        "line": "mm.insert(make_pair(\"a\", 1));",
+        "note": "`multimap` has no `[]` operator, so always insert pairs with `insert`."
+      },
+      {
+        "line": "auto range = mm.equal_range(\"a\");",
+        "note": "Returns `[first, second)` iterators covering every entry with key `\"a\"`."
+      },
+      {
+        "line": "it->second = 20;",
+        "note": "Updates the value through an iterator (`it->first` is `const`)."
+      },
+      {
+        "line": "mm.erase(firstA);",
+        "note": "Removes just one `\"a\"` entry; passing `\"a\"` would remove all `\"a\"` entries."
+      },
+      {
+        "line": "for (auto p : mm)",
+        "note": "Prints remaining pairs sorted by key."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`{a:1, a:3, b:2}` (sorted by key, insertion order kept for ties)."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`count(a)=2`, values for `a` are `1 3`."
+      },
+      {
+        "step": "3. Update & Delete",
+        "detail": "`b:2` becomes `b:20`, first `a:1` is erased."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "Prints `a:3 b:20`."
+      }
+    ],
+    "timeComplexity": "`insert`, `find`, and iterator `erase` are **O(log N)**. `count`, `equal_range`, and key `erase` take **O(log N + k)** where `k` is matching entries."
+  },
   "methods": [
     {
       "name": "insert({k, v}) / emplace(k, v)",

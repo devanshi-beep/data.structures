@@ -14,8 +14,53 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **forward iterators** only (`begin`/`end`, `cbegin`/`cend`; no `--it` or `rbegin`/`rend`). **Invalidation rules:** if `insert` triggers a **rehash**, **all iterators** are invalidated, though **pointers and references to existing elements remain valid** (node-based storage)! Erasing invalidates only the iterator to the erased node.",
   "traversal": "Supports range-based `for (int x : us)` and forward iterator loops. Iteration order is implementation-defined/non-deterministic across runs—sort a copied `std::vector` when deterministic output is required.",
-  "code": "#include <iostream>\n#include <unordered_set>\n#include <vector>\n#include <algorithm>\n\n// Sort keys before printing so output is deterministic across hash implementations\nvoid printSorted(const std::unordered_set<int>& us, const char* label) {\n    std::vector<int> tmp(us.begin(), us.end());\n    std::sort(tmp.begin(), tmp.end());\n    std::cout << label << \" (size=\" << tmp.size() << \"): {\";\n    for (std::size_t i = 0; i < tmp.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << tmp[i];\n    }\n    std::cout << \"}\\n\";\n}\n\nint main() {\n    // Declaration and initialization (unique keys, unordered)\n    std::unordered_set<int> us = {30, 10, 20, 10, 40};\n    us.reserve(16); // pre-allocate buckets to avoid rehashing\n    printSorted(us, \"Init (sorted display)\");\n\n    // CREATE\n    auto r1 = us.insert(25);\n    auto r2 = us.insert(20); // duplicate ignored\n    us.emplace(5);\n    std::cout << \"insert(25) ok=\" << (r1.second ? \"true\" : \"false\")\n              << \", insert(20) ok=\" << (r2.second ? \"true\" : \"false\") << \"\\n\";\n    printSorted(us, \"After create\");\n\n    // READ & SEARCH\n    auto it = us.find(25);\n    if (it != us.end()) {\n        std::cout << \"find(25)=\" << *it << \", count(25)=\" << us.count(25)\n                  << \", count(99)=\" << us.count(99) << \"\\n\";\n    }\n    std::cout << \"has buckets: \" << (us.bucket_count() > 0 ? \"yes\" : \"no\")\n              << \", load_factor<=1: \" << (us.load_factor() <= us.max_load_factor() ? \"yes\" : \"no\") << \"\\n\";\n\n    // UPDATE (erase old key + insert new key)\n    us.erase(25);\n    us.insert(27);\n    printSorted(us, \"After update (25->27)\");\n\n    // DELETE\n    std::size_t removed = us.erase(10);\n    std::cout << \"erase(10) removed \" << removed << \"\\n\";\n    for (auto cur = us.begin(); cur != us.end(); ) {\n        if (*cur >= 30) {\n            cur = us.erase(cur);\n        } else {\n            ++cur;\n        }\n    }\n    printSorted(us, \"After delete (>=30)\");\n\n    // Classic interview demo: Longest Consecutive Sequence in O(N)\n    std::vector<int> nums = {100, 4, 200, 1, 3, 2};\n    std::unordered_set<int> pool(nums.begin(), nums.end());\n    int best = 0;\n    for (int x : pool) {\n        if (!pool.count(x - 1)) { // start of a sequence\n            int len = 1;\n            while (pool.count(x + len)) ++len;\n            if (len > best) best = len;\n        }\n    }\n    std::cout << \"Longest consecutive sequence length: \" << best << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "Init (sorted display) (size=4): {10, 20, 30, 40}\ninsert(25) ok=true, insert(20) ok=false\nAfter create (size=6): {5, 10, 20, 25, 30, 40}\nfind(25)=25, count(25)=1, count(99)=0\nhas buckets: yes, load_factor<=1: yes\nAfter update (25->27) (size=6): {5, 10, 20, 27, 30, 40}\nerase(10) removed 1\nAfter delete (>=30) (size=3): {5, 20, 27}\nLongest consecutive sequence length: 4",
+  "code": "#include <iostream>\n#include <unordered_set>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    // 1. Declare a hash set of unique values\n    unordered_set<int> us = {30, 10, 20, 20}; // duplicate ignored\n\n    // 2. Create (insert value)\n    us.insert(40);\n\n    // 3. Read and search\n    cout << \"Size: \" << us.size() << \", count(20): \" << us.count(20) << \"\\n\";\n    if (us.find(30) != us.end()) {\n        cout << \"Found 30\\n\";\n    }\n\n    // 4. Update (erase old value, insert new value)\n    us.erase(20);\n    us.insert(25);\n\n    // 5. Delete a value\n    us.erase(10);\n\n    // 6. Traverse (sort first for deterministic output)\n    vector<int> sorted(us.begin(), us.end());\n    sort(sorted.begin(), sorted.end());\n    cout << \"Unordered set (sorted): \";\n    for (int x : sorted) {\n        cout << x << \" \";\n    }\n    cout << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "Size: 4, count(20): 1\nFound 30\nUnordered set (sorted): 25 30 40 ",
+  "codeGuide": {
+    "problem": "Demonstrate fast unique membership insert, search, erase-and-insert update, delete, and deterministic printing with `std::unordered_set`.",
+    "approach": [
+      "Initialize `us` with `{30, 10, 20, 20}` (duplicate dropped) and insert `40`.",
+      "Check `size()`, `count(20)`, and `find(30)`.",
+      "Replace `20` with `25`, erase `10`, then copy to a `vector` and sort before printing."
+    ],
+    "explanation": [
+      {
+        "line": "unordered_set<int> us = {30, 10, 20, 20};",
+        "note": "Stores unique values in a hash table with no guaranteed order."
+      },
+      {
+        "line": "us.count(20) / us.find(30)",
+        "note": "Checks membership in average O(1) time."
+      },
+      {
+        "line": "us.erase(20); us.insert(25);",
+        "note": "Elements are `const` because changing one would change its hash bucket."
+      },
+      {
+        "line": "vector<int> sorted(us.begin(), us.end()); sort(...);",
+        "note": "Unordered iteration order varies; sorting before print makes output repeatable."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`{10, 20, 30}` -> insert `40` -> `{10, 20, 30, 40}`."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`size=4`, `count(20)=1`, `30` is found."
+      },
+      {
+        "step": "3. Update & Delete",
+        "detail": "Erase `20`, insert `25`, erase `10` -> `{25, 30, 40}`."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "After sorting for display, prints `25 30 40`."
+      }
+    ],
+    "timeComplexity": "`insert`, `find`, `count`, and `erase` are **average O(1)** (worst-case **O(N)** on hash collisions)."
+  },
   "methods": [
     {
       "name": "insert(k) / emplace(args...)",

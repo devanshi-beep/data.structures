@@ -2,53 +2,31 @@
 #include <unordered_map>
 #include <vector>
 #include <algorithm>
-#include <utility>
+using namespace std;
 
-void printSorted(const std::unordered_map<int, int>& table) {
-    std::vector<std::pair<int, int>> items(table.begin(), table.end());
-    std::sort(items.begin(), items.end());
-    std::cout << "{ ";
-    for (size_t i = 0; i < items.size(); ++i) {
-        std::cout << items[i].first << ":" << items[i].second;
-        if (i + 1 < items.size()) std::cout << ", ";
-    }
-    std::cout << " }\n";
+void printSorted(const unordered_map<int, int>& table) {
+    vector<pair<int, int>> items(table.begin(), table.end());
+    sort(items.begin(), items.end());
+    cout << "{ ";
+    for (auto& p : items) cout << p.first << ":" << p.second << " ";
+    cout << "}\n";
 }
 
 int main() {
-    std::unordered_map<int, int> ht;
-    ht.max_load_factor(0.75f);
-    ht.reserve(5);
+    unordered_map<int, int> table;
+    table[12] = 100;
+    table[22] = 200;
+    table[32] = 300;
+    table.insert({15, 150});
+    printSorted(table);
 
-    // CREATE
-    ht.insert(std::make_pair(10, 100));
-    ht.insert(std::make_pair(20, 200));
-    ht.insert(std::make_pair(30, 300));
-    ht.insert(std::make_pair(40, 400));
-    ht.emplace(50, 500);
+    auto it = table.find(22);
+    if (it != table.end()) cout << "Found 22 -> " << it->second << "\n";
+    cout << "Key 99 found? " << (table.count(99) ? "Yes" : "No") << "\n";
 
-    std::cout << "After CREATE: ";
-    printSorted(ht);
-    std::cout << "size=" << ht.size() << ", buckets=" << ht.bucket_count()
-              << ", load=" << ht.load_factor() << "\n";
-
-    // READ (find avoids accidental default-insertion unlike operator[])
-    auto it = ht.find(30);
-    if (it != ht.end()) {
-        std::cout << "read(30) = " << it->second << "\n";
-    }
-    std::cout << "count(99) = " << ht.count(99) << "\n";
-
-    // UPDATE (C++17 insert_or_assign updates if present, inserts if absent)
-    ht.insert_or_assign(30, 35);
-    std::cout << "After UPDATE (30->35): ";
-    printSorted(ht);
-
-    // DELETE
-    size_t erased = ht.erase(20);
-    std::cout << "erase(20) removed: " << erased << "\n";
-    std::cout << "Final: ";
-    printSorted(ht);
-    std::cout << "Note: direct iteration order of unordered_map is implementation-defined.\n";
+    table[32] = 350;
+    table.erase(22);
+    printSorted(table);
+    cout << "size=" << table.size() << ", buckets=" << table.bucket_count() << "\n";
     return 0;
 }

@@ -136,31 +136,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <stdexcept>\n#include <vector>\n\nclass BinaryHeap {\nprivate:\n    std::vector<int> data;\n    bool minMode;\n\n    // Returns true if child value should sit ABOVE parent value\n    bool hasHigherPriority(int childVal, int parentVal) const {\n        return minMode ? (childVal < parentVal) : (childVal > parentVal);\n    }\n\n    int parent(int i) const { return (i - 1) / 2; }\n    int leftChild(int i) const { return 2 * i + 1; }\n    int rightChild(int i) const { return 2 * i + 2; }\n\n    void siftUp(int idx) {\n        while (idx > 0 && hasHigherPriority(data[idx], data[parent(idx)])) {\n            std::swap(data[idx], data[parent(idx)]);\n            idx = parent(idx);\n        }\n    }\n\n    void siftDown(int idx) {\n        int n = static_cast<int>(data.size());\n        while (true) {\n            int best = idx;\n            int l = leftChild(idx);\n            int r = rightChild(idx);\n            if (l < n && hasHigherPriority(data[l], data[best])) best = l;\n            if (r < n && hasHigherPriority(data[r], data[best])) best = r;\n            if (best == idx) break;\n            std::swap(data[idx], data[best]);\n            idx = best;\n        }\n    }\n\n    void reheapify(int idx) {\n        if (idx < 0 || idx >= static_cast<int>(data.size())) return;\n        siftUp(idx);\n        siftDown(idx);\n    }\n\npublic:\n    explicit BinaryHeap(bool isMinHeap = true) : minMode(isMinHeap) {}\n\n    // Floyd's bottom-up O(n) build-heap\n    void buildHeap(const std::vector<int>& values) {\n        data = values;\n        int n = static_cast<int>(data.size());\n        for (int i = n / 2 - 1; i >= 0; --i) {\n            siftDown(i);\n        }\n    }\n\n    void insert(int val) {\n        data.push_back(val);\n        siftUp(static_cast<int>(data.size()) - 1);\n    }\n\n    bool empty() const { return data.empty(); }\n    size_t size() const { return data.size(); }\n\n    int peek() const {\n        if (data.empty()) throw std::out_of_range(\"Heap is empty\");\n        return data[0];\n    }\n\n    int findIndex(int val) const {\n        for (size_t i = 0; i < data.size(); ++i) {\n            if (data[i] == val) return static_cast<int>(i);\n        }\n        return -1;\n    }\n\n    int extractTop() {\n        if (data.empty()) throw std::out_of_range(\"Heap is empty\");\n        int topVal = data[0];\n        data[0] = data.back();\n        data.pop_back();\n        if (!data.empty()) siftDown(0);\n        return topVal;\n    }\n\n    bool updateByIndex(int idx, int newVal) {\n        if (idx < 0 || idx >= static_cast<int>(data.size())) return false;\n        data[idx] = newVal;\n        reheapify(idx);\n        return true;\n    }\n\n    bool updateByValue(int oldVal, int newVal) {\n        int idx = findIndex(oldVal);\n        if (idx == -1) return false;\n        return updateByIndex(idx, newVal);\n    }\n\n    bool deleteByIndex(int idx) {\n        int n = static_cast<int>(data.size());\n        if (idx < 0 || idx >= n) return false;\n        if (idx == n - 1) {\n            data.pop_back();\n            return true;\n        }\n        data[idx] = data.back();\n        data.pop_back();\n        reheapify(idx);\n        return true;\n    }\n\n    bool deleteByValue(int val) {\n        int idx = findIndex(val);\n        if (idx == -1) return false;\n        return deleteByIndex(idx);\n    }\n\n    bool isValid() const {\n        int n = static_cast<int>(data.size());\n        for (int i = 0; i < n; ++i) {\n            int l = leftChild(i);\n            int r = rightChild(i);\n            if (l < n && hasHigherPriority(data[l], data[i])) return false;\n            if (r < n && hasHigherPriority(data[r], data[i])) return false;\n        }\n        return true;\n    }\n\n    void display(const char* label) const {\n        std::cout << label << \" [\" << (minMode ? \"MIN\" : \"MAX\") << \"]: \";\n        if (data.empty()) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        for (size_t i = 0; i < data.size(); ++i) {\n            if (i > 0) std::cout << \" \";\n            std::cout << data[i];\n        }\n        std::cout << \" | top=\" << data[0]\n                  << \" | valid=\" << (isValid() ? \"true\" : \"false\") << \"\\n\";\n    }\n};\n\nint main() {\n    std::cout << \"=== Min-Heap Mode ===\\n\";\n    BinaryHeap minH(true);\n    minH.display(\"1. Empty\");\n    minH.buildHeap({40, 20, 50, 10, 30});\n    minH.display(\"2. After buildHeap(40,20,50,10,30)\");\n    std::cout << \"3. findIndex(30) = \" << minH.findIndex(30) << \", peek = \" << minH.peek() << \"\\n\";\n    minH.updateByValue(30, 35);\n    minH.display(\"4. After update 30->35\");\n    minH.deleteByValue(20);\n    minH.display(\"5. After delete 20\");\n    std::cout << \"6. extractTop = \" << minH.extractTop() << \"\\n\";\n    minH.display(\"   Remaining\");\n\n    std::cout << \"\\n=== Max-Heap Mode ===\\n\";\n    BinaryHeap maxH(false);\n    maxH.buildHeap({10, 20, 30, 40, 50});\n    maxH.display(\"Build(10..50)\");\n    maxH.updateByValue(30, 35);\n    maxH.display(\"Update 30->35\");\n    maxH.deleteByValue(20);\n    maxH.display(\"Delete 20\");\n    std::cout << \"extractTop = \" << maxH.extractTop() << \"\\n\";\n    maxH.display(\"Remaining\");\n    return 0;\n}\n",
-    "scratchOutput": "=== Min-Heap Mode ===\n1. Empty [MIN]: [empty]\n2. After buildHeap(40,20,50,10,30) [MIN]: 10 20 50 40 30 | top=10 | valid=true\n3. findIndex(30) = 4, peek = 10\n4. After update 30->35 [MIN]: 10 20 50 40 35 | top=10 | valid=true\n5. After delete 20 [MIN]: 10 35 50 40 | top=10 | valid=true\n6. extractTop = 10\n   Remaining [MIN]: 35 40 50 | top=35 | valid=true\n\n=== Max-Heap Mode ===\nBuild(10..50) [MAX]: 50 40 30 10 20 | top=50 | valid=true\nUpdate 30->35 [MAX]: 50 40 35 10 20 | top=50 | valid=true\nDelete 20 [MAX]: 50 40 35 10 | top=50 | valid=true\nextractTop = 50\nRemaining [MAX]: 40 10 35 | top=40 | valid=true",
+    "scratchCode": "#include <iostream>\n#include <algorithm>\nusing namespace std;\n\nint heap[100];\nint n = 0;\nbool isMinHeap = false;\n\nbool better(int a, int b) {\n    return isMinHeap ? (a < b) : (a > b);\n}\n\nvoid heapifyUp(int idx) {\n    while (idx > 0) {\n        int parent = (idx - 1) / 2;\n        if (better(heap[idx], heap[parent])) {\n            swap(heap[idx], heap[parent]);\n            idx = parent;\n        } else {\n            break;\n        }\n    }\n}\n\nvoid heapifyDown(int idx) {\n    while (true) {\n        int best = idx;\n        int left = 2 * idx + 1;\n        int right = 2 * idx + 2;\n        if (left < n && better(heap[left], heap[best])) best = left;\n        if (right < n && better(heap[right], heap[best])) best = right;\n        if (best == idx) break;\n        swap(heap[idx], heap[best]);\n        idx = best;\n    }\n}\n\nvoid insertVal(int val) {\n    heap[n] = val;\n    heapifyUp(n);\n    n++;\n}\n\nint extractTop() {\n    if (n == 0) return -1;\n    int topVal = heap[0];\n    heap[0] = heap[n - 1];\n    n--;\n    heapifyDown(0);\n    return topVal;\n}\n\nvoid updateVal(int idx, int newVal) {\n    if (idx < 0 || idx >= n) return;\n    heap[idx] = newVal;\n    heapifyUp(idx);\n    heapifyDown(idx);\n}\n\nvoid deleteVal(int idx) {\n    if (idx < 0 || idx >= n) return;\n    heap[idx] = heap[n - 1];\n    n--;\n    if (idx < n) {\n        heapifyUp(idx);\n        heapifyDown(idx);\n    }\n}\n\nvoid display(string label) {\n    cout << label << \": \";\n    for (int i = 0; i < n; i++) cout << heap[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    int vals[] = {20, 50, 15, 30, 40};\n\n    // Max-Heap mode\n    isMinHeap = false;\n    n = 0;\n    for (int i = 0; i < 5; i++) insertVal(vals[i]);\n    display(\"Max-Heap\");\n    updateVal(2, 60);\n    display(\"After update idx 2 -> 60\");\n    deleteVal(1);\n    display(\"After delete idx 1\");\n    cout << \"Extracted max: \" << extractTop() << endl;\n    display(\"After extractMax\");\n\n    // Min-Heap mode\n    isMinHeap = true;\n    n = 0;\n    for (int i = 0; i < 5; i++) insertVal(vals[i]);\n    display(\"Min-Heap\");\n    cout << \"Extracted min: \" << extractTop() << endl;\n    display(\"After extractMin\");\n    return 0;\n}\n",
+    "scratchOutput": "Max-Heap: 50 40 15 20 30 \nAfter update idx 2 -> 60: 60 40 50 20 30 \nAfter delete idx 1: 60 30 50 20 \nExtracted max: 60\nAfter extractMax: 50 30 20 \nMin-Heap: 15 30 20 50 40 \nExtracted min: 15\nAfter extractMin: 20 30 40 50 \n",
     "codeSections": [
       {
-        "title": "Comparator Flag & Index Arithmetic",
-        "explanation": "`hasHigherPriority()` toggles between Min-Heap and Max-Heap cleanly while `parent`, `leftChild`, `rightChild` avoid all pointer overhead."
+        "title": "Mode Switch Helper",
+        "explanation": "`better(a, b)` compares with `<` in Min-Heap mode and `>` in Max-Heap mode so one implementation powers both heaps."
       },
       {
-        "title": "siftUp() & siftDown()",
-        "explanation": "`siftUp` bubbles newly added or promoted keys toward index `0`; `siftDown` sinks displaced keys toward the leaves."
+        "title": "heapifyUp & heapifyDown",
+        "explanation": "Array index formulas `(idx - 1) / 2`, `2 * idx + 1`, and `2 * idx + 2` restore the heap rule in `O(log n)` time."
       },
       {
-        "title": "Floyd's buildHeap()",
-        "explanation": "Runs `siftDown` backward from the last internal node `n/2 - 1` down to `0` for `O(n)` construction."
+        "title": "Insert & Extract Top",
+        "explanation": "`insertVal()` appends at the end and sifts up; `extractTop()` swaps in the last element and sifts down."
       },
       {
-        "title": "Arbitrary Update & Delete",
-        "explanation": "`reheapify(idx)` runs both `siftUp` and `siftDown` so any replaced element safely settles at its valid level."
+        "title": "Update & Delete by Index",
+        "explanation": "Replacing a value or deleting an index calls both `heapifyUp` and `heapifyDown` to restore order automatically."
       }
     ],
     "stlApplicable": true,
     "stlName": "<algorithm> make_heap / push_heap / pop_heap",
     "stlNote": "While `std::priority_queue` is the high-level adapter, `<algorithm>` provides raw heap operations directly on any random-access container like `std::vector`—giving you full visibility and custom comparator support.",
-    "stlCode": "#include <algorithm>\n#include <functional>\n#include <iostream>\n#include <vector>\n\nvoid printVec(const char* label, const std::vector<int>& v) {\n    std::cout << label << \": \";\n    for (size_t i = 0; i < v.size(); ++i) {\n        if (i > 0) std::cout << \" \";\n        std::cout << v[i];\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    std::vector<int> v = {10, 20, 30, 40, 50};\n    // Default comparator makes a Max-Heap in O(n)\n    std::make_heap(v.begin(), v.end());\n    printVec(\"Max-heap after make_heap\", v);\n\n    // Insert 60\n    v.push_back(60);\n    std::push_heap(v.begin(), v.end());\n    printVec(\"After push_heap(60)\", v);\n\n    // Extract max\n    std::pop_heap(v.begin(), v.end());\n    int mx = v.back();\n    v.pop_back();\n    std::cout << \"Popped max: \" << mx << \"\\n\";\n    printVec(\"After pop_heap\", v);\n\n    // Min-heap mode with std::greater<int>()\n    std::make_heap(v.begin(), v.end(), std::greater<int>());\n    printVec(\"Min-heap after make_heap\", v);\n    std::cout << \"Min top: \" << v.front() << \"\\n\";\n    return 0;\n}\n",
-    "stlOutput": "Max-heap after make_heap: 50 40 30 10 20\nAfter push_heap(60): 60 40 50 10 20 30\nPopped max: 60\nAfter pop_heap: 50 40 30 10 20\nMin-heap after make_heap: 10 20 30 40 50\nMin top: 10",
+    "stlCode": "#include <iostream>\n#include <vector>\n#include <algorithm>\n#include <functional>\nusing namespace std;\n\nvoid printVec(string label, vector<int> v) {\n    cout << label << \": \";\n    for (int i = 0; i < (int)v.size(); i++) cout << v[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    vector<int> v = {10, 20, 30, 40, 50};\n\n    // Max-heap by default\n    make_heap(v.begin(), v.end());\n    printVec(\"Max-heap\", v);\n\n    v.push_back(60);\n    push_heap(v.begin(), v.end());\n    printVec(\"After push 60\", v);\n\n    pop_heap(v.begin(), v.end());\n    int mx = v.back();\n    v.pop_back();\n    cout << \"Popped max: \" << mx << endl;\n    printVec(\"After pop\", v);\n\n    // Min-heap using greater<int>()\n    make_heap(v.begin(), v.end(), greater<int>());\n    printVec(\"Min-heap\", v);\n    cout << \"Min top: \" << v.front() << endl;\n    return 0;\n}\n",
+    "stlOutput": "Max-heap: 50 40 30 10 20 \nAfter push 60: 60 40 50 10 20 30 \nPopped max: 60\nAfter pop: 50 40 30 10 20 \nMin-heap: 10 20 30 40 50 \nMin top: 10\n",
     "stlHighlights": [
       {
         "aspect": "std::make_heap",
@@ -178,7 +178,103 @@ window.DSA_REGISTER_DS({
         "aspect": "Comparator Mode",
         "detail": "Default `<` builds a Max-Heap; passing `std::greater<int>()` builds a Min-Heap."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a binary heap using a simple array that can work as either a Max-Heap or a Min-Heap, supporting insert, extract, update, delete, and display.",
+      "approach": [
+        "Store elements in `heap[100]` with current size `n` and flag `isMinHeap`.",
+        "Use `better(a, b)` to decide whether child `a` has higher priority than parent `b`.",
+        "Write `heapifyUp(idx)` (for inserts/increases) and `heapifyDown(idx)` (for deletes/extracts).",
+        "Implement `insertVal`, `extractTop`, `updateVal`, `deleteVal`, and `display`."
+      ],
+      "explanation": [
+        {
+          "line": "return isMinHeap ? (a < b) : (a > b);",
+          "note": "Single condition switches the whole program between Min-Heap and Max-Heap."
+        },
+        {
+          "line": "int parent = (idx - 1) / 2;",
+          "note": "Finds the parent index of any node in a 0-indexed binary heap."
+        },
+        {
+          "line": "int left = 2 * idx + 1; int right = 2 * idx + 2;",
+          "note": "Finds the left and right child indices without using pointers."
+        },
+        {
+          "line": "heapifyUp(idx); heapifyDown(idx);",
+          "note": "After an update or delete, only one of these two actually moves the element."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Max-Heap insert 20,50,15,30,40",
+          "detail": "Array becomes `50 40 15 20 30` (`50` at root)."
+        },
+        {
+          "step": "updateVal(2, 60)",
+          "detail": "`15` becomes `60` and sifts up past `50` -> `60 40 50 20 30`."
+        },
+        {
+          "step": "deleteVal(1)",
+          "detail": "Replaces `40` with last value `30`, sifts -> `60 30 50 20`."
+        },
+        {
+          "step": "extractTop() (Max)",
+          "detail": "Returns `60`; array becomes `50 30 20`."
+        },
+        {
+          "step": "Min-Heap insert & extract",
+          "detail": "Builds `15 30 20 50 40`, then extracts `15` -> `20 30 40 50`."
+        }
+      ],
+      "timeComplexity": "`insertVal`, `extractTop`, `updateVal`, and `deleteVal` all take **O(log n)** time. Reading the top element is **O(1)**, and `display` takes **O(n)**."
+    },
+    "stlGuide": {
+      "problem": "Build and manipulate both a Max-Heap and a Min-Heap directly inside a `vector<int>` using `<algorithm>` heap functions.",
+      "approach": [
+        "Call `make_heap(v.begin(), v.end())` to turn a vector into a Max-Heap.",
+        "To insert: `push_back(val)` then `push_heap()`.",
+        "To extract top: `pop_heap()`, read `v.back()`, then `pop_back()`.",
+        "Pass `greater<int>()` to `make_heap()` to switch to Min-Heap mode."
+      ],
+      "explanation": [
+        {
+          "line": "make_heap(v.begin(), v.end());",
+          "note": "Rearranges the vector in place into a Max-Heap in `O(n)` time."
+        },
+        {
+          "line": "v.push_back(60); push_heap(v.begin(), v.end());",
+          "note": "`push_heap` sifts the newly appended last element up into the heap."
+        },
+        {
+          "line": "pop_heap(v.begin(), v.end());",
+          "note": "Moves the max element to `v.back()` and restores the heap on the rest."
+        },
+        {
+          "line": "greater<int>()",
+          "note": "Reverses comparison so the smallest element sits at `v.front()`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "make_heap",
+          "detail": "`{10,20,30,40,50}` rearranges to `50 40 30 10 20`."
+        },
+        {
+          "step": "push 60",
+          "detail": "Appends `60` and sifts up -> `60 40 50 10 20 30`."
+        },
+        {
+          "step": "pop max",
+          "detail": "Moves `60` to back and removes it -> `50 40 30 10 20`."
+        },
+        {
+          "step": "Min-heap mode",
+          "detail": "`make_heap` with `greater<int>()` puts `10` at `v.front()`."
+        }
+      ],
+      "timeComplexity": "`make_heap` runs in **O(n)** time. `push_heap` and `pop_heap` run in **O(log n)** time. Peeking `v.front()` is **O(1)**."
+    }
   },
   "complexity": {
     "rows": [

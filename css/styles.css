@@ -1109,6 +1109,25 @@ td code, p code, li code {
 .tok-num { color: #F78C6C; }
 .tok-fn  { color: #FFCB6B; }
 
+/* Code Guide (Problem / Approach / Code / Explanation / Dry Run / Complexity) */
+.code-guide {
+  margin-top: 10px;
+}
+.cg-subhead {
+  margin: 18px 0 8px;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.cg-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.86rem;
+}
+.cg-steps li {
+  margin-bottom: 4px;
+}
+
 /* Code section walkthrough list */
 .walkthrough-list {
   display: grid;

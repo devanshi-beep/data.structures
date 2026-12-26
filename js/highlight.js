@@ -83,7 +83,7 @@
 
     const outHtml = output
       ? `<div class="code-output">
-          <div class="code-output-label">Expected Output (Verified with g++)</div>
+          <div class="code-output-label">5. Sample Output (Verified with g++)</div>
           <pre>${escHtml(output)}</pre>
         </div>`
       : "";

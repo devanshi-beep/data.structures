@@ -1,243 +1,135 @@
 #include <iostream>
 #include <queue>
-#include <vector>
+using namespace std;
 
-class BST {
-private:
-    struct Node {
-        int data;
-        Node* left;
-        Node* right;
-        explicit Node(int val) : data(val), left(nullptr), right(nullptr) {}
-    };
-
-    Node* root;
-
-    void clearSubtree(Node* node) {
-        if (!node) return;
-        clearSubtree(node->left);
-        clearSubtree(node->right);
-        delete node;
-    }
-
-    Node* insertHelper(Node* node, int key, bool& inserted) {
-        if (!node) {
-            inserted = true;
-            return new Node(key);
-        }
-        if (key < node->data) {
-            node->left = insertHelper(node->left, key, inserted);
-        } else if (key > node->data) {
-            node->right = insertHelper(node->right, key, inserted);
-        }
-        return node; // duplicate ignored
-    }
-
-    Node* findMinNode(Node* node) const {
-        while (node && node->left) node = node->left;
-        return node;
-    }
-
-    Node* findMaxNode(Node* node) const {
-        while (node && node->right) node = node->right;
-        return node;
-    }
-
-    Node* deleteHelper(Node* node, int key, bool& deleted) {
-        if (!node) return nullptr;
-        if (key < node->data) {
-            node->left = deleteHelper(node->left, key, deleted);
-        } else if (key > node->data) {
-            node->right = deleteHelper(node->right, key, deleted);
-        } else {
-            deleted = true;
-            // Case 1: Leaf node
-            if (!node->left && !node->right) {
-                delete node;
-                return nullptr;
-            }
-            // Case 2: One child
-            if (!node->left) {
-                Node* rightChild = node->right;
-                delete node;
-                return rightChild;
-            }
-            if (!node->right) {
-                Node* leftChild = node->left;
-                delete node;
-                return leftChild;
-            }
-            // Case 3: Two children -> replace with inorder successor
-            Node* succ = findMinNode(node->right);
-            node->data = succ->data;
-            bool dummy = false;
-            node->right = deleteHelper(node->right, succ->data, dummy);
-        }
-        return node;
-    }
-
-    void inorderHelper(Node* node, std::vector<int>& out) const {
-        if (!node) return;
-        inorderHelper(node->left, out);
-        out.push_back(node->data);
-        inorderHelper(node->right, out);
-    }
-
-    void preorderHelper(Node* node, std::vector<int>& out) const {
-        if (!node) return;
-        out.push_back(node->data);
-        preorderHelper(node->left, out);
-        preorderHelper(node->right, out);
-    }
-
-    bool validateHelper(Node* node, bool hasMin, int minVal, bool hasMax, int maxVal) const {
-        if (!node) return true;
-        if (hasMin && node->data <= minVal) return false;
-        if (hasMax && node->data >= maxVal) return false;
-        return validateHelper(node->left, hasMin, minVal, true, node->data) &&
-               validateHelper(node->right, true, node->data, hasMax, maxVal);
-    }
-
-    static void printVec(const char* label, const std::vector<int>& v) {
-        std::cout << label << ": [";
-        for (std::size_t i = 0; i < v.size(); ++i) {
-            if (i > 0) std::cout << ", ";
-            std::cout << v[i];
-        }
-        std::cout << "]\n";
-    }
-
-public:
-    BST() : root(nullptr) {}
-    BST(const BST&) = delete;
-    BST& operator=(const BST&) = delete;
-    ~BST() { clear(); }
-
-    void clear() {
-        clearSubtree(root);
-        root = nullptr;
-    }
-
-    bool insert(int key) {
-        bool inserted = false;
-        root = insertHelper(root, key, inserted);
-        return inserted;
-    }
-
-    void create(const std::vector<int>& keys) {
-        clear();
-        for (std::size_t i = 0; i < keys.size(); ++i) {
-            insert(keys[i]);
-        }
-    }
-
-    bool search(int key) const {
-        Node* cur = root;
-        while (cur) {
-            if (key == cur->data) return true;
-            cur = (key < cur->data) ? cur->left : cur->right;
-        }
-        return false;
-    }
-
-    bool findMin(int& out) const {
-        Node* m = findMinNode(root);
-        if (!m) return false;
-        out = m->data;
-        return true;
-    }
-
-    bool findMax(int& out) const {
-        Node* m = findMaxNode(root);
-        if (!m) return false;
-        out = m->data;
-        return true;
-    }
-
-    bool deleteElement(int key) {
-        bool deleted = false;
-        root = deleteHelper(root, key, deleted);
-        return deleted;
-    }
-
-    // Update MUST delete oldKey and insert newKey to preserve BST ordering
-    bool update(int oldKey, int newKey) {
-        if (!search(oldKey)) return false;
-        if (oldKey == newKey) return true;
-        if (search(newKey)) return false; // avoid duplicate collision
-        deleteElement(oldKey);
-        insert(newKey);
-        return true;
-    }
-
-    bool isValidBST() const {
-        return validateHelper(root, false, 0, false, 0);
-    }
-
-    std::vector<int> inorder() const {
-        std::vector<int> out;
-        inorderHelper(root, out);
-        return out;
-    }
-
-    std::vector<int> preorder() const {
-        std::vector<int> out;
-        preorderHelper(root, out);
-        return out;
-    }
-
-    std::vector<int> levelOrder() const {
-        std::vector<int> out;
-        if (!root) return out;
-        std::queue<Node*> q;
-        q.push(root);
-        while (!q.empty()) {
-            Node* cur = q.front();
-            q.pop();
-            out.push_back(cur->data);
-            if (cur->left) q.push(cur->left);
-            if (cur->right) q.push(cur->right);
-        }
-        return out;
-    }
-
-    void display(const char* title) const {
-        std::cout << title << "\n";
-        printVec("  Inorder    ", inorder());
-        printVec("  Preorder   ", preorder());
-        printVec("  Level-order", levelOrder());
-        std::cout << "  Valid BST? " << (isValidBST() ? "Yes" : "No") << "\n";
-    }
+struct Node {
+    int data;
+    Node* left;
+    Node* right;
 };
 
-int main() {
-    BST bst;
-    // Balanced insertion order: 30 root, 20/40 children, 10/50 leaves
-    bst.create({30, 20, 40, 10, 50});
-    bst.display("Initial BST (inserted 30, 20, 40, 10, 50):");
+Node* createNode(int val) {
+    Node* n = new Node();
+    n->data = val;
+    n->left = nullptr;
+    n->right = nullptr;
+    return n;
+}
 
-    int mn = 0, mx = 0;
-    if (bst.findMin(mn) && bst.findMax(mx)) {
-        std::cout << "Min = " << mn << ", Max = " << mx << "\n";
+Node* insert(Node* root, int val) {
+    if (root == nullptr) return createNode(val);
+    if (val < root->data) root->left = insert(root->left, val);
+    else if (val > root->data) root->right = insert(root->right, val);
+    return root;
+}
+
+bool search(Node* root, int key) {
+    if (root == nullptr) return false;
+    if (root->data == key) return true;
+    if (key < root->data) return search(root->left, key);
+    return search(root->right, key);
+}
+
+Node* findMin(Node* root) {
+    while (root != nullptr && root->left != nullptr) {
+        root = root->left;
     }
-    std::cout << "Search 40: " << (bst.search(40) ? "Found" : "Not found") << "\n";
-    std::cout << "Search 25: " << (bst.search(25) ? "Found" : "Not found") << "\n";
+    return root;
+}
 
-    std::cout << "\nUpdate 30 -> 35 (delete 30 + insert 35):\n";
-    bst.update(30, 35);
-    bst.display("After update 30 -> 35:");
+Node* findMax(Node* root) {
+    while (root != nullptr && root->right != nullptr) {
+        root = root->right;
+    }
+    return root;
+}
 
-    std::cout << "\nDelete 20 (1-child case: left child 10):\n";
-    bst.deleteElement(20);
-    bst.display("After delete 20:");
+Node* deleteNode(Node* root, int key) {
+    if (root == nullptr) return nullptr;
 
-    std::cout << "\nInsert 32 and delete root 35 (2-child case):\n";
-    bst.insert(32);
-    bst.deleteElement(35);
-    bst.display("After deleting 35:");
+    if (key < root->data) {
+        root->left = deleteNode(root->left, key);
+    } else if (key > root->data) {
+        root->right = deleteNode(root->right, key);
+    } else {
+        // Case 1: leaf or only right child
+        if (root->left == nullptr) {
+            Node* temp = root->right;
+            delete root;
+            return temp;
+        }
+        // Case 2: only left child
+        if (root->right == nullptr) {
+            Node* temp = root->left;
+            delete root;
+            return temp;
+        }
+        // Case 3: two children (copy inorder successor)
+        Node* succ = findMin(root->right);
+        root->data = succ->data;
+        root->right = deleteNode(root->right, succ->data);
+    }
+    return root;
+}
 
-    std::cout << "\nDelete leaf 10:\n";
-    bst.deleteElement(10);
-    bst.display("Final BST:");
+Node* update(Node* root, int oldVal, int newVal) {
+    if (!search(root, oldVal) || search(root, newVal)) return root;
+    root = deleteNode(root, oldVal);
+    root = insert(root, newVal);
+    return root;
+}
+
+void inorder(Node* root) {
+    if (root == nullptr) return;
+    inorder(root->left);
+    cout << root->data << " ";
+    inorder(root->right);
+}
+
+void preorder(Node* root) {
+    if (root == nullptr) return;
+    cout << root->data << " ";
+    preorder(root->left);
+    preorder(root->right);
+}
+
+void levelOrder(Node* root) {
+    if (root == nullptr) return;
+    queue<Node*> q;
+    q.push(root);
+    while (!q.empty()) {
+        Node* curr = q.front();
+        q.pop();
+        cout << curr->data << " ";
+        if (curr->left != nullptr) q.push(curr->left);
+        if (curr->right != nullptr) q.push(curr->right);
+    }
+}
+
+int main() {
+    Node* root = nullptr;
+    int values[] = {30, 20, 40, 10, 50};
+    for (int i = 0; i < 5; i++) {
+        root = insert(root, values[i]);
+    }
+
+    cout << "Inorder    : "; inorder(root); cout << "\n";
+    cout << "Preorder   : "; preorder(root); cout << "\n";
+    cout << "Level-order: "; levelOrder(root); cout << "\n";
+    cout << "Min = " << findMin(root)->data << ", Max = " << findMax(root)->data << "\n";
+    cout << "Search 40: " << (search(root, 40) ? "Found" : "Not found") << "\n";
+    cout << "Search 25: " << (search(root, 25) ? "Found" : "Not found") << "\n";
+
+    root = update(root, 30, 35);
+    cout << "After update 30 -> 35 (inorder): "; inorder(root); cout << "\n";
+
+    root = deleteNode(root, 20);
+    cout << "After delete 20 (2-child): "; inorder(root); cout << "\n";
+
+    root = deleteNode(root, 35);
+    cout << "After delete 35 (1-child): "; inorder(root); cout << "\n";
+
+    root = deleteNode(root, 10);
+    cout << "After delete 10 (leaf): "; inorder(root); cout << "\n";
     return 0;
 }

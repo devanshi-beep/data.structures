@@ -2,56 +2,31 @@
 #include <unordered_set>
 #include <vector>
 #include <algorithm>
-
-void printSorted(const std::unordered_multiset<int>& ums, const char* label) {
-    std::vector<int> tmp(ums.begin(), ums.end());
-    std::sort(tmp.begin(), tmp.end());
-    std::cout << label << " (size=" << tmp.size() << "): {";
-    for (std::size_t i = 0; i < tmp.size(); ++i) {
-        if (i > 0) std::cout << ", ";
-        std::cout << tmp[i];
-    }
-    std::cout << "}\n";
-}
+using namespace std;
 
 int main() {
-    // Declaration and initialization (allows duplicates, unordered)
-    std::unordered_multiset<int> ums = {20, 10, 20, 30, 20, 10};
-    printSorted(ums, "Init (sorted display)");
+    // 1. Declare a hash multiset (allows duplicates)
+    unordered_multiset<int> ums = {20, 10, 20, 30};
 
-    // CREATE (always succeeds, returns iterator)
+    // 2. Create (insert duplicate)
     ums.insert(20);
-    ums.emplace(40);
-    printSorted(ums, "After create");
 
-    // READ & SEARCH
-    std::cout << "count(20)=" << ums.count(20) << ", count(99)=" << ums.count(99) << "\n";
-    auto range = ums.equal_range(20);
-    std::cout << "equal_range(20): ";
-    for (auto it = range.first; it != range.second; ++it) {
-        std::cout << *it << " ";
-    }
-    std::cout << "\n";
+    // 3. Read and search
+    cout << "Size: " << ums.size() << ", count(20): " << ums.count(20) << "\n";
 
-    // DELETE ONE copy (find + erase iterator)
-    auto one = ums.find(20);
-    if (one != ums.end()) {
-        ums.erase(one);
-    }
-    std::cout << "After single erase, count(20)=" << ums.count(20) << "\n";
+    // 4. Update value (erase iterator, insert new)
+    auto it = ums.find(10);
+    if (it != ums.end()) { ums.erase(it); ums.insert(15); }
 
-    // UPDATE one copy: 10 -> 15
-    auto ten = ums.find(10);
-    if (ten != ums.end()) {
-        ums.erase(ten);
-        ums.insert(15);
-    }
-    printSorted(ums, "After update (one 10->15)");
+    // 5. Delete ONE copy of 20 (erase(20) deletes ALL 20s)
+    auto one20 = ums.find(20);
+    if (one20 != ums.end()) ums.erase(one20);
 
-    // DELETE ALL copies of 20
-    std::size_t removed = ums.erase(20);
-    std::cout << "erase(20) removed ALL " << removed << " copies\n";
-    printSorted(ums, "After erase(20)");
-
+    // 6. Traverse (sort first for deterministic output)
+    vector<int> sorted(ums.begin(), ums.end());
+    sort(sorted.begin(), sorted.end());
+    cout << "Unordered multiset (sorted): ";
+    for (int x : sorted) cout << x << " ";
+    cout << "\n";
     return 0;
 }

@@ -126,41 +126,115 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <queue>\n#include <stack>\n#include <vector>\n\nclass UnweightedGraph {\n    struct Node {\n        int toIdx;\n        Node* next;\n        Node(int t, Node* n) : toIdx(t), next(n) {}\n    };\n\n    struct Vertex {\n        int label;\n        Node* head;\n        Vertex(int l) : label(l), head(nullptr) {}\n    };\n\n    bool directed;\n    std::vector<Vertex> vertices;\n\n    int indexOf(int label) const {\n        for (std::size_t i = 0; i < vertices.size(); ++i) {\n            if (vertices[i].label == label) return static_cast<int>(i);\n        }\n        return -1;\n    }\n\n    static bool contains(Node* head, int targetIdx) {\n        while (head != nullptr) {\n            if (head->toIdx == targetIdx) return true;\n            head = head->next;\n        }\n        return false;\n    }\n\n    static bool unlink(Node*& head, int targetIdx) {\n        Node* prev = nullptr;\n        Node* curr = head;\n        while (curr != nullptr) {\n            if (curr->toIdx == targetIdx) {\n                if (prev == nullptr) head = curr->next;\n                else prev->next = curr->next;\n                delete curr;\n                return true;\n            }\n            prev = curr;\n            curr = curr->next;\n        }\n        return false;\n    }\n\n    static void freeList(Node*& head) {\n        while (head != nullptr) {\n            Node* tmp = head;\n            head = head->next;\n            delete tmp;\n        }\n    }\n\n    std::vector<int> sortedNbrs(int u) const {\n        std::vector<int> nbrs;\n        Node* curr = vertices[u].head;\n        while (curr != nullptr) {\n            nbrs.push_back(curr->toIdx);\n            curr = curr->next;\n        }\n        std::sort(nbrs.begin(), nbrs.end(), [&](int a, int b) {\n            return vertices[a].label < vertices[b].label;\n        });\n        return nbrs;\n    }\n\npublic:\n    explicit UnweightedGraph(bool isDirected = false) : directed(isDirected) {}\n\n    ~UnweightedGraph() {\n        for (std::size_t i = 0; i < vertices.size(); ++i) {\n            freeList(vertices[i].head);\n        }\n    }\n\n    UnweightedGraph(const UnweightedGraph&) = delete;\n    UnweightedGraph& operator=(const UnweightedGraph&) = delete;\n\n    // --- Vertex CRUD ---\n    bool addVertex(int label) {\n        if (indexOf(label) != -1) return false;\n        vertices.push_back(Vertex(label));\n        return true;\n    }\n\n    bool findVertex(int label) const {\n        return indexOf(label) != -1;\n    }\n\n    bool updateVertex(int oldLabel, int newLabel) {\n        int idx = indexOf(oldLabel);\n        if (idx == -1 || indexOf(newLabel) != -1) return false;\n        vertices[idx].label = newLabel;\n        return true;\n    }\n\n    bool deleteVertex(int label) {\n        int idx = indexOf(label);\n        if (idx == -1) return false;\n        freeList(vertices[idx].head);\n        for (std::size_t i = 0; i < vertices.size(); ++i) {\n            if (static_cast<int>(i) == idx) continue;\n            unlink(vertices[i].head, idx);\n            Node* curr = vertices[i].head;\n            while (curr != nullptr) {\n                if (curr->toIdx > idx) curr->toIdx -= 1;\n                curr = curr->next;\n            }\n        }\n        vertices.erase(vertices.begin() + idx);\n        return true;\n    }\n\n    // --- Unweighted Edge CRUD (pure binary connection) ---\n    bool addEdge(int u, int v) {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1) return false;\n        if (contains(vertices[ui].head, vi)) return false;\n        vertices[ui].head = new Node(vi, vertices[ui].head);\n        if (!directed && ui != vi) {\n            vertices[vi].head = new Node(ui, vertices[vi].head);\n        }\n        return true;\n    }\n\n    bool hasEdge(int u, int v) const {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1) return false;\n        return contains(vertices[ui].head, vi);\n    }\n\n    bool removeEdge(int u, int v) {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1) return false;\n        bool ok = unlink(vertices[ui].head, vi);\n        if (ok && !directed && ui != vi) unlink(vertices[vi].head, ui);\n        return ok;\n    }\n\n    // --- Traversals & Exact Shortest Path (minimum edge hops) ---\n    std::vector<int> bfs(int startLabel) const {\n        std::vector<int> order;\n        int start = indexOf(startLabel);\n        if (start == -1) return order;\n        std::vector<bool> vis(vertices.size(), false);\n        std::queue<int> q;\n        vis[start] = true;\n        q.push(start);\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            order.push_back(vertices[u].label);\n            std::vector<int> nbrs = sortedNbrs(u);\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                if (!vis[nbrs[i]]) {\n                    vis[nbrs[i]] = true;\n                    q.push(nbrs[i]);\n                }\n            }\n        }\n        return order;\n    }\n\n    std::vector<int> dfs(int startLabel) const {\n        std::vector<int> order;\n        int start = indexOf(startLabel);\n        if (start == -1) return order;\n        std::vector<bool> vis(vertices.size(), false);\n        std::stack<int> st;\n        st.push(start);\n        while (!st.empty()) {\n            int u = st.top();\n            st.pop();\n            if (vis[u]) continue;\n            vis[u] = true;\n            order.push_back(vertices[u].label);\n            std::vector<int> nbrs = sortedNbrs(u);\n            for (std::size_t i = nbrs.size(); i > 0; --i) {\n                if (!vis[nbrs[i - 1]]) st.push(nbrs[i - 1]);\n            }\n        }\n        return order;\n    }\n\n    int shortestPathBFS(int srcLabel, int dstLabel, std::vector<int>& outPath) const {\n        outPath.clear();\n        int src = indexOf(srcLabel);\n        int dst = indexOf(dstLabel);\n        if (src == -1 || dst == -1) return -1;\n\n        std::vector<int> dist(vertices.size(), -1);\n        std::vector<int> parent(vertices.size(), -1);\n        std::queue<int> q;\n        dist[src] = 0;\n        q.push(src);\n\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            if (u == dst) break;\n            std::vector<int> nbrs = sortedNbrs(u);\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                int v = nbrs[i];\n                if (dist[v] == -1) {\n                    dist[v] = dist[u] + 1;\n                    parent[v] = u;\n                    q.push(v);\n                }\n            }\n        }\n        if (dist[dst] == -1) return -1;\n        for (int curr = dst; curr != -1; curr = parent[curr]) {\n            outPath.push_back(vertices[curr].label);\n        }\n        std::reverse(outPath.begin(), outPath.end());\n        return dist[dst];\n    }\n\n    void display() const {\n        std::vector<int> order;\n        for (std::size_t i = 0; i < vertices.size(); ++i) order.push_back(static_cast<int>(i));\n        std::sort(order.begin(), order.end(), [&](int a, int b) {\n            return vertices[a].label < vertices[b].label;\n        });\n        for (std::size_t i = 0; i < order.size(); ++i) {\n            int u = order[i];\n            std::cout << vertices[u].label << \" -> \";\n            std::vector<int> nbrs = sortedNbrs(u);\n            if (nbrs.empty()) std::cout << \"(none)\";\n            for (std::size_t j = 0; j < nbrs.size(); ++j) {\n                if (j > 0) std::cout << \", \";\n                std::cout << vertices[nbrs[j]].label;\n            }\n            std::cout << \"\\n\";\n        }\n    }\n};\n\nvoid printVec(const std::string& label, const std::vector<int>& v) {\n    std::cout << label << \": \";\n    for (std::size_t i = 0; i < v.size(); ++i) {\n        if (i > 0) std::cout << \" \";\n        std::cout << v[i];\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    UnweightedGraph g(false);\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);\n\n    g.addEdge(10, 20);\n    g.addEdge(10, 30);\n    g.addEdge(20, 40);\n    g.addEdge(30, 50);\n    g.addEdge(40, 50);\n\n    std::cout << \"Initial unweighted graph:\\n\";\n    g.display();\n    printVec(\"BFS(10)\", g.bfs(10));\n    printVec(\"DFS(10)\", g.dfs(10));\n\n    std::vector<int> path;\n    int hops = g.shortestPathBFS(10, 50, path);\n    std::cout << \"Shortest hops(10 -> 50) = \" << hops << \" | \";\n    printVec(\"Path\", path);\n\n    g.updateVertex(30, 35);\n    g.removeEdge(10, 20);\n    g.deleteVertex(20);\n    std::cout << \"\\nAfter updateVertex(30->35), removeEdge(10,20) & deleteVertex(20):\\n\";\n    g.display();\n\n    hops = g.shortestPathBFS(10, 40, path);\n    std::cout << \"Shortest hops(10 -> 40) = \" << hops << \" | \";\n    printVec(\"Path\", path);\n    return 0;\n}\n",
-    "scratchOutput": "Initial unweighted graph:\n10 -> 20, 30\n20 -> 10, 40\n30 -> 10, 50\n40 -> 20, 50\n50 -> 30, 40\nBFS(10): 10 20 30 40 50\nDFS(10): 10 20 40 50 30\nShortest hops(10 -> 50) = 2 | Path: 10 30 50\n\nAfter updateVertex(30->35), removeEdge(10,20) & deleteVertex(20):\n10 -> 35\n35 -> 10, 50\n40 -> 50\n50 -> 35, 40\nShortest hops(10 -> 40) = 3 | Path: 10 35 50 40",
+    "scratchCode": "#include <iostream>\n#include <vector>\n#include <queue>\n#include <algorithm>\nusing namespace std;\n\nconst int MAX = 20;\nint n = 5;\nvector<int> adj[MAX];\nchar label[MAX] = {'A', 'B', 'C', 'D', 'E'};\nbool active[MAX] = {true, true, true, true, true};\n\nvoid addEdge(int u, int v) {\n    adj[u].push_back(v);\n    adj[v].push_back(u);\n}\n\nbool hasEdge(int u, int v) {\n    if (!active[u] || !active[v]) return false;\n    for (int x : adj[u]) if (x == v) return true;\n    return false;\n}\n\nvoid removeEdge(int u, int v) {\n    adj[u].erase(remove(adj[u].begin(), adj[u].end(), v), adj[u].end());\n    adj[v].erase(remove(adj[v].begin(), adj[v].end(), u), adj[v].end());\n}\n\nvoid removeVertex(int v) {\n    active[v] = false;\n    for (int x : adj[v])\n        adj[x].erase(remove(adj[x].begin(), adj[x].end(), v), adj[x].end());\n    adj[v].clear();\n}\n\nvoid display() {\n    for (int i = 0; i < n; i++) {\n        if (!active[i]) continue;\n        cout << label[i] << \" -> \";\n        for (int x : adj[i]) cout << label[x] << \" \";\n        cout << \"\\n\";\n    }\n}\n\nvoid dfsHelper(int u, bool visited[]) {\n    visited[u] = true; cout << label[u] << \" \";\n    for (int v : adj[u]) if (active[v] && !visited[v]) dfsHelper(v, visited);\n}\n\nvoid shortestPathBFS(int src, int dst) {\n    int dist[MAX], parent[MAX];\n    for (int i = 0; i < n; i++) { dist[i] = -1; parent[i] = -1; }\n    queue<int> q;\n    dist[src] = 0; q.push(src);\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        for (int v : adj[u]) {\n            if (active[v] && dist[v] == -1) {\n                dist[v] = dist[u] + 1;\n                parent[v] = u;\n                q.push(v);\n            }\n        }\n    }\n    cout << \"Shortest hops(\" << label[src] << \" -> \" << label[dst] << \") = \" << dist[dst];\n    if (dist[dst] != -1) {\n        vector<int> path;\n        for (int cur = dst; cur != -1; cur = parent[cur]) path.push_back(cur);\n        reverse(path.begin(), path.end());\n        cout << \" | Path: \";\n        for (int x : path) cout << label[x] << \" \";\n    }\n    cout << \"\\n\";\n}\n\nint main() {\n    addEdge(0, 1); addEdge(0, 2); addEdge(1, 3); addEdge(2, 4); addEdge(3, 4);\n    cout << \"Initial Unweighted Graph:\\n\"; display();\n    cout << \"hasEdge(A, C): \" << (hasEdge(0, 2) ? \"true\" : \"false\") << \"\\n\";\n    bool vis[MAX] = {false};\n    cout << \"DFS(A): \"; dfsHelper(0, vis); cout << \"\\n\";\n    shortestPathBFS(0, 4);\n    label[2] = 'Z'; removeEdge(2, 4); removeVertex(1);\n    cout << \"\\nAfter rename(C->Z), removeEdge(Z-E), removeVertex(B):\\n\";\n    display(); shortestPathBFS(0, 4);\n    return 0;\n}\n",
+    "scratchOutput": "Initial Unweighted Graph:\nA -> B C \nB -> A D \nC -> A E \nD -> B E \nE -> C D \nhasEdge(A, C): true\nDFS(A): A B D E C \nShortest hops(A -> E) = 2 | Path: A C E \n\nAfter rename(C->Z), removeEdge(Z-E), removeVertex(B):\nA -> Z \nZ -> A \nD -> E \nE -> D \nShortest hops(A -> E) = -1\n",
     "codeSections": [
       {
-        "title": "Minimal Node Struct",
-        "explanation": "Contains only `toIdx` and `next` — no weight field — illustrating the leanest adjacency-list memory footprint."
+        "title": "Lean Unweighted Adjacency List",
+        "explanation": "`vector<int> adj[20]` stores plain vertex IDs with no weight field, matching the lightest representation for unweighted graphs."
       },
       {
-        "title": "shortestPathBFS with Path Reconstruction",
-        "explanation": "Tracks `dist[]` (initialized to `-1`) and `parent[]` to return both the exact hop count and the full vertex sequence from `src` to `dst`."
+        "title": "CRUD Operations",
+        "explanation": "Supports adding/checking/removing symmetric edges, renaming vertex labels in `label[]`, and soft-deleting vertices with `active[]`."
       },
       {
-        "title": "Full Vertex & Edge CRUD",
-        "explanation": "Supports adding, checking, relabeling, and deleting vertices/edges cleanly with index adjustment on `deleteVertex`."
+        "title": "BFS Shortest Path & Parent Tracking",
+        "explanation": "In an unweighted graph, BFS finds the minimum-hop path automatically; `parent[]` reconstructs the exact route from `src` to `dst`."
+      },
+      {
+        "title": "DFS Traversal",
+        "explanation": "Recursive depth-first exploration visits every reachable active vertex."
       }
     ],
     "stlApplicable": true,
-    "stlName": "std::map<int, std::set<int>>",
-    "stlNote": "For unweighted graphs with arbitrary labels, `std::map<int, std::set<int>>` gives sorted deterministic traversal and automatic edge deduplication. In contests with `0..N-1` vertices, use `std::vector<std::vector<int>>`.",
-    "stlCode": "#include <iostream>\n#include <map>\n#include <queue>\n#include <set>\n#include <stack>\n#include <vector>\n\nclass STLUnweightedGraph {\n    bool directed;\n    std::map<int, std::set<int> > adj;\n\npublic:\n    explicit STLUnweightedGraph(bool isDirected = false) : directed(isDirected) {}\n\n    bool addVertex(int v) {\n        return adj.insert(std::make_pair(v, std::set<int>())).second;\n    }\n\n    bool findVertex(int v) const {\n        return adj.find(v) != adj.end();\n    }\n\n    bool updateVertex(int oldV, int newV) {\n        if (!findVertex(oldV) || findVertex(newV)) return false;\n        std::set<int> oldNbrs = adj[oldV];\n        adj.erase(oldV);\n        std::set<int> newSet;\n        for (std::set<int>::const_iterator it = oldNbrs.begin(); it != oldNbrs.end(); ++it) {\n            int x = (*it == oldV) ? newV : *it;\n            newSet.insert(x);\n            if (!directed && x != newV) {\n                adj[x].erase(oldV);\n                adj[x].insert(newV);\n            }\n        }\n        adj[newV] = newSet;\n        if (directed) {\n            for (std::map<int, std::set<int> >::iterator it = adj.begin(); it != adj.end(); ++it) {\n                if (it->first != newV && it->second.erase(oldV) > 0) it->second.insert(newV);\n            }\n        }\n        return true;\n    }\n\n    bool deleteVertex(int v) {\n        std::map<int, std::set<int> >::iterator it = adj.find(v);\n        if (it == adj.end()) return false;\n        adj.erase(it);\n        for (std::map<int, std::set<int> >::iterator vit = adj.begin(); vit != adj.end(); ++vit) {\n            vit->second.erase(v);\n        }\n        return true;\n    }\n\n    bool addEdge(int u, int v) {\n        if (!findVertex(u) || !findVertex(v)) return false;\n        bool added = adj[u].insert(v).second;\n        if (added && !directed && u != v) adj[v].insert(u);\n        return added;\n    }\n\n    bool hasEdge(int u, int v) const {\n        std::map<int, std::set<int> >::const_iterator it = adj.find(u);\n        return it != adj.end() && it->second.find(v) != it->second.end();\n    }\n\n    bool removeEdge(int u, int v) {\n        if (!hasEdge(u, v)) return false;\n        adj[u].erase(v);\n        if (!directed && u != v) adj[v].erase(u);\n        return true;\n    }\n\n    std::vector<int> bfs(int start) const {\n        std::vector<int> order;\n        if (!findVertex(start)) return order;\n        std::set<int> vis;\n        std::queue<int> q;\n        vis.insert(start);\n        q.push(start);\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            order.push_back(u);\n            const std::set<int>& nbrs = adj.at(u);\n            for (std::set<int>::const_iterator nit = nbrs.begin(); nit != nbrs.end(); ++nit) {\n                if (vis.insert(*nit).second) q.push(*nit);\n            }\n        }\n        return order;\n    }\n\n    std::vector<int> dfs(int start) const {\n        std::vector<int> order;\n        if (!findVertex(start)) return order;\n        std::set<int> vis;\n        std::stack<int> st;\n        st.push(start);\n        while (!st.empty()) {\n            int u = st.top();\n            st.pop();\n            if (!vis.insert(u).second) continue;\n            order.push_back(u);\n            const std::set<int>& nbrs = adj.at(u);\n            for (std::set<int>::const_reverse_iterator rit = nbrs.rbegin(); rit != nbrs.rend(); ++rit) {\n                if (vis.find(*rit) == vis.end()) st.push(*rit);\n            }\n        }\n        return order;\n    }\n\n    std::map<int, int> shortestDistancesBFS(int src) const {\n        std::map<int, int> dist;\n        if (!findVertex(src)) return dist;\n        std::queue<int> q;\n        dist[src] = 0;\n        q.push(src);\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            const std::set<int>& nbrs = adj.at(u);\n            for (std::set<int>::const_iterator nit = nbrs.begin(); nit != nbrs.end(); ++nit) {\n                if (dist.find(*nit) == dist.end()) {\n                    dist[*nit] = dist[u] + 1;\n                    q.push(*nit);\n                }\n            }\n        }\n        return dist;\n    }\n\n    void display() const {\n        for (std::map<int, std::set<int> >::const_iterator it = adj.begin(); it != adj.end(); ++it) {\n            std::cout << it->first << \" -> \";\n            if (it->second.empty()) std::cout << \"(none)\";\n            bool first = true;\n            for (std::set<int>::const_iterator nit = it->second.begin(); nit != it->second.end(); ++nit) {\n                if (!first) std::cout << \", \";\n                std::cout << *nit;\n                first = false;\n            }\n            std::cout << \"\\n\";\n        }\n    }\n};\n\nint main() {\n    STLUnweightedGraph g(false);\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);\n    g.addEdge(10, 20);\n    g.addEdge(10, 30);\n    g.addEdge(20, 40);\n    g.addEdge(30, 50);\n    g.addEdge(40, 50);\n\n    std::cout << \"Initial STL unweighted graph:\\n\";\n    g.display();\n\n    std::map<int, int> dist = g.shortestDistancesBFS(10);\n    std::cout << \"BFS distances from 10: \";\n    for (std::map<int, int>::const_iterator it = dist.begin(); it != dist.end(); ++it) {\n        std::cout << it->first << \":\" << it->second << \" \";\n    }\n    std::cout << \"\\n\";\n\n    g.updateVertex(30, 35);\n    g.deleteVertex(20);\n    std::cout << \"\\nAfter update(30->35) & deleteVertex(20):\\n\";\n    g.display();\n    return 0;\n}\n",
-    "stlOutput": "Initial STL unweighted graph:\n10 -> 20, 30\n20 -> 10, 40\n30 -> 10, 50\n40 -> 20, 50\n50 -> 30, 40\nBFS distances from 10: 10:0 20:1 30:1 40:2 50:2 \n\nAfter update(30->35) & deleteVertex(20):\n10 -> 35\n35 -> 10, 50\n40 -> 50\n50 -> 35, 40",
+    "stlName": "std::vector<std::vector<int>>",
+    "stlNote": "For 0-indexed unweighted graphs, `vector<vector<int>>` is the fastest, cleanest STL representation for BFS shortest paths.",
+    "stlCode": "#include <iostream>\n#include <vector>\n#include <queue>\n#include <algorithm>\nusing namespace std;\n\nvoid addEdge(vector<vector<int>>& adj, int u, int v) {\n    adj[u].push_back(v);\n    adj[v].push_back(u);\n}\n\nint main() {\n    int n = 5;\n    vector<vector<int>> adj(n);\n    addEdge(adj, 0, 1); addEdge(adj, 0, 2); addEdge(adj, 1, 3); addEdge(adj, 2, 4); addEdge(adj, 3, 4);\n\n    vector<int> dist(n, -1), parent(n, -1);\n    queue<int> q;\n    dist[0] = 0; q.push(0);\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        for (int v : adj[u]) if (dist[v] == -1) {\n            dist[v] = dist[u] + 1; parent[v] = u; q.push(v);\n        }\n    }\n    vector<int> path;\n    for (int cur = 4; cur != -1; cur = parent[cur]) path.push_back(cur);\n    reverse(path.begin(), path.end());\n    cout << \"Shortest hops(0 -> 4) = \" << dist[4] << \" | Path: \";\n    for (int x : path) cout << x << \" \";\n    cout << \"\\n\";\n    return 0;\n}\n",
+    "stlOutput": "Shortest hops(0 -> 4) = 2 | Path: 0 2 4 \n",
     "stlHighlights": [
       {
-        "aspect": "Shortest Distances Map",
-        "detail": "`shortestDistancesBFS` uses `dist.find(nbr) == dist.end()` simultaneously as both the visited check and distance store."
+        "aspect": "Zero Weight Overhead",
+        "detail": "Plain `int` adjacency vectors pack tightly into CPU cache."
       },
       {
-        "aspect": "No Weight Overhead",
-        "detail": "Plain `int` neighbor entries maximize cache density compared to `std::pair<int, int>`."
+        "aspect": "Dual-Purpose dist Vector",
+        "detail": "`dist[v] == -1` cleanly acts as both unvisited check and distance storage."
       },
       {
-        "aspect": "Bitset Matrix Option",
-        "detail": "For dense unweighted graphs, `std::vector<std::bitset<N>>` enables `O(V / 64)` transitive closure and common-neighbor intersections via bitwise `&`."
+        "aspect": "Dynamic Sizing",
+        "detail": "Works for any `n` passed at runtime without a fixed `MAX = 20` limit."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement an unweighted undirected graph that finds the shortest path (minimum hops) using BFS.",
+      "approach": [
+        "Store only neighbor indices in `vector<int> adj[20]` (no weights needed).",
+        "During BFS, initialize `dist[]` to `-1` (serves as both visited flag and hop count) and record `parent[v] = u`.",
+        "Walk `parent[]` backward from `dst` to `src` and reverse it to print the shortest path."
+      ],
+      "explanation": [
+        {
+          "line": "if (active[v] && dist[v] == -1)",
+          "note": "Because every edge has cost 1, the first time BFS reaches `v` is guaranteed to be shortest."
+        },
+        {
+          "line": "dist[v] = dist[u] + 1; parent[v] = u;",
+          "note": "Records exact hop count and previous vertex for path reconstruction."
+        },
+        {
+          "line": "for (int cur = dst; cur != -1; cur = parent[cur])",
+          "note": "Backtracks from destination to source along the shortest-path tree."
+        },
+        {
+          "line": "reverse(path.begin(), path.end());",
+          "note": "Flips the path so it prints in forward `src -> dst` order."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Initial BFS(A -> E)",
+          "detail": "Discovers B(1), C(1), D(2), E(2). Backtracking E->C->A gives `Path: A C E` (2 hops)."
+        },
+        {
+          "step": "After removing Z-E & B",
+          "detail": "E becomes disconnected; `dist[4]` stays `-1`."
+        }
+      ],
+      "timeComplexity": "Add edge: O(1) | Check/Remove edge: O(deg) | DFS & BFS Shortest Path: O(V + E)"
+    },
+    "stlGuide": {
+      "problem": "Find the shortest path in an unweighted graph using `std::vector<std::vector<int>>` and `std::queue`.",
+      "approach": [
+        "Allocate `vector<vector<int>> adj(n)` and add undirected edges.",
+        "Initialize `dist` and `parent` vectors to `-1` and run BFS from vertex 0.",
+        "Reconstruct and reverse the path from target vertex 4."
+      ],
+      "explanation": [
+        {
+          "line": "vector<int> dist(n, -1), parent(n, -1);",
+          "note": "Allocates exact size `n` with -1 meaning unvisited / no parent."
+        },
+        {
+          "line": "dist[v] = dist[u] + 1; parent[v] = u;",
+          "note": "Updates hop distance and predecessor on first discovery."
+        },
+        {
+          "line": "reverse(path.begin(), path.end());",
+          "note": "Converts destination-to-source chain into `0 2 4`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "BFS from 0",
+          "detail": "Queue order: 0 -> 1(1), 2(1) -> 3(2), 4(2)."
+        },
+        {
+          "step": "Reconstruct 4",
+          "detail": "4 -> parent 2 -> parent 0 -> reversed: `0 2 4`."
+        }
+      ],
+      "timeComplexity": "Add edge: O(1) | BFS Shortest Path: O(V + E) | Space: O(V + E)"
+    }
   },
   "complexity": {
     "rows": [

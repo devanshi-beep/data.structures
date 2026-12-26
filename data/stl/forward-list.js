@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **forward iterators** only (`before_begin()`, `cbefore_begin()`, `begin()`, `end()`). Supports only `++it` (no `--it`, no `rbegin()`/`rend()`, no `it + k`). **Invalidation rule:** insertion/splicing never invalidates any iterators; erasing invalidates only the iterator pointing to the erased node (`before_begin()` is never invalidated).",
   "traversal": "Supports range-based `for (int x : fl)` and forward iterator loops `for (auto it = fl.begin(); it != fl.end(); ++it)`. Track a trailing `prev = fl.before_begin()` iterator whenever you need conditional insert/erase during traversal.",
-  "code": "#include <iostream>\n#include <forward_list>\n#include <algorithm>\n#include <iterator>\n\nvoid printFL(const std::forward_list<int>& fl, const char* label) {\n    std::cout << label << \": [\";\n    bool first = true;\n    for (int x : fl) {\n        if (!first) std::cout << \", \";\n        first = false;\n        std::cout << x;\n    }\n    std::cout << \"]\\n\";\n}\n\nint main() {\n    // Declaration and initialization\n    std::forward_list<int> fl = {20, 30, 40};\n\n    // CREATE: push_front and insert_after\n    fl.push_front(10);\n    fl.emplace_front(5);\n    auto prev = fl.before_begin();\n    std::advance(prev, 2); // points to 10\n    fl.insert_after(prev, 15); // inserts 15 right after 10\n    printFL(fl, \"After create\");\n\n    // READ & SEARCH (no size() or back())\n    std::cout << \"front=\" << fl.front()\n              << \", empty=\" << (fl.empty() ? \"true\" : \"false\")\n              << \", length=\" << std::distance(fl.begin(), fl.end()) << \"\\n\";\n\n    auto found = std::find(fl.begin(), fl.end(), 30);\n    if (found != fl.end()) {\n        std::cout << \"Found \" << *found << \"\\n\";\n        // UPDATE via iterator\n        *found = 35;\n    }\n    printFL(fl, \"After update\");\n\n    // DELETE: pop_front, erase_after, safe conditional erase\n    fl.pop_front(); // removes 5\n    fl.erase_after(prev); // removes 15 (the node after 10)\n    printFL(fl, \"After pop_front & erase_after\");\n\n    // Erase all elements >= 35 using trailing prev iterator\n    prev = fl.before_begin();\n    for (auto cur = fl.begin(); cur != fl.end(); ) {\n        if (*cur >= 35) {\n            cur = fl.erase_after(prev); // prev stays unchanged\n        } else {\n            prev = cur;\n            ++cur;\n        }\n    }\n    printFL(fl, \"After erasing >= 35\");\n\n    // remove, sort, unique, reverse, merge\n    std::forward_list<int> a = {4, 2, 4, 1};\n    std::forward_list<int> b = {3, 5};\n    a.sort();\n    a.unique();\n    a.merge(b);\n    printFL(a, \"Merged & unique\");\n    std::cout << \"b.empty(): \" << (b.empty() ? \"true\" : \"false\") << \"\\n\";\n\n    a.remove(4);\n    a.reverse();\n    printFL(a, \"Removed 4 & reversed\");\n\n    // splice_after (O(1) node transfer)\n    std::forward_list<int> c = {99, 100};\n    a.splice_after(a.before_begin(), c, c.before_begin()); // moves 99 to front\n    printFL(a, \"After splice_after\");\n    printFL(c, \"c after splice_after\");\n\n    return 0;\n}\n",
-  "output": "After create: [5, 10, 15, 20, 30, 40]\nfront=5, empty=false, length=6\nFound 30\nAfter update: [5, 10, 15, 20, 35, 40]\nAfter pop_front & erase_after: [10, 20, 35, 40]\nAfter erasing >= 35: [10, 20]\nMerged & unique: [1, 2, 3, 4, 5]\nb.empty(): true\nRemoved 4 & reversed: [5, 3, 2, 1]\nAfter splice_after: [99, 5, 3, 2, 1]\nc after splice_after: [100]",
+  "code": "#include <iostream>\n#include <forward_list>\nusing namespace std;\n\nint main() {\n    // 1. Declare a singly linked list\n    forward_list<int> fl = {20, 30, 40};\n\n    // 2. Create (only front and after-iterator inserts)\n    fl.push_front(10);\n    fl.insert_after(fl.begin(), 15); // after 10\n\n    // 3. Read front and search\n    cout << \"Front: \" << fl.front() << \"\\n\";\n    bool found = false;\n    for (int x : fl) {\n        if (x == 30) found = true;\n    }\n    cout << \"Found 30: \" << (found ? \"yes\" : \"no\") << \"\\n\";\n\n    // 4. Update front element\n    fl.front() = 5;\n\n    // 5. Delete front, after-iterator, and by value\n    fl.pop_front();                  // removes 5\n    fl.erase_after(fl.begin());      // removes 20 (after 15)\n    fl.remove(30);                   // removes 30\n\n    // 6. Traverse with range-for\n    cout << \"Forward list: \";\n    for (int x : fl) {\n        cout << x << \" \";\n    }\n    cout << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "Front: 10\nFound 30: yes\nForward list: 15 40 ",
+  "codeGuide": {
+    "problem": "Demonstrate basic operations on a singly linked `std::forward_list`, including `insert_after` and `erase_after`.",
+    "approach": [
+      "Create `fl` with `{20, 30, 40}`, push `10` to the front, and insert `15` after `10`.",
+      "Check `front()` and scan with range-for to see if `30` exists.",
+      "Update the front node, delete nodes using `pop_front`, `erase_after`, and `remove`, then print."
+    ],
+    "explanation": [
+      {
+        "line": "fl.push_front(10); fl.insert_after(fl.begin(), 15);",
+        "note": "Singly linked lists only insert at the front or right after a given node."
+      },
+      {
+        "line": "for (int x : fl) if (x == 30) found = true;",
+        "note": "Searches linearly since `forward_list` has no random access or `.size()`."
+      },
+      {
+        "line": "fl.front() = 5;",
+        "note": "Modifies the value of the first node in place."
+      },
+      {
+        "line": "fl.pop_front(); fl.erase_after(fl.begin());",
+        "note": "Removes the first node (`5`), then the node right after the new head (`15`)."
+      },
+      {
+        "line": "fl.remove(30);",
+        "note": "Removes all nodes whose value equals `30`."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`[20, 30, 40]` -> `[10, 15, 20, 30, 40]`."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`front=10`, `30` is found."
+      },
+      {
+        "step": "3. Update",
+        "detail": "`fl.front() = 5` -> `[5, 15, 20, 30, 40]`."
+      },
+      {
+        "step": "4. Delete & Print",
+        "detail": "Remove `5`, then `20`, then `30` -> output is `15 40`."
+      }
+    ],
+    "timeComplexity": "`push_front`, `pop_front`, `insert_after`, and `erase_after` are **O(1)**. Linear search and `remove(val)` take **O(N)**."
+  },
   "methods": [
     {
       "name": "before_begin()",

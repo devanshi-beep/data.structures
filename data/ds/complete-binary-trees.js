@@ -136,31 +136,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <stdexcept>\n#include <vector>\n\nclass CompleteBinaryTree {\nprivate:\n    int* data;\n    std::size_t sz;\n    std::size_t cap;\n\n    void grow() {\n        std::size_t newCap = (cap == 0) ? 4 : cap * 2;\n        int* next = new int[newCap];\n        for (std::size_t i = 0; i < sz; ++i) {\n            next[i] = data[i];\n        }\n        delete[] data;\n        data = next;\n        cap = newCap;\n    }\n\n    static std::size_t parentIdx(std::size_t i) { return (i - 1) / 2; }\n    static std::size_t leftIdx(std::size_t i) { return 2 * i + 1; }\n    static std::size_t rightIdx(std::size_t i) { return 2 * i + 2; }\n\n    void inorderHelper(std::size_t i, std::vector<int>& out) const {\n        if (i >= sz) return;\n        inorderHelper(leftIdx(i), out);\n        out.push_back(data[i]);\n        inorderHelper(rightIdx(i), out);\n    }\n\npublic:\n    CompleteBinaryTree() : data(nullptr), sz(0), cap(0) {}\n    CompleteBinaryTree(const CompleteBinaryTree&) = delete;\n    CompleteBinaryTree& operator=(const CompleteBinaryTree&) = delete;\n    ~CompleteBinaryTree() { delete[] data; }\n\n    std::size_t size() const { return sz; }\n    bool empty() const { return sz == 0; }\n\n    void clear() {\n        sz = 0;\n    }\n\n    void create(const std::vector<int>& values) {\n        clear();\n        for (std::size_t i = 0; i < values.size(); ++i) {\n            insert(values[i]);\n        }\n    }\n\n    // Appending at index sz automatically fills the next left-to-right level slot!\n    void insert(int val) {\n        if (sz == cap) grow();\n        data[sz++] = val;\n    }\n\n    int search(int target) const {\n        for (std::size_t i = 0; i < sz; ++i) {\n            if (data[i] == target) return static_cast<int>(i);\n        }\n        return -1;\n    }\n\n    int getAt(std::size_t idx) const {\n        if (idx >= sz) throw std::out_of_range(\"Index out of range\");\n        return data[idx];\n    }\n\n    // Update by value (first match)\n    bool update(int oldVal, int newVal) {\n        int idx = search(oldVal);\n        if (idx == -1) return false;\n        data[idx] = newVal;\n        return true;\n    }\n\n    // Deleting replaces target with the LAST element and shrinks size by 1\n    // -> completeness is strictly preserved in O(1) after locating the node!\n    bool deleteElement(int key) {\n        int idx = search(key);\n        if (idx == -1) return false;\n        data[idx] = data[sz - 1];\n        --sz;\n        return true;\n    }\n\n    // Verifies every node index < sz has no gaps (guaranteed by array representation)\n    bool isComplete() const {\n        for (std::size_t i = 0; i < sz; ++i) {\n            std::size_t r = rightIdx(i);\n            std::size_t l = leftIdx(i);\n            if (r < sz && l >= sz) return false;\n        }\n        return true;\n    }\n\n    void displayRelations(std::size_t idx) const {\n        if (idx >= sz) return;\n        std::cout << \"  Node[\" << idx << \"]=\" << data[idx];\n        if (idx > 0) std::cout << \", parent=\" << data[parentIdx(idx)];\n        else std::cout << \", parent=NONE (root)\";\n        if (leftIdx(idx) < sz) std::cout << \", left=\" << data[leftIdx(idx)];\n        if (rightIdx(idx) < sz) std::cout << \", right=\" << data[rightIdx(idx)];\n        std::cout << \"\\n\";\n    }\n\n    void display(const char* label) const {\n        std::vector<int> in;\n        inorderHelper(0, in);\n        std::cout << label << \"\\n  Array (level-order): [\";\n        for (std::size_t i = 0; i < sz; ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << data[i];\n        }\n        std::cout << \"]\\n  Inorder            : [\";\n        for (std::size_t i = 0; i < in.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << in[i];\n        }\n        std::cout << \"]\\n  Size=\" << sz << \", Complete? \" << (isComplete() ? \"Yes\" : \"No\") << \"\\n\";\n    }\n};\n\nint main() {\n    CompleteBinaryTree cbt;\n    cbt.create({10, 20, 30, 40, 50});\n    cbt.display(\"After create {10, 20, 30, 40, 50}:\");\n    cbt.displayRelations(0);\n    cbt.displayRelations(1);\n    cbt.displayRelations(4);\n\n    std::cout << \"\\nSearch 30 -> index \" << cbt.search(30) << \"\\n\";\n\n    std::cout << \"\\nUpdate 30 -> 35:\\n\";\n    cbt.update(30, 35);\n    cbt.display(\"After update 30 -> 35:\");\n\n    std::cout << \"\\nDelete 20 (swapped with last element 50):\\n\";\n    cbt.deleteElement(20);\n    cbt.display(\"Final Complete Binary Tree:\");\n    return 0;\n}\n",
-    "scratchOutput": "After create {10, 20, 30, 40, 50}:\n  Array (level-order): [10, 20, 30, 40, 50]\n  Inorder            : [40, 20, 50, 10, 30]\n  Size=5, Complete? Yes\n  Node[0]=10, parent=NONE (root), left=20, right=30\n  Node[1]=20, parent=10, left=40, right=50\n  Node[4]=50, parent=20\n\nSearch 30 -> index 2\n\nUpdate 30 -> 35:\nAfter update 30 -> 35:\n  Array (level-order): [10, 20, 35, 40, 50]\n  Inorder            : [40, 20, 50, 10, 35]\n  Size=5, Complete? Yes\n\nDelete 20 (swapped with last element 50):\nFinal Complete Binary Tree:\n  Array (level-order): [10, 50, 35, 40]\n  Inorder            : [40, 50, 10, 35]\n  Size=4, Complete? Yes",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nint arr[100];\nint n = 0;\n\nvoid insert(int val) {\n    if (n >= 100) return;\n    arr[n++] = val;\n}\n\nint search(int key) {\n    for (int i = 0; i < n; i++) {\n        if (arr[i] == key) return i;\n    }\n    return -1;\n}\n\nbool update(int oldVal, int newVal) {\n    int idx = search(oldVal);\n    if (idx == -1) return false;\n    arr[idx] = newVal;\n    return true;\n}\n\nbool deleteNode(int key) {\n    int idx = search(key);\n    if (idx == -1) return false;\n    arr[idx] = arr[n - 1]; // replace with last element\n    n--;\n    return true;\n}\n\nvoid levelOrder() {\n    for (int i = 0; i < n; i++) cout << arr[i] << \" \";\n    cout << \"\\n\";\n}\n\nvoid inorder(int i) {\n    if (i >= n) return;\n    inorder(2 * i + 1);\n    cout << arr[i] << \" \";\n    inorder(2 * i + 2);\n}\n\nbool isComplete() {\n    for (int i = 0; i < n; i++) {\n        if (2 * i + 2 < n && 2 * i + 1 >= n) return false;\n    }\n    return true;\n}\n\nvoid printRelations(int i) {\n    if (i < 0 || i >= n) return;\n    cout << \"Node[\" << i << \"]=\" << arr[i];\n    if (i == 0) cout << \", parent=NONE\";\n    else cout << \", parent=\" << arr[(i - 1) / 2];\n    if (2 * i + 1 < n) cout << \", left=\" << arr[2 * i + 1];\n    if (2 * i + 2 < n) cout << \", right=\" << arr[2 * i + 2];\n    cout << \"\\n\";\n}\n\nint main() {\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; i++) insert(vals[i]);\n\n    cout << \"Level-order: \"; levelOrder();\n    cout << \"Inorder    : \"; inorder(0); cout << \"\\n\";\n    cout << \"Size=\" << n << \", Complete? \" << (isComplete() ? \"Yes\" : \"No\") << \"\\n\";\n    printRelations(0);\n    printRelations(1);\n    printRelations(4);\n\n    cout << \"Search 30 -> index \" << search(30) << \"\\n\";\n\n    update(30, 35);\n    cout << \"After update 30 -> 35: \"; levelOrder();\n\n    deleteNode(20);\n    cout << \"After delete 20      : \"; levelOrder();\n    cout << \"Inorder              : \"; inorder(0); cout << \"\\n\";\n    cout << \"Size=\" << n << \", Complete? \" << (isComplete() ? \"Yes\" : \"No\") << \"\\n\";\n    return 0;\n}\n",
+    "scratchOutput": "Level-order: 10 20 30 40 50 \nInorder    : 40 20 50 10 30 \nSize=5, Complete? Yes\nNode[0]=10, parent=NONE, left=20, right=30\nNode[1]=20, parent=10, left=40, right=50\nNode[4]=50, parent=20\nSearch 30 -> index 2\nAfter update 30 -> 35: 10 20 35 40 50 \nAfter delete 20      : 10 50 35 40 \nInorder              : 40 50 10 35 \nSize=4, Complete? Yes",
     "codeSections": [
       {
-        "title": "Dynamic Array Storage & Index Math",
-        "explanation": "Stores nodes in `int* data` with `sz`/`cap` and `grow()` doubling, plus `parentIdx`, `leftIdx`, and `rightIdx` helper functions replacing child pointers."
+        "title": "Array Representation",
+        "explanation": "Stores nodes contiguously in `int arr[100]` with size `n`, eliminating left/right pointers completely."
       },
       {
-        "title": "O(1) Amortized Insert",
-        "explanation": "Appends directly at `data[sz++]`, which mathematically corresponds to the first open level-order position."
+        "title": "O(1) Insert & Last-Swap Delete",
+        "explanation": "`insert()` appends at index `n`. `deleteNode()` overwrites the deleted slot with `arr[n - 1]` and decrements `n` so no gap is left."
       },
       {
-        "title": "Swap-with-Last Deletion",
-        "explanation": "Locates the target, copies `data[sz - 1]` over it, and decrements `sz` so no gap can ever appear in the array."
+        "title": "Search, Update & Traversals",
+        "explanation": "Array order is already level-order; `inorder(i)` recurses to `2*i+1` (left) and `2*i+2` (right)."
       },
       {
-        "title": "Completeness Verifier & Relations",
-        "explanation": "Verifies no node has a valid right child without a valid left child, and prints exact parent/left/right relationships from indices."
+        "title": "Index Relations & Verifier",
+        "explanation": "Computes parent `(i - 1) / 2`, left child `2*i + 1`, and right child `2*i + 2` directly from array indices."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::priority_queue<T> / std::make_heap",
     "stlNote": "The C++17 STL builds its binary heap directly on top of a contiguous `std::vector` using the exact same complete binary tree index math (`std::make_heap`, `std::push_heap`, `std::pop_heap`, `std::priority_queue`).",
-    "stlCode": "#include <algorithm>\n#include <iostream>\n#include <queue>\n#include <vector>\n\nint main() {\n    // std::priority_queue uses std::vector + complete binary tree index math\n    std::vector<int> arr = {10, 20, 30, 40, 50};\n    std::make_heap(arr.begin(), arr.end());\n    std::cout << \"Heapified complete tree array: \";\n    for (std::size_t i = 0; i < arr.size(); ++i) {\n        std::cout << arr[i] << \" \";\n    }\n    std::cout << \"\\n\";\n\n    // Insert 60 while preserving completeness + heap order\n    arr.push_back(60);\n    std::push_heap(arr.begin(), arr.end());\n    std::cout << \"After push_heap(60), root = \" << arr.front() << \"\\n\";\n\n    // Delete root (swaps with last element, shrinks, sifts down)\n    std::pop_heap(arr.begin(), arr.end());\n    arr.pop_back();\n    std::cout << \"After pop_heap(), new root = \" << arr.front() << \"\\n\";\n\n    // Standard wrapper: std::priority_queue\n    std::priority_queue<int> pq(arr.begin(), arr.end());\n    std::cout << \"Priority queue pop order: \";\n    while (!pq.empty()) {\n        std::cout << pq.top() << \" \";\n        pq.pop();\n    }\n    std::cout << \"\\n\";\n    return 0;\n}\n",
-    "stlOutput": "Heapified complete tree array: 50 40 30 10 20 \nAfter push_heap(60), root = 60\nAfter pop_heap(), new root = 50\nPriority queue pop order: 50 40 30 20 10",
+    "stlCode": "#include <algorithm>\n#include <iostream>\n#include <queue>\n#include <vector>\nusing namespace std;\n\nint main() {\n    vector<int> arr = {10, 20, 30, 40, 50};\n    make_heap(arr.begin(), arr.end());\n    cout << \"Heap array: \";\n    for (int x : arr) cout << x << \" \";\n    cout << \"\\n\";\n\n    // Insert 60 into the complete tree heap\n    arr.push_back(60);\n    push_heap(arr.begin(), arr.end());\n    cout << \"After push_heap(60), root = \" << arr.front() << \"\\n\";\n\n    // Delete root\n    pop_heap(arr.begin(), arr.end());\n    arr.pop_back();\n    cout << \"After pop_heap(), new root = \" << arr.front() << \"\\n\";\n\n    // Ready-made wrapper: priority_queue\n    priority_queue<int> pq(arr.begin(), arr.end());\n    cout << \"Pop order: \";\n    while (!pq.empty()) {\n        cout << pq.top() << \" \";\n        pq.pop();\n    }\n    cout << \"\\n\";\n    return 0;\n}\n",
+    "stlOutput": "Heap array: 50 40 30 10 20 \nAfter push_heap(60), root = 60\nAfter pop_heap(), new root = 50\nPop order: 50 40 30 20 10 ",
     "stlHighlights": [
       {
         "aspect": "Underlying Layout",
@@ -174,7 +174,92 @@ window.DSA_REGISTER_DS({
         "aspect": "Ordering Added",
         "detail": "Adds the heap property (parent >= children for max-heap) so `top()` is `O(1)` and `push`/`pop` are `O(log n)`."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a Complete Binary Tree using a simple fixed array (`int arr[100]`) with insert, search, update, delete, traversals, and index relations.",
+      "approach": [
+        "Because a complete binary tree fills every level left-to-right with zero gaps, store nodes in a flat 0-indexed array.",
+        "Map parent/child links using math: left = `2*i + 1`, right = `2*i + 2`, parent = `(i - 1) / 2`.",
+        "Append at the end on insert and replace deleted elements with the last element to keep the array gap-free."
+      ],
+      "explanation": [
+        {
+          "line": "arr[n++] = val;",
+          "note": "Appending at index `n` always places the node in the next level-order slot in O(1)."
+        },
+        {
+          "line": "arr[idx] = arr[n - 1]; n--;",
+          "note": "Moves the last node into the removed slot so completeness is preserved."
+        },
+        {
+          "line": "inorder(2 * i + 1); cout << arr[i] << \" \"; inorder(2 * i + 2);",
+          "note": "Traverses the implicit tree without any pointer fields."
+        },
+        {
+          "line": "arr[(i - 1) / 2]",
+          "note": "Integer division gives the exact parent index for any node `i > 0`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert 10, 20, 30, 40, 50",
+          "detail": "`arr` = [10, 20, 30, 40, 50], `n` = 5. Root 10 has left=20 (idx 1), right=30 (idx 2)."
+        },
+        {
+          "step": "printRelations(1)",
+          "detail": "Index 1 (20) has parent=10, left=40, right=50."
+        },
+        {
+          "step": "update(30, 35)",
+          "detail": "Finds 30 at index 2 and sets `arr[2] = 35`."
+        },
+        {
+          "step": "deleteNode(20)",
+          "detail": "Replaces `arr[1]` (20) with last element `arr[4]` (50), decrements `n` to 4 -> [10, 50, 35, 40]."
+        }
+      ],
+      "timeComplexity": "Insert: O(1) | Search / Update / Delete (by value): O(n) | Space: O(n) contiguous array."
+    },
+    "stlGuide": {
+      "problem": "Use C++ STL heap utilities that store a complete binary tree inside a contiguous `std::vector`.",
+      "approach": [
+        "Use `make_heap`, `push_heap`, and `pop_heap` to manipulate a `vector<int>` as a 0-indexed complete binary tree (max-heap).",
+        "Wrap it in `priority_queue<int>` for the simplest push/top/pop interface."
+      ],
+      "explanation": [
+        {
+          "line": "make_heap(arr.begin(), arr.end());",
+          "note": "Rearranges the vector so it obeys max-heap order on top of the complete tree layout."
+        },
+        {
+          "line": "arr.push_back(60); push_heap(arr.begin(), arr.end());",
+          "note": "Adds 60 at the end and sifts it up to keep the heap valid."
+        },
+        {
+          "line": "pop_heap(arr.begin(), arr.end()); arr.pop_back();",
+          "note": "Swaps the root with the last element, restores heap order, then shrinks the vector."
+        },
+        {
+          "line": "priority_queue<int> pq(arr.begin(), arr.end());",
+          "note": "Standard container adaptor using the exact same array-backed complete tree."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "make_heap({10,20,30,40,50})",
+          "detail": "Rearranges array to 50 40 30 10 20 (root is max 50)."
+        },
+        {
+          "step": "push_heap(60) & pop_heap()",
+          "detail": "60 becomes root, then popping 60 restores root to 50."
+        },
+        {
+          "step": "Drain priority_queue",
+          "detail": "Pops elements in descending order: 50 40 30 20 10."
+        }
+      ],
+      "timeComplexity": "make_heap: O(n) | push_heap / pop_heap: O(log n) | top: O(1)."
+    }
   },
   "complexity": {
     "rows": [

@@ -139,31 +139,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <queue>\n#include <vector>\n\nclass BST {\nprivate:\n    struct Node {\n        int data;\n        Node* left;\n        Node* right;\n        explicit Node(int val) : data(val), left(nullptr), right(nullptr) {}\n    };\n\n    Node* root;\n\n    void clearSubtree(Node* node) {\n        if (!node) return;\n        clearSubtree(node->left);\n        clearSubtree(node->right);\n        delete node;\n    }\n\n    Node* insertHelper(Node* node, int key, bool& inserted) {\n        if (!node) {\n            inserted = true;\n            return new Node(key);\n        }\n        if (key < node->data) {\n            node->left = insertHelper(node->left, key, inserted);\n        } else if (key > node->data) {\n            node->right = insertHelper(node->right, key, inserted);\n        }\n        return node; // duplicate ignored\n    }\n\n    Node* findMinNode(Node* node) const {\n        while (node && node->left) node = node->left;\n        return node;\n    }\n\n    Node* findMaxNode(Node* node) const {\n        while (node && node->right) node = node->right;\n        return node;\n    }\n\n    Node* deleteHelper(Node* node, int key, bool& deleted) {\n        if (!node) return nullptr;\n        if (key < node->data) {\n            node->left = deleteHelper(node->left, key, deleted);\n        } else if (key > node->data) {\n            node->right = deleteHelper(node->right, key, deleted);\n        } else {\n            deleted = true;\n            // Case 1: Leaf node\n            if (!node->left && !node->right) {\n                delete node;\n                return nullptr;\n            }\n            // Case 2: One child\n            if (!node->left) {\n                Node* rightChild = node->right;\n                delete node;\n                return rightChild;\n            }\n            if (!node->right) {\n                Node* leftChild = node->left;\n                delete node;\n                return leftChild;\n            }\n            // Case 3: Two children -> replace with inorder successor\n            Node* succ = findMinNode(node->right);\n            node->data = succ->data;\n            bool dummy = false;\n            node->right = deleteHelper(node->right, succ->data, dummy);\n        }\n        return node;\n    }\n\n    void inorderHelper(Node* node, std::vector<int>& out) const {\n        if (!node) return;\n        inorderHelper(node->left, out);\n        out.push_back(node->data);\n        inorderHelper(node->right, out);\n    }\n\n    void preorderHelper(Node* node, std::vector<int>& out) const {\n        if (!node) return;\n        out.push_back(node->data);\n        preorderHelper(node->left, out);\n        preorderHelper(node->right, out);\n    }\n\n    bool validateHelper(Node* node, bool hasMin, int minVal, bool hasMax, int maxVal) const {\n        if (!node) return true;\n        if (hasMin && node->data <= minVal) return false;\n        if (hasMax && node->data >= maxVal) return false;\n        return validateHelper(node->left, hasMin, minVal, true, node->data) &&\n               validateHelper(node->right, true, node->data, hasMax, maxVal);\n    }\n\n    static void printVec(const char* label, const std::vector<int>& v) {\n        std::cout << label << \": [\";\n        for (std::size_t i = 0; i < v.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << v[i];\n        }\n        std::cout << \"]\\n\";\n    }\n\npublic:\n    BST() : root(nullptr) {}\n    BST(const BST&) = delete;\n    BST& operator=(const BST&) = delete;\n    ~BST() { clear(); }\n\n    void clear() {\n        clearSubtree(root);\n        root = nullptr;\n    }\n\n    bool insert(int key) {\n        bool inserted = false;\n        root = insertHelper(root, key, inserted);\n        return inserted;\n    }\n\n    void create(const std::vector<int>& keys) {\n        clear();\n        for (std::size_t i = 0; i < keys.size(); ++i) {\n            insert(keys[i]);\n        }\n    }\n\n    bool search(int key) const {\n        Node* cur = root;\n        while (cur) {\n            if (key == cur->data) return true;\n            cur = (key < cur->data) ? cur->left : cur->right;\n        }\n        return false;\n    }\n\n    bool findMin(int& out) const {\n        Node* m = findMinNode(root);\n        if (!m) return false;\n        out = m->data;\n        return true;\n    }\n\n    bool findMax(int& out) const {\n        Node* m = findMaxNode(root);\n        if (!m) return false;\n        out = m->data;\n        return true;\n    }\n\n    bool deleteElement(int key) {\n        bool deleted = false;\n        root = deleteHelper(root, key, deleted);\n        return deleted;\n    }\n\n    // Update MUST delete oldKey and insert newKey to preserve BST ordering\n    bool update(int oldKey, int newKey) {\n        if (!search(oldKey)) return false;\n        if (oldKey == newKey) return true;\n        if (search(newKey)) return false; // avoid duplicate collision\n        deleteElement(oldKey);\n        insert(newKey);\n        return true;\n    }\n\n    bool isValidBST() const {\n        return validateHelper(root, false, 0, false, 0);\n    }\n\n    std::vector<int> inorder() const {\n        std::vector<int> out;\n        inorderHelper(root, out);\n        return out;\n    }\n\n    std::vector<int> preorder() const {\n        std::vector<int> out;\n        preorderHelper(root, out);\n        return out;\n    }\n\n    std::vector<int> levelOrder() const {\n        std::vector<int> out;\n        if (!root) return out;\n        std::queue<Node*> q;\n        q.push(root);\n        while (!q.empty()) {\n            Node* cur = q.front();\n            q.pop();\n            out.push_back(cur->data);\n            if (cur->left) q.push(cur->left);\n            if (cur->right) q.push(cur->right);\n        }\n        return out;\n    }\n\n    void display(const char* title) const {\n        std::cout << title << \"\\n\";\n        printVec(\"  Inorder    \", inorder());\n        printVec(\"  Preorder   \", preorder());\n        printVec(\"  Level-order\", levelOrder());\n        std::cout << \"  Valid BST? \" << (isValidBST() ? \"Yes\" : \"No\") << \"\\n\";\n    }\n};\n\nint main() {\n    BST bst;\n    // Balanced insertion order: 30 root, 20/40 children, 10/50 leaves\n    bst.create({30, 20, 40, 10, 50});\n    bst.display(\"Initial BST (inserted 30, 20, 40, 10, 50):\");\n\n    int mn = 0, mx = 0;\n    if (bst.findMin(mn) && bst.findMax(mx)) {\n        std::cout << \"Min = \" << mn << \", Max = \" << mx << \"\\n\";\n    }\n    std::cout << \"Search 40: \" << (bst.search(40) ? \"Found\" : \"Not found\") << \"\\n\";\n    std::cout << \"Search 25: \" << (bst.search(25) ? \"Found\" : \"Not found\") << \"\\n\";\n\n    std::cout << \"\\nUpdate 30 -> 35 (delete 30 + insert 35):\\n\";\n    bst.update(30, 35);\n    bst.display(\"After update 30 -> 35:\");\n\n    std::cout << \"\\nDelete 20 (1-child case: left child 10):\\n\";\n    bst.deleteElement(20);\n    bst.display(\"After delete 20:\");\n\n    std::cout << \"\\nInsert 32 and delete root 35 (2-child case):\\n\";\n    bst.insert(32);\n    bst.deleteElement(35);\n    bst.display(\"After deleting 35:\");\n\n    std::cout << \"\\nDelete leaf 10:\\n\";\n    bst.deleteElement(10);\n    bst.display(\"Final BST:\");\n    return 0;\n}\n",
-    "scratchOutput": "Initial BST (inserted 30, 20, 40, 10, 50):\n  Inorder    : [10, 20, 30, 40, 50]\n  Preorder   : [30, 20, 10, 40, 50]\n  Level-order: [30, 20, 40, 10, 50]\n  Valid BST? Yes\nMin = 10, Max = 50\nSearch 40: Found\nSearch 25: Not found\n\nUpdate 30 -> 35 (delete 30 + insert 35):\nAfter update 30 -> 35:\n  Inorder    : [10, 20, 35, 40, 50]\n  Preorder   : [40, 20, 10, 35, 50]\n  Level-order: [40, 20, 50, 10, 35]\n  Valid BST? Yes\n\nDelete 20 (1-child case: left child 10):\nAfter delete 20:\n  Inorder    : [10, 35, 40, 50]\n  Preorder   : [40, 35, 10, 50]\n  Level-order: [40, 35, 50, 10]\n  Valid BST? Yes\n\nInsert 32 and delete root 35 (2-child case):\nAfter deleting 35:\n  Inorder    : [10, 32, 40, 50]\n  Preorder   : [40, 10, 32, 50]\n  Level-order: [40, 10, 50, 32]\n  Valid BST? Yes\n\nDelete leaf 10:\nFinal BST:\n  Inorder    : [32, 40, 50]\n  Preorder   : [40, 32, 50]\n  Level-order: [40, 32, 50]\n  Valid BST? Yes",
+    "scratchCode": "#include <iostream>\n#include <queue>\nusing namespace std;\n\nstruct Node {\n    int data;\n    Node* left;\n    Node* right;\n};\n\nNode* createNode(int val) {\n    Node* n = new Node();\n    n->data = val;\n    n->left = nullptr;\n    n->right = nullptr;\n    return n;\n}\n\nNode* insert(Node* root, int val) {\n    if (root == nullptr) return createNode(val);\n    if (val < root->data) root->left = insert(root->left, val);\n    else if (val > root->data) root->right = insert(root->right, val);\n    return root;\n}\n\nbool search(Node* root, int key) {\n    if (root == nullptr) return false;\n    if (root->data == key) return true;\n    if (key < root->data) return search(root->left, key);\n    return search(root->right, key);\n}\n\nNode* findMin(Node* root) {\n    while (root != nullptr && root->left != nullptr) {\n        root = root->left;\n    }\n    return root;\n}\n\nNode* findMax(Node* root) {\n    while (root != nullptr && root->right != nullptr) {\n        root = root->right;\n    }\n    return root;\n}\n\nNode* deleteNode(Node* root, int key) {\n    if (root == nullptr) return nullptr;\n\n    if (key < root->data) {\n        root->left = deleteNode(root->left, key);\n    } else if (key > root->data) {\n        root->right = deleteNode(root->right, key);\n    } else {\n        // Case 1: leaf or only right child\n        if (root->left == nullptr) {\n            Node* temp = root->right;\n            delete root;\n            return temp;\n        }\n        // Case 2: only left child\n        if (root->right == nullptr) {\n            Node* temp = root->left;\n            delete root;\n            return temp;\n        }\n        // Case 3: two children (copy inorder successor)\n        Node* succ = findMin(root->right);\n        root->data = succ->data;\n        root->right = deleteNode(root->right, succ->data);\n    }\n    return root;\n}\n\nNode* update(Node* root, int oldVal, int newVal) {\n    if (!search(root, oldVal) || search(root, newVal)) return root;\n    root = deleteNode(root, oldVal);\n    root = insert(root, newVal);\n    return root;\n}\n\nvoid inorder(Node* root) {\n    if (root == nullptr) return;\n    inorder(root->left);\n    cout << root->data << \" \";\n    inorder(root->right);\n}\n\nvoid preorder(Node* root) {\n    if (root == nullptr) return;\n    cout << root->data << \" \";\n    preorder(root->left);\n    preorder(root->right);\n}\n\nvoid levelOrder(Node* root) {\n    if (root == nullptr) return;\n    queue<Node*> q;\n    q.push(root);\n    while (!q.empty()) {\n        Node* curr = q.front();\n        q.pop();\n        cout << curr->data << \" \";\n        if (curr->left != nullptr) q.push(curr->left);\n        if (curr->right != nullptr) q.push(curr->right);\n    }\n}\n\nint main() {\n    Node* root = nullptr;\n    int values[] = {30, 20, 40, 10, 50};\n    for (int i = 0; i < 5; i++) {\n        root = insert(root, values[i]);\n    }\n\n    cout << \"Inorder    : \"; inorder(root); cout << \"\\n\";\n    cout << \"Preorder   : \"; preorder(root); cout << \"\\n\";\n    cout << \"Level-order: \"; levelOrder(root); cout << \"\\n\";\n    cout << \"Min = \" << findMin(root)->data << \", Max = \" << findMax(root)->data << \"\\n\";\n    cout << \"Search 40: \" << (search(root, 40) ? \"Found\" : \"Not found\") << \"\\n\";\n    cout << \"Search 25: \" << (search(root, 25) ? \"Found\" : \"Not found\") << \"\\n\";\n\n    root = update(root, 30, 35);\n    cout << \"After update 30 -> 35 (inorder): \"; inorder(root); cout << \"\\n\";\n\n    root = deleteNode(root, 20);\n    cout << \"After delete 20 (2-child): \"; inorder(root); cout << \"\\n\";\n\n    root = deleteNode(root, 35);\n    cout << \"After delete 35 (1-child): \"; inorder(root); cout << \"\\n\";\n\n    root = deleteNode(root, 10);\n    cout << \"After delete 10 (leaf): \"; inorder(root); cout << \"\\n\";\n    return 0;\n}\n",
+    "scratchOutput": "Inorder    : 10 20 30 40 50 \nPreorder   : 30 20 10 40 50 \nLevel-order: 30 20 40 10 50 \nMin = 10, Max = 50\nSearch 40: Found\nSearch 25: Not found\nAfter update 30 -> 35 (inorder): 10 20 35 40 50 \nAfter delete 20 (2-child): 10 35 40 50 \nAfter delete 35 (1-child): 10 40 50 \nAfter delete 10 (leaf): 40 50 ",
     "codeSections": [
       {
-        "title": "Recursive Insert & Validation",
-        "explanation": "`insertHelper` places new keys at `nullptr` leaves while rejecting duplicates. `validateHelper` enforces strict global `(min, max)` bounds using boolean flags (avoiding `INT_MIN`/`INT_MAX` edge-case bugs!)."
+        "title": "Recursive Insert & Search",
+        "explanation": "Compares the key with `root->data` and goes left for smaller values or right for larger values, rejecting duplicates."
       },
       {
-        "title": "Iterative Search, Min & Max",
-        "explanation": "`search` runs in `O(1)` stack space by descending left/right. `findMinNode` and `findMaxNode` follow the leftmost and rightmost spines."
+        "title": "Min & Max Helpers",
+        "explanation": "`findMin` follows left pointers to the smallest key; `findMax` follows right pointers to the largest key."
       },
       {
         "title": "All 3 Deletion Cases",
-        "explanation": "`deleteHelper` cleanly handles leaf, single-child (left or right), and two-child deletion using the inorder successor from the right subtree."
+        "explanation": "`deleteNode` handles leaf nodes, 1-child nodes, and 2-child nodes by replacing the deleted key with its inorder successor."
       },
       {
-        "title": "Safe Update via Delete + Insert",
-        "explanation": "`update(oldKey, newKey)` checks existence and uniqueness, then calls `deleteElement(oldKey)` and `insert(newKey)` so BST ordering is never violated."
+        "title": "Safe Update",
+        "explanation": "`update(oldVal, newVal)` deletes the old key and inserts the new key so the BST ordering rule is never broken."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::set<int> / std::map<K, V>",
     "stlNote": "C++17 does not include an unbalanced BST, because `std::set` and `std::map` provide a **self-balancing BST** (Red-Black Tree in GCC/Clang/MSVC) guaranteeing `O(log n)` worst-case height while supporting the exact same ordered operations.",
-    "stlCode": "#include <iostream>\n#include <set>\n\nstatic void printSet(const char* label, const std::set<int>& s) {\n    std::cout << label << \": [\";\n    std::size_t i = 0;\n    for (std::set<int>::const_iterator it = s.begin(); it != s.end(); ++it, ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << *it;\n    }\n    std::cout << \"]\\n\";\n}\n\nint main() {\n    // std::set is a self-balancing BST (Red-Black Tree in libstdc++)\n    std::set<int> bst = {30, 20, 40, 10, 50};\n    printSet(\"Initial std::set\", bst);\n\n    // Search & ordered queries\n    std::cout << \"Contains 30? \" << (bst.find(30) != bst.end() ? \"Yes\" : \"No\") << \"\\n\";\n    std::cout << \"Min = \" << *bst.begin() << \", Max = \" << *bst.rbegin() << \"\\n\";\n    std::set<int>::iterator lb = bst.lower_bound(25);\n    if (lb != bst.end()) std::cout << \"lower_bound(25) = \" << *lb << \"\\n\";\n\n    // Update 30 -> 35 (erase old key + insert new key)\n    if (bst.erase(30) > 0) bst.insert(35);\n    printSet(\"After update 30 -> 35\", bst);\n\n    // Delete 20\n    bst.erase(20);\n    printSet(\"After delete 20\", bst);\n    return 0;\n}\n",
-    "stlOutput": "Initial std::set: [10, 20, 30, 40, 50]\nContains 30? Yes\nMin = 10, Max = 50\nlower_bound(25) = 30\nAfter update 30 -> 35: [10, 20, 35, 40, 50]\nAfter delete 20: [10, 35, 40, 50]",
+    "stlCode": "#include <iostream>\n#include <set>\nusing namespace std;\n\nvoid printSet(string label, set<int>& s) {\n    cout << label << \": \";\n    for (int x : s) cout << x << \" \";\n    cout << \"\\n\";\n}\n\nint main() {\n    set<int> bst = {30, 20, 40, 10, 50};\n    printSet(\"Initial set\", bst);\n\n    cout << \"Search 30: \" << (bst.find(30) != bst.end() ? \"Found\" : \"Not found\") << \"\\n\";\n    cout << \"Min = \" << *bst.begin() << \", Max = \" << *bst.rbegin() << \"\\n\";\n    cout << \"lower_bound(25) = \" << *bst.lower_bound(25) << \"\\n\";\n\n    // Update 30 -> 35 (erase + insert)\n    if (bst.erase(30)) bst.insert(35);\n    printSet(\"After update 30 -> 35\", bst);\n\n    // Delete 20\n    bst.erase(20);\n    printSet(\"After delete 20\", bst);\n    return 0;\n}\n",
+    "stlOutput": "Initial set: 10 20 30 40 50 \nSearch 30: Found\nMin = 10, Max = 50\nlower_bound(25) = 30\nAfter update 30 -> 35: 10 20 35 40 50 \nAfter delete 20: 10 35 40 50 ",
     "stlHighlights": [
       {
         "aspect": "Ordering Guarantee",
@@ -181,7 +181,96 @@ window.DSA_REGISTER_DS({
         "aspect": "Range Queries",
         "detail": "`lower_bound(x)` and `upper_bound(x)` run in `O(log n)` time."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a Binary Search Tree with insert, search, min/max, all 3 deletion cases, safe update, and traversals.",
+      "approach": [
+        "Maintain the BST invariant: all keys in the left subtree are smaller, and all keys in the right subtree are larger.",
+        "Recurse left or right at each node for fast search, insert, and delete.",
+        "For 2-child deletion, replace the node's key with the smallest key in its right subtree (inorder successor), then delete that successor."
+      ],
+      "explanation": [
+        {
+          "line": "if (val < root->data) root->left = insert(root->left, val);",
+          "note": "Attaches the new key in the correct subtree while keeping existing links intact."
+        },
+        {
+          "line": "if (root->left == nullptr) { Node* temp = root->right; delete root; return temp; }",
+          "note": "Handles both a leaf (returns nullptr) and a node with only a right child."
+        },
+        {
+          "line": "Node* succ = findMin(root->right); root->data = succ->data;",
+          "note": "The inorder successor is guaranteed to be greater than everything on the left and smaller than the rest of the right subtree."
+        },
+        {
+          "line": "root = deleteNode(root, oldVal); root = insert(root, newVal);",
+          "note": "Changing `data` directly could break BST order, so delete + re-insert keeps it valid."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert 30, 20, 40, 10, 50",
+          "detail": "Root is 30; left subtree has 20->10; right subtree has 40->50. Inorder prints sorted: 10 20 30 40 50."
+        },
+        {
+          "step": "update(30, 35)",
+          "detail": "Deletes root 30 (successor 40 moves to root), then inserts 35 as right child of 20."
+        },
+        {
+          "step": "deleteNode(20)",
+          "detail": "2-child case: node 20 has children 10 and 35, so inorder successor 35 replaces 20."
+        },
+        {
+          "step": "deleteNode(35)",
+          "detail": "1-child case: node 35 now has only left child 10, so 10 moves up."
+        },
+        {
+          "step": "deleteNode(10)",
+          "detail": "Leaf case: node 10 has no children and is simply freed, leaving [40, 50]."
+        }
+      ],
+      "timeComplexity": "Average Insert / Search / Delete: O(log n) | Worst (skewed tree): O(n) | Inorder traversal: O(n)."
+    },
+    "stlGuide": {
+      "problem": "Perform sorted BST operations using C++ STL instead of writing raw node pointers.",
+      "approach": [
+        "Use `std::set<int>`, which is implemented as a self-balancing Red-Black Tree.",
+        "Iterate with range-based `for` for sorted (inorder) output, and use `begin()`, `rbegin()`, and `lower_bound()` for ordered queries."
+      ],
+      "explanation": [
+        {
+          "line": "set<int> bst = {30, 20, 40, 10, 50};",
+          "note": "Automatically inserts keys in sorted order with no duplicates."
+        },
+        {
+          "line": "bst.find(30) != bst.end()",
+          "note": "Searches the balanced tree in O(log n) time."
+        },
+        {
+          "line": "*bst.lower_bound(25)",
+          "note": "Returns the first key >= 25 in O(log n)."
+        },
+        {
+          "line": "if (bst.erase(30)) bst.insert(35);",
+          "note": "Keys inside `std::set` cannot be edited in place, so erase + insert safely updates a key."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Initialize {30, 20, 40, 10, 50}",
+          "detail": "Stored sorted as 10 20 30 40 50."
+        },
+        {
+          "step": "Query min/max/lower_bound",
+          "detail": "Min=10, Max=50, first element >= 25 is 30."
+        },
+        {
+          "step": "Update 30 -> 35 & delete 20",
+          "detail": "Set becomes 10 20 35 40 50, then 10 35 40 50."
+        }
+      ],
+      "timeComplexity": "Insert / Erase / Find / lower_bound: O(log n) worst-case."
+    }
   },
   "complexity": {
     "rows": [

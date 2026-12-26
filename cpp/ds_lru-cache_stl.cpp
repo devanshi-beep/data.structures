@@ -2,69 +2,43 @@
 #include <list>
 #include <unordered_map>
 #include <utility>
+using namespace std;
 
-class LRUCacheSTL {
-private:
-    int capacity;
-    std::list<std::pair<int, int>> order; // front = MRU, back = LRU
-    std::unordered_map<int, std::list<std::pair<int, int>>::iterator> pos;
+int cap = 3;
+list<pair<int, int>> order;  // front = MRU, back = LRU
+unordered_map<int, list<pair<int, int>>::iterator> mp;
 
-public:
-    explicit LRUCacheSTL(int cap) : capacity(cap < 0 ? 0 : cap) {}
+int get(int key) {
+    if (!mp.count(key)) return -1;
+    order.splice(order.begin(), order, mp[key]);  // move to front in O(1)
+    return mp[key]->second;
+}
 
-    int get(int key) {
-        auto it = pos.find(key);
-        if (it == pos.end()) return -1;
-        order.splice(order.begin(), order, it->second); // O(1) move to front
-        return it->second->second;
+void put(int key, int val) {
+    if (mp.count(key)) {
+        mp[key]->second = val;
+        order.splice(order.begin(), order, mp[key]);
+        return;
     }
-
-    void put(int key, int value) {
-        if (capacity == 0) return;
-        auto it = pos.find(key);
-        if (it != pos.end()) {
-            it->second->second = value;
-            order.splice(order.begin(), order, it->second);
-            return;
-        }
-        if (static_cast<int>(order.size()) == capacity) {
-            pos.erase(order.back().first);
-            order.pop_back();
-        }
-        order.emplace_front(key, value);
-        pos[key] = order.begin();
+    if ((int)order.size() == cap) {
+        mp.erase(order.back().first);
+        order.pop_back();
     }
+    order.push_front({key, val});
+    mp[key] = order.begin();
+}
 
-    bool erase(int key) {
-        auto it = pos.find(key);
-        if (it == pos.end()) return false;
-        order.erase(it->second);
-        pos.erase(it);
-        return true;
-    }
-
-    void display() const {
-        std::cout << "STL LRU [MRU -> LRU]: ";
-        for (auto it = order.begin(); it != order.end(); ++it) {
-            std::cout << "(" << it->first << ":" << it->second << ")";
-            auto nxt = it;
-            ++nxt;
-            if (nxt != order.end()) std::cout << " <-> ";
-        }
-        std::cout << "\n";
-    }
-};
+void display() {
+    cout << "LRU: ";
+    for (auto p : order) cout << "(" << p.first << ":" << p.second << ") ";
+    cout << "\n";
+}
 
 int main() {
-    LRUCacheSTL cache(3);
-    cache.put(1, 10);
-    cache.put(2, 20);
-    cache.put(3, 30);
-    cache.get(1);
-    cache.put(4, 40); // evicts 2
-    cache.display();
-    std::cout << "get(2) = " << cache.get(2) << "\n";
-    cache.erase(3);
-    cache.display();
+    put(10, 100); put(20, 200); put(30, 300);
+    display();
+    cout << "get(10) = " << get(10) << "\n";
+    put(40, 400);  // evicts 20
+    display();
     return 0;
 }

@@ -125,31 +125,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <stdexcept>\n#include <vector>\n\nclass MaxHeap {\nprivate:\n    std::vector<int> heap;\n\n    int parent(int i) const { return (i - 1) / 2; }\n    int left(int i) const { return 2 * i + 1; }\n    int right(int i) const { return 2 * i + 2; }\n\n    void siftUp(int i) {\n        while (i > 0 && heap[i] > heap[parent(i)]) {\n            std::swap(heap[i], heap[parent(i)]);\n            i = parent(i);\n        }\n    }\n\n    void siftDown(int i) {\n        int n = static_cast<int>(heap.size());\n        while (true) {\n            int largest = i;\n            int l = left(i);\n            int r = right(i);\n            if (l < n && heap[l] > heap[largest]) largest = l;\n            if (r < n && heap[r] > heap[largest]) largest = r;\n            if (largest == i) break;\n            std::swap(heap[i], heap[largest]);\n            i = largest;\n        }\n    }\n\npublic:\n    MaxHeap() = default;\n\n    void buildHeap(const std::vector<int>& arr) {\n        heap = arr;\n        int n = static_cast<int>(heap.size());\n        for (int i = n / 2 - 1; i >= 0; --i) {\n            siftDown(i);\n        }\n    }\n\n    void insert(int val) {\n        heap.push_back(val);\n        siftUp(static_cast<int>(heap.size()) - 1);\n    }\n\n    int getMax() const {\n        if (heap.empty()) throw std::out_of_range(\"MaxHeap is empty\");\n        return heap[0];\n    }\n\n    int extractMax() {\n        if (heap.empty()) throw std::out_of_range(\"MaxHeap is empty\");\n        int maxVal = heap[0];\n        heap[0] = heap.back();\n        heap.pop_back();\n        if (!heap.empty()) siftDown(0);\n        return maxVal;\n    }\n\n    int search(int val) const {\n        for (size_t i = 0; i < heap.size(); ++i) {\n            if (heap[i] == val) return static_cast<int>(i);\n        }\n        return -1;\n    }\n\n    bool increaseKey(int idx, int newVal) {\n        if (idx < 0 || idx >= static_cast<int>(heap.size()) || newVal < heap[idx]) {\n            return false;\n        }\n        heap[idx] = newVal;\n        siftUp(idx);\n        return true;\n    }\n\n    bool decreaseKey(int idx, int newVal) {\n        if (idx < 0 || idx >= static_cast<int>(heap.size()) || newVal > heap[idx]) {\n            return false;\n        }\n        heap[idx] = newVal;\n        siftDown(idx);\n        return true;\n    }\n\n    bool updateByValue(int oldVal, int newVal) {\n        int idx = search(oldVal);\n        if (idx == -1) return false;\n        if (newVal > oldVal) return increaseKey(idx, newVal);\n        if (newVal < oldVal) return decreaseKey(idx, newVal);\n        return true;\n    }\n\n    bool deleteByIndex(int idx) {\n        int n = static_cast<int>(heap.size());\n        if (idx < 0 || idx >= n) return false;\n        if (idx == n - 1) {\n            heap.pop_back();\n            return true;\n        }\n        heap[idx] = heap.back();\n        heap.pop_back();\n        siftUp(idx);\n        siftDown(idx);\n        return true;\n    }\n\n    bool deleteByValue(int val) {\n        int idx = search(val);\n        if (idx == -1) return false;\n        return deleteByIndex(idx);\n    }\n\n    bool isValidMaxHeap() const {\n        int n = static_cast<int>(heap.size());\n        for (int i = 0; i < n; ++i) {\n            int l = left(i);\n            int r = right(i);\n            if (l < n && heap[l] > heap[i]) return false;\n            if (r < n && heap[r] > heap[i]) return false;\n        }\n        return true;\n    }\n\n    size_t size() const { return heap.size(); }\n    bool empty() const { return heap.empty(); }\n\n    void display(const char* label) const {\n        std::cout << label << \": \";\n        if (heap.empty()) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        for (size_t i = 0; i < heap.size(); ++i) {\n            if (i > 0) std::cout << \" \";\n            std::cout << heap[i];\n        }\n        std::cout << \" | max=\" << heap[0]\n                  << \" | valid=\" << (isValidMaxHeap() ? \"true\" : \"false\") << \"\\n\";\n    }\n};\n\nint main() {\n    MaxHeap mh;\n    mh.display(\"1. Empty\");\n\n    mh.buildHeap({10, 20, 30, 40, 50});\n    mh.display(\"2. After buildHeap(10..50)\");\n\n    std::cout << \"3. getMax=\" << mh.getMax() << \", search(30)=\" << mh.search(30) << \"\\n\";\n\n    mh.updateByValue(30, 35);\n    mh.display(\"4. After update 30->35 (increaseKey)\");\n\n    mh.increaseKey(mh.search(10), 99);\n    mh.display(\"5. After increaseKey(10->99)\");\n\n    mh.deleteByValue(20);\n    mh.display(\"6. After delete 20\");\n\n    std::cout << \"7. extractMax order: \";\n    while (!mh.empty()) {\n        std::cout << mh.extractMax() << (mh.empty() ? \"\\n\" : \" \");\n    }\n    return 0;\n}\n",
-    "scratchOutput": "1. Empty: [empty]\n2. After buildHeap(10..50): 50 40 30 10 20 | max=50 | valid=true\n3. getMax=50, search(30)=2\n4. After update 30->35 (increaseKey): 50 40 35 10 20 | max=50 | valid=true\n5. After increaseKey(10->99): 99 50 35 40 20 | max=99 | valid=true\n6. After delete 20: 99 50 35 40 | max=99 | valid=true\n7. extractMax order: 99 50 40 35",
+    "scratchCode": "#include <iostream>\n#include <algorithm>\nusing namespace std;\n\nint heap[100];\nint n = 0;\n\nvoid heapifyUp(int i) {\n    while (i > 0) {\n        int parent = (i - 1) / 2;\n        if (heap[i] > heap[parent]) {\n            swap(heap[i], heap[parent]);\n            i = parent;\n        } else break;\n    }\n}\n\nvoid heapifyDown(int i) {\n    while (true) {\n        int largest = i;\n        int left = 2 * i + 1;\n        int right = 2 * i + 2;\n        if (left < n && heap[left] > heap[largest]) largest = left;\n        if (right < n && heap[right] > heap[largest]) largest = right;\n        if (largest == i) break;\n        swap(heap[i], heap[largest]);\n        i = largest;\n    }\n}\n\nvoid insertVal(int val) {\n    heap[n] = val;\n    heapifyUp(n);\n    n++;\n}\n\nint extractMax() {\n    if (n == 0) return -1;\n    int maxVal = heap[0];\n    heap[0] = heap[n - 1];\n    n--;\n    heapifyDown(0);\n    return maxVal;\n}\n\nvoid updateVal(int i, int newVal) {\n    if (i < 0 || i >= n) return;\n    heap[i] = newVal;\n    heapifyUp(i);\n    heapifyDown(i);\n}\n\nvoid deleteVal(int i) {\n    if (i < 0 || i >= n) return;\n    heap[i] = heap[n - 1];\n    n--;\n    if (i < n) { heapifyUp(i); heapifyDown(i); }\n}\n\nvoid display() {\n    for (int i = 0; i < n; i++) cout << heap[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    int vals[] = {10, 30, 20, 50, 40};\n    for (int i = 0; i < 5; i++) insertVal(vals[i]);\n    cout << \"Max-Heap: \"; display();\n    cout << \"Extracted max: \" << extractMax() << endl;\n    cout << \"After extract: \"; display();\n    updateVal(2, 60);\n    cout << \"After update idx 2 -> 60: \"; display();\n    deleteVal(1);\n    cout << \"After delete idx 1: \"; display();\n    return 0;\n}\n",
+    "scratchOutput": "Max-Heap: 50 40 20 10 30 \nExtracted max: 50\nAfter extract: 40 30 20 10 \nAfter update idx 2 -> 60: 60 30 40 10 \nAfter delete idx 1: 60 10 40 \n",
     "codeSections": [
       {
-        "title": "siftUp / siftDown (Max Invariant)",
-        "explanation": "Enforces `heap[parent] >= heap[child]` so the largest value always floats to `heap[0]`."
+        "title": "Array Storage",
+        "explanation": "Uses a simple array `heap[100]` and size `n` where the largest element always stays at `heap[0]`."
       },
       {
-        "title": "increaseKey & decreaseKey",
-        "explanation": "`increaseKey` bubbles up toward the root; `decreaseKey` sinks down toward leaves."
+        "title": "heapifyUp & heapifyDown",
+        "explanation": "Swaps upward when larger than parent (`heapifyUp`) or downward with the larger child (`heapifyDown`)."
       },
       {
-        "title": "updateByValue & deleteByValue",
-        "explanation": "Searches linearly, then dispatches directional re-heapify or swap-with-last removal."
+        "title": "Insert & Extract Max",
+        "explanation": "`insertVal()` appends and sifts up; `extractMax()` removes `heap[0]` and sifts the last element down."
       },
       {
-        "title": "isValidMaxHeap()",
-        "explanation": "Audits every parent-child edge to confirm max-heap ordering."
+        "title": "Update & Delete",
+        "explanation": "`updateVal()` and `deleteVal()` modify index `i` and call both heapify helpers to restore the max-heap invariant."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::priority_queue<int>",
     "stlNote": "C++ `std::priority_queue<int>` is a Max-Heap out of the box, wrapping `std::vector<int>` and `std::less<int>` with `<algorithm>` heap helpers.",
-    "stlCode": "#include <iostream>\n#include <queue>\n\nvoid printMaxPQ(const char* label, std::priority_queue<int> pq) {\n    std::cout << label << \": \";\n    if (pq.empty()) {\n        std::cout << \"[empty]\\n\";\n        return;\n    }\n    bool first = true;\n    while (!pq.empty()) {\n        if (!first) std::cout << \" \";\n        first = false;\n        std::cout << pq.top();\n        pq.pop();\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    // std::priority_queue is a Max-Heap by default!\n    std::priority_queue<int> pq;\n    printMaxPQ(\"1. Empty\", pq);\n\n    // Create / Insert\n    for (int v : {10, 20, 30, 40, 50}) pq.push(v);\n    std::cout << \"2. After push 10..50 | top=\" << pq.top() << \"\\n\";\n\n    // Read (descending order copy)\n    printMaxPQ(\"3. Sorted drain copy\", pq);\n\n    // Update 30->35 (rebuild pattern since STL priority_queue has immutable elements)\n    std::priority_queue<int> updated;\n    bool replaced = false;\n    while (!pq.empty()) {\n        int x = pq.top();\n        pq.pop();\n        if (!replaced && x == 30) {\n            updated.push(35);\n            replaced = true;\n        } else {\n            updated.push(x);\n        }\n    }\n    pq = updated;\n    printMaxPQ(\"4. After update 30->35\", pq);\n\n    // Delete 20 via rebuild\n    std::priority_queue<int> filtered;\n    bool deleted = false;\n    while (!pq.empty()) {\n        int x = pq.top();\n        pq.pop();\n        if (!deleted && x == 20) {\n            deleted = true;\n            continue;\n        }\n        filtered.push(x);\n    }\n    pq = filtered;\n    printMaxPQ(\"5. After delete 20\", pq);\n    return 0;\n}\n",
-    "stlOutput": "1. Empty: [empty]\n2. After push 10..50 | top=50\n3. Sorted drain copy: 50 40 30 20 10\n4. After update 30->35: 50 40 35 20 10\n5. After delete 20: 50 40 35 10",
+    "stlCode": "#include <iostream>\n#include <queue>\nusing namespace std;\n\nint main() {\n    priority_queue<int> pq;\n    pq.push(10);\n    pq.push(30);\n    pq.push(20);\n    pq.push(50);\n    pq.push(40);\n\n    cout << \"Max top: \" << pq.top() << endl;\n    cout << \"Descending order: \";\n    while (!pq.empty()) {\n        cout << pq.top() << \" \";\n        pq.pop();\n    }\n    cout << endl;\n    return 0;\n}\n",
+    "stlOutput": "Max top: 50\nDescending order: 50 40 30 20 10 \n",
     "stlHighlights": [
       {
         "aspect": "Default Type",
@@ -167,7 +167,91 @@ window.DSA_REGISTER_DS({
         "aspect": "Custom Structs",
         "detail": "Define `operator<` or pass a comparator functor to order complex objects."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Build an array-backed Max-Heap so the largest element is always at the root, supporting insert, extract max, update, delete, and display.",
+      "approach": [
+        "Store elements in `heap[100]` with count `n`.",
+        "On `insertVal(val)`, place `val` at `heap[n]`, call `heapifyUp(n)`, and increment `n`.",
+        "On `extractMax()`, save `heap[0]`, move `heap[n-1]` to `heap[0]`, decrement `n`, and call `heapifyDown(0)`.",
+        "On `updateVal(i, newVal)` or `deleteVal(i)`, adjust index `i` and run both `heapifyUp(i)` and `heapifyDown(i)`."
+      ],
+      "explanation": [
+        {
+          "line": "if (heap[i] > heap[parent])",
+          "note": "Max-Heap rule: every parent must be greater than or equal to its children."
+        },
+        {
+          "line": "int largest = i;",
+          "note": "Finds the largest among node `i`, its left child, and its right child."
+        },
+        {
+          "line": "heap[0] = heap[n - 1]; n--;",
+          "note": "Replaces the extracted root with the last leaf so the tree stays complete."
+        },
+        {
+          "line": "heapifyUp(i); heapifyDown(i);",
+          "note": "Moves the updated element up if larger or down if smaller."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert 10,30,20,50,40",
+          "detail": "`50` rises to index `0`: `50 40 20 10 30`."
+        },
+        {
+          "step": "extractMax()",
+          "detail": "Returns `50`, moves `30` to root, sifts down -> `40 30 20 10`."
+        },
+        {
+          "step": "updateVal(2, 60)",
+          "detail": "`20` becomes `60` and bubbles to root -> `60 30 40 10`."
+        },
+        {
+          "step": "deleteVal(1)",
+          "detail": "`30` replaced by `10`, stays valid -> `60 10 40`."
+        }
+      ],
+      "timeComplexity": "`insertVal`, `extractMax`, `updateVal`, and `deleteVal` run in **O(log n)** time. Reading `heap[0]` is **O(1)**, and `display` is **O(n)**."
+    },
+    "stlGuide": {
+      "problem": "Use C++ STL's default `priority_queue<int>` (a Max-Heap) to push numbers and pop them out in descending order.",
+      "approach": [
+        "Include `<queue>` and declare `priority_queue<int> pq;`.",
+        "Insert numbers using `pq.push()`.",
+        "Peek the maximum with `pq.top()`.",
+        "Repeatedly print `pq.top()` and call `pq.pop()` until empty."
+      ],
+      "explanation": [
+        {
+          "line": "priority_queue<int> pq;",
+          "note": "Max-Heap by default — no extra comparator needed."
+        },
+        {
+          "line": "pq.top()",
+          "note": "Returns the largest element in `O(1)` time."
+        },
+        {
+          "line": "pq.pop()",
+          "note": "Removes the largest element and restores heap order in `O(log n)` time."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Push 10,30,20,50,40",
+          "detail": "Max-Heap keeps `50` at the top."
+        },
+        {
+          "step": "pq.top()",
+          "detail": "Prints `50`."
+        },
+        {
+          "step": "Pop loop",
+          "detail": "Prints `50 40 30 20 10` until empty."
+        }
+      ],
+      "timeComplexity": "`push` and `pop` take **O(log n)** time; `top` takes **O(1)** time. Draining all `n` elements takes **O(n log n)**."
+    }
   },
   "complexity": {
     "rows": [

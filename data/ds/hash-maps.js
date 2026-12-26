@@ -147,35 +147,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <vector>\n#include <functional>\n#include <algorithm>\n#include <utility>\n\ntemplate <typename K, typename V, typename Hash = std::hash<K>>\nclass HashMap {\nprivate:\n    struct Node {\n        K key;\n        V value;\n        Node* next;\n        Node(const K& k, const V& v, Node* n) : key(k), value(v), next(n) {}\n    };\n\n    std::vector<Node*> buckets;\n    size_t count;\n    double maxLoad;\n    Hash hasher;\n\n    size_t bucketIndex(const K& key, size_t cap) const {\n        return hasher(key) % cap;\n    }\n\n    void rehash(size_t newCap) {\n        std::vector<Node*> nextBuckets(newCap, nullptr);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nxt = curr->next;\n                size_t idx = bucketIndex(curr->key, newCap);\n                curr->next = nextBuckets[idx];\n                nextBuckets[idx] = curr;\n                curr = nxt;\n            }\n        }\n        buckets.swap(nextBuckets);\n    }\n\npublic:\n    explicit HashMap(size_t initialCap = 7, double loadThreshold = 0.75)\n        : buckets(initialCap > 0 ? initialCap : 7, nullptr),\n          count(0),\n          maxLoad(loadThreshold) {}\n\n    ~HashMap() { clear(); }\n\n    HashMap(const HashMap&) = delete;\n    HashMap& operator=(const HashMap&) = delete;\n\n    void clear() {\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nxt = curr->next;\n                delete curr;\n                curr = nxt;\n            }\n            buckets[i] = nullptr;\n        }\n        count = 0;\n    }\n\n    // CREATE / UPSERT: inserts new key or updates existing key's value\n    bool put(const K& key, const V& value) {\n        size_t idx = bucketIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        while (curr != nullptr) {\n            if (curr->key == key) {\n                curr->value = value;\n                return false; // updated existing\n            }\n            curr = curr->next;\n        }\n        if (static_cast<double>(count + 1) / buckets.size() > maxLoad) {\n            rehash(buckets.size() * 2 + 1);\n            idx = bucketIndex(key, buckets.size());\n        }\n        buckets[idx] = new Node(key, value, buckets[idx]);\n        ++count;\n        return true; // inserted new\n    }\n\n    // READ\n    V* find(const K& key) {\n        size_t idx = bucketIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        while (curr != nullptr) {\n            if (curr->key == key) return &(curr->value);\n            curr = curr->next;\n        }\n        return nullptr;\n    }\n\n    const V* find(const K& key) const {\n        size_t idx = bucketIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        while (curr != nullptr) {\n            if (curr->key == key) return &(curr->value);\n            curr = curr->next;\n        }\n        return nullptr;\n    }\n\n    bool containsKey(const K& key) const {\n        return find(key) != nullptr;\n    }\n\n    // UPDATE existing key only\n    bool update(const K& key, const V& newValue) {\n        V* ptr = find(key);\n        if (ptr == nullptr) return false;\n        *ptr = newValue;\n        return true;\n    }\n\n    // DELETE\n    bool remove(const K& key) {\n        size_t idx = bucketIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        Node* prev = nullptr;\n        while (curr != nullptr) {\n            if (curr->key == key) {\n                if (prev == nullptr) buckets[idx] = curr->next;\n                else prev->next = curr->next;\n                delete curr;\n                --count;\n                return true;\n            }\n            prev = curr;\n            curr = curr->next;\n        }\n        return false;\n    }\n\n    size_t size() const { return count; }\n    size_t bucketCount() const { return buckets.size(); }\n    bool empty() const { return count == 0; }\n\n    void displaySorted() const {\n        std::vector<std::pair<K, V>> entries;\n        entries.reserve(count);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                entries.push_back(std::make_pair(curr->key, curr->value));\n                curr = curr->next;\n            }\n        }\n        std::sort(entries.begin(), entries.end());\n        std::cout << \"{ \";\n        for (size_t i = 0; i < entries.size(); ++i) {\n            std::cout << entries[i].first << \" -> \" << entries[i].second;\n            if (i + 1 < entries.size()) std::cout << \", \";\n        }\n        std::cout << \" } (size=\" << count << \", buckets=\" << buckets.size() << \")\\n\";\n    }\n};\n\nint main() {\n    HashMap<int, int> map(7, 0.75);\n\n    std::cout << \"=== CREATE ===\\n\";\n    map.put(10, 1);\n    map.put(20, 2);\n    map.put(30, 3);\n    map.put(40, 4);\n    map.put(50, 5);\n    map.displaySorted();\n\n    std::cout << \"=== READ ===\\n\";\n    int* found = map.find(30);\n    std::cout << \"find(30): \" << (found ? *found : -1) << \"\\n\";\n    std::cout << \"containsKey(99): \" << (map.containsKey(99) ? \"true\" : \"false\") << \"\\n\";\n\n    std::cout << \"=== UPDATE (30 -> 35) ===\\n\";\n    map.update(30, 35);\n    map.put(60, 6); // triggers rehash 7 -> 15\n    map.displaySorted();\n\n    std::cout << \"=== DELETE (20) ===\\n\";\n    std::cout << \"remove(20): \" << (map.remove(20) ? \"removed\" : \"missing\") << \"\\n\";\n    map.displaySorted();\n    return 0;\n}",
-    "scratchOutput": "=== CREATE ===\n{ 10 -> 1, 20 -> 2, 30 -> 3, 40 -> 4, 50 -> 5 } (size=5, buckets=7)\n=== READ ===\nfind(30): 3\ncontainsKey(99): false\n=== UPDATE (30 -> 35) ===\n{ 10 -> 1, 20 -> 2, 30 -> 35, 40 -> 4, 50 -> 5, 60 -> 6 } (size=6, buckets=15)\n=== DELETE (20) ===\nremove(20): removed\n{ 10 -> 1, 30 -> 35, 40 -> 4, 50 -> 5, 60 -> 6 } (size=5, buckets=15)",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int SIZE = 10;\n\nstruct Node {\n    int key, val;\n    Node* next;\n};\n\nNode* table[SIZE];\n\nint hashFunc(int key) {\n    return ((key % SIZE) + SIZE) % SIZE;\n}\n\nvoid put(int key, int val) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            temp->val = val;\n            cout << \"Updated \" << key << \" -> \" << val << \"\\n\";\n            return;\n        }\n        temp = temp->next;\n    }\n    table[idx] = new Node{key, val, table[idx]};\n}\n\nvoid get(int key) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            cout << \"get(\" << key << \") = \" << temp->val << \"\\n\";\n            return;\n        }\n        temp = temp->next;\n    }\n    cout << \"get(\" << key << \") = not found\\n\";\n}\n\nvoid removeKey(int key) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    Node* prev = nullptr;\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            if (prev == nullptr) table[idx] = temp->next;\n            else prev->next = temp->next;\n            delete temp;\n            cout << \"Removed key \" << key << \"\\n\";\n            return;\n        }\n        prev = temp;\n        temp = temp->next;\n    }\n    cout << \"Key \" << key << \" not found\\n\";\n}\n\nvoid display() {\n    bool empty = true;\n    for (int i = 0; i < SIZE; i++) {\n        if (table[i] == nullptr) continue;\n        empty = false;\n        cout << \"[\" << i << \"] -> \";\n        for (Node* temp = table[i]; temp != nullptr; temp = temp->next)\n            cout << \"(\" << temp->key << \":\" << temp->val << \") \";\n        cout << \"\\n\";\n    }\n    if (empty) cout << \"(empty map)\\n\";\n}\n\nint main() {\n    put(10, 1);\n    put(20, 2);\n    put(30, 3);\n    put(25, 5);\n    put(20, 22);\n    display();\n    get(20);\n    get(99);\n    removeKey(30);\n    removeKey(99);\n    display();\n    return 0;\n}",
+    "scratchOutput": "Updated 20 -> 22\n[0] -> (30:3) (20:22) (10:1) \n[5] -> (25:5) \nget(20) = 22\nget(99) = not found\nRemoved key 30\nKey 99 not found\n[0] -> (20:22) (10:1) \n[5] -> (25:5) ",
     "codeSections": [
       {
-        "title": "Generic Template Parameters",
-        "explanation": "`template <typename K, typename V, typename Hash = std::hash<K>>` works with ints, strings, or custom structs with a user-supplied hash functor."
+        "title": "Bucket Table & Node",
+        "explanation": "Stores `(key, val)` nodes in a fixed array `Node* table[SIZE]` (`SIZE = 10`) using separate chaining."
       },
       {
-        "title": "`put()` Upsert Logic",
-        "explanation": "Walks the target bucket once: updates `value` in place if `key` matches (returning `false` to indicate update), or inserts a new node (returning `true`) after checking load factor."
+        "title": "Upsert with `put()`",
+        "explanation": "If `key` already exists in the bucket, `put` overwrites `val`; otherwise it creates a new node at the bucket head."
       },
       {
-        "title": "Pointer-Returning `find()`",
-        "explanation": "Returns `V*` (`nullptr` when missing) so both `containsKey()` and `update()` reuse the exact same lookup code without throwing exceptions or needing `std::optional`."
+        "title": "Lookup with `get()`",
+        "explanation": "Hashes `key` to jump directly to one chain and reports either the mapped value or `not found`."
       },
       {
-        "title": "Automatic Growth (`2 * cap + 1`)",
-        "explanation": "Odd growth factor keeps bucket counts non-powers-of-two, reducing simple modulo clustering."
-      },
-      {
-        "title": "Clean Memory Management",
-        "explanation": "`clear()` frees every linked node and resets bucket heads; destructor invokes `clear()`, and copying is disabled to prevent shallow-copy bugs."
+        "title": "Safe Deletion",
+        "explanation": "`removeKey` handles deleting the bucket head, a middle node, or a missing key without crashing."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::unordered_map",
     "stlNote": "`std::unordered_map<K, V>` is C++17's standard hash map. Use `insert_or_assign` for upsert, `try_emplace` to avoid constructing unused values, and `find` for safe reads.",
-    "stlCode": "#include <iostream>\n#include <unordered_map>\n#include <string>\n#include <vector>\n#include <algorithm>\n#include <utility>\n\nvoid printMap(const std::unordered_map<int, int>& mp) {\n    std::vector<std::pair<int, int>> v(mp.begin(), mp.end());\n    std::sort(v.begin(), v.end());\n    std::cout << \"{ \";\n    for (size_t i = 0; i < v.size(); ++i) {\n        std::cout << v[i].first << \" -> \" << v[i].second;\n        if (i + 1 < v.size()) std::cout << \", \";\n    }\n    std::cout << \" }\\n\";\n}\n\nint main() {\n    std::unordered_map<int, int> mp;\n\n    // CREATE\n    mp.try_emplace(10, 1);\n    mp.try_emplace(20, 2);\n    mp.try_emplace(30, 3);\n    mp.try_emplace(40, 4);\n    mp[50] = 5;\n    std::cout << \"After CREATE: \";\n    printMap(mp);\n\n    // READ\n    auto it = mp.find(30);\n    std::cout << \"find(30): \" << (it != mp.end() ? it->second : -1) << \"\\n\";\n    std::cout << \"count(99): \" << mp.count(99) << \"\\n\";\n\n    // UPDATE\n    mp.insert_or_assign(30, 35);\n    std::cout << \"After UPDATE (30 -> 35): \";\n    printMap(mp);\n\n    // DELETE\n    mp.erase(20);\n    std::cout << \"After DELETE (20): \";\n    printMap(mp);\n\n    // String frequency example\n    std::unordered_map<std::string, int> freq;\n    std::vector<std::string> words = {\"dsa\", \"cpp\", \"dsa\", \"hash\", \"cpp\", \"dsa\"};\n    for (size_t i = 0; i < words.size(); ++i) ++freq[words[i]];\n    std::cout << \"freq[\\\"dsa\\\"] = \" << freq[\"dsa\"] << \", freq[\\\"cpp\\\"] = \" << freq[\"cpp\"] << \"\\n\";\n    return 0;\n}",
-    "stlOutput": "After CREATE: { 10 -> 1, 20 -> 2, 30 -> 3, 40 -> 4, 50 -> 5 }\nfind(30): 3\ncount(99): 0\nAfter UPDATE (30 -> 35): { 10 -> 1, 20 -> 2, 30 -> 35, 40 -> 4, 50 -> 5 }\nAfter DELETE (20): { 10 -> 1, 30 -> 35, 40 -> 4, 50 -> 5 }\nfreq[\"dsa\"] = 3, freq[\"cpp\"] = 2",
+    "stlCode": "#include <iostream>\n#include <unordered_map>\n#include <vector>\n#include <string>\n#include <algorithm>\nusing namespace std;\n\nvoid printMap(const unordered_map<int, int>& mp) {\n    vector<pair<int, int>> v(mp.begin(), mp.end());\n    sort(v.begin(), v.end());\n    cout << \"{ \";\n    for (auto& p : v) cout << p.first << \"->\" << p.second << \" \";\n    cout << \"}\\n\";\n}\n\nint main() {\n    unordered_map<int, int> mp;\n    mp[10] = 1;\n    mp[20] = 2;\n    mp[30] = 3;\n    mp[20] = 22;\n    printMap(mp);\n\n    auto it = mp.find(20);\n    cout << \"find(20): \" << (it != mp.end() ? it->second : -1) << \"\\n\";\n    cout << \"count(99): \" << mp.count(99) << \"\\n\";\n    mp.erase(30);\n    printMap(mp);\n\n    unordered_map<string, int> freq;\n    for (string w : {\"dsa\", \"cpp\", \"dsa\", \"map\", \"cpp\", \"dsa\"}) freq[w]++;\n    cout << \"freq[dsa]=\" << freq[\"dsa\"] << \", freq[cpp]=\" << freq[\"cpp\"] << \"\\n\";\n    return 0;\n}",
+    "stlOutput": "{ 10->1 20->22 30->3 }\nfind(20): 22\ncount(99): 0\n{ 10->1 20->22 }\nfreq[dsa]=3, freq[cpp]=2",
     "stlHighlights": [
       {
         "aspect": "Upsert (`insert_or_assign`)",
@@ -193,7 +189,86 @@ window.DSA_REGISTER_DS({
         "aspect": "Reference Stability",
         "detail": "References to mapped values stay valid even across `rehash()`."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a Hash Map (unique-key dictionary) from scratch supporting upsert (`put`), lookup (`get`), deletion (`removeKey`), and display.",
+      "approach": [
+        "Use an array of 10 linked-list heads (`Node* table[SIZE]`).",
+        "Normalize the modulo hash so negative keys work safely.",
+        "In `put`, update in place if the key exists; otherwise prepend a new node.",
+        "Scan only the key's bucket in `get` and `removeKey`."
+      ],
+      "explanation": [
+        {
+          "line": "if (temp->key == key) { temp->val = val; return; }",
+          "note": "Gives `put()` upsert behavior so keys stay unique."
+        },
+        {
+          "line": "table[idx] = new Node{key, val, table[idx]};",
+          "note": "Prepends a new key-value pair when `key` is absent."
+        },
+        {
+          "line": "if (prev == nullptr) table[idx] = temp->next;",
+          "note": "Updates the bucket head when erasing the first node."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. put(10,1), put(20,2), put(30,3), put(25,5)",
+          "detail": "10, 20, 30 collide in bucket 0; 25 goes to bucket 5."
+        },
+        {
+          "step": "2. put(20, 22)",
+          "detail": "Key 20 already exists in bucket 0, so its value updates from 2 to 22."
+        },
+        {
+          "step": "3. get(20) & get(99)",
+          "detail": "Prints 22 for key 20 and not found for key 99."
+        },
+        {
+          "step": "4. removeKey(30) & removeKey(99)",
+          "detail": "Unlinks 30 from head of bucket 0; 99 reports not found."
+        }
+      ],
+      "timeComplexity": "Average O(1) for `put`, `get`, and `removeKey`; worst case O(n) when all keys hash to one bucket. Space: O(n + SIZE)."
+    },
+    "stlGuide": {
+      "problem": "Demonstrate dictionary CRUD and word-frequency counting with `std::unordered_map`.",
+      "approach": [
+        "Use `mp[key] = val` to insert or overwrite existing keys (upsert).",
+        "Use `find(key)` and `count(key)` for safe reads without inserting defaults.",
+        "Sort entries before printing so stdout is deterministic."
+      ],
+      "explanation": [
+        {
+          "line": "mp[20] = 22;",
+          "note": "Overwrites the existing value for key 20."
+        },
+        {
+          "line": "auto it = mp.find(20);",
+          "note": "Safely looks up key 20 without modifying the map."
+        },
+        {
+          "line": "for (string w : {...}) freq[w]++;",
+          "note": "Default-initializes unseen words to 0 and increments them."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert & overwrite 20",
+          "detail": "Map becomes { 10->1 20->22 30->3 }."
+        },
+        {
+          "step": "2. Lookup 20 & 99",
+          "detail": "find(20) gives 22; count(99) gives 0."
+        },
+        {
+          "step": "3. Erase 30 & count words",
+          "detail": "Map becomes { 10->1 20->22 }; dsa appears 3 times, cpp 2 times."
+        }
+      ],
+      "timeComplexity": "Average O(1) per map operation; O(n log n) only to sort entries for display."
+    }
   },
   "complexity": {
     "rows": [

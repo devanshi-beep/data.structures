@@ -1,42 +1,32 @@
-#include <algorithm>
-#include <array>
-#include <cstddef>
 #include <iostream>
+#include <array>
+#include <algorithm>
+using namespace std;
 
 int main() {
-    // Fixed compile-time capacity of 8, with logical active size tracking
-    std::array<int, 8> arr = {10, 20, 30, 40, 50, 0, 0, 0};
-    std::size_t sz = 5;
+    array<int, 5> arr = {10, 20, 30, 40, 50};
 
-    auto display = [&](const char* label) {
-        std::cout << label << " [";
-        for (std::size_t i = 0; i < sz; ++i) {
-            if (i > 0) std::cout << ", ";
-            std::cout << arr[i];
-        }
-        std::cout << "] (size=" << sz << "/" << arr.size() << ")\n";
-    };
+    cout << "Initial: ";
+    for (int x : arr) cout << x << " ";
+    cout << "\n";
 
-    display("After Insert");
+    cout << "Read arr.at(2): " << arr.at(2) << "\n";
+    arr[1] = 90;
 
-    // Read (checked via .at()) and search via std::find
-    std::cout << "Read index 2: " << arr.at(2) << "\n";
-    auto it = std::find(arr.begin(), arr.begin() + sz, 40);
-    if (it != arr.begin() + sz) {
-        std::cout << "Search 40: index " << (it - arr.begin()) << "\n";
+    auto it = find(arr.begin(), arr.end(), 40);
+    if (it != arr.end()) {
+        cout << "Found 40 at index " << (it - arr.begin()) << "\n";
     }
 
-    // Update 30 -> 35
-    auto upd = std::find(arr.begin(), arr.begin() + sz, 30);
-    if (upd != arr.begin() + sz) {
-        *upd = 35;
-    }
-    display("After Update 30->35");
+    sort(arr.begin(), arr.end());
+    cout << "Sorted: ";
+    for (int x : arr) cout << x << " ";
+    cout << "\n";
 
-    // Delete 20 by shifting left (std::remove keeps active range contiguous)
-    auto newEnd = std::remove(arr.begin(), arr.begin() + sz, 20);
-    sz = static_cast<std::size_t>(newEnd - arr.begin());
-    display("Final");
+    reverse(arr.begin(), arr.end());
+    cout << "Reversed: ";
+    for (int x : arr) cout << x << " ";
+    cout << "\n";
 
     return 0;
 }

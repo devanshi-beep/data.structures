@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **random-access iterators** (`begin`/`end`, `rbegin`/`rend`), compatible with `std::sort`. **Invalidation rules:** `push_front`/`push_back` invalidates **all iterators**, but **keeps references and pointers to existing elements valid**! Middle `insert`/`erase` invalidates all iterators, pointers, and references.",
   "traversal": "Supports index loop `for (std::size_t i = 0; i < d.size(); ++i)`, range-based `for (int x : d)`, forward random-access iterators, and reverse iterators (`rbegin`/`rend`).",
-  "code": "#include <iostream>\n#include <deque>\n#include <algorithm>\n\nvoid printDeque(const std::deque<int>& d, const char* label) {\n    std::cout << label << \" (size=\" << d.size() << \"): [\";\n    for (std::size_t i = 0; i < d.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << d[i];\n    }\n    std::cout << \"]\\n\";\n}\n\nint main() {\n    // Declaration and initialization\n    std::deque<int> d = {20, 30, 40};\n\n    // CREATE at both ends (O(1)) and middle (O(N))\n    d.push_front(10);\n    d.emplace_front(5);\n    d.push_back(50);\n    d.insert(d.begin() + 3, 25);\n    printDeque(d, \"After create\");\n\n    // READ & SEARCH\n    std::cout << \"front=\" << d.front() << \", back=\" << d.back()\n              << \", at(3)=\" << d.at(3) << \", d[1]=\" << d[1] << \"\\n\";\n    auto it = std::find(d.begin(), d.end(), 30);\n    if (it != d.end()) {\n        std::cout << \"Found 30 at index \" << (it - d.begin()) << \"\\n\";\n    }\n\n    // UPDATE\n    d[0] = 0;\n    d.at(4) = 35;\n    printDeque(d, \"After update\");\n\n    // DELETE from both ends and middle\n    d.pop_front();\n    d.pop_back();\n    d.erase(d.begin() + 2);\n    printDeque(d, \"After delete\");\n\n    // Sort & reverse traversal\n    std::deque<int> s = {30, 10, 40, 20};\n    std::sort(s.begin(), s.end());\n    printDeque(s, \"Sorted\");\n    std::cout << \"Reverse: \";\n    for (auto rit = s.rbegin(); rit != s.rend(); ++rit) {\n        std::cout << *rit << \" \";\n    }\n    std::cout << \"\\n\";\n\n    // Classic interview demo: Sliding Window Maximum (k = 3)\n    int arr[] = {1, 3, -1, -3, 5, 3, 6, 7};\n    int n = 8, k = 3;\n    std::deque<int> dq; // stores indices in decreasing value order\n    std::cout << \"Sliding window max (k=3): \";\n    for (int i = 0; i < n; ++i) {\n        if (!dq.empty() && dq.front() <= i - k) dq.pop_front();\n        while (!dq.empty() && arr[dq.back()] <= arr[i]) dq.pop_back();\n        dq.push_back(i);\n        if (i >= k - 1) std::cout << arr[dq.front()] << \" \";\n    }\n    std::cout << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "After create (size=7): [5, 10, 20, 25, 30, 40, 50]\nfront=5, back=50, at(3)=25, d[1]=10\nFound 30 at index 4\nAfter update (size=7): [0, 10, 20, 25, 35, 40, 50]\nAfter delete (size=4): [10, 20, 35, 40]\nSorted (size=4): [10, 20, 30, 40]\nReverse: 40 30 20 10 \nSliding window max (k=3): 3 3 5 5 6 7",
+  "code": "#include <iostream>\n#include <deque>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    // 1. Declare a double-ended queue\n    deque<int> dq = {20, 30};\n\n    // 2. Create (insert at both ends)\n    dq.push_front(10);\n    dq.push_back(40);\n\n    // 3. Read and search\n    cout << \"Front: \" << dq.front() << \", Back: \" << dq.back()\n         << \", dq[1]: \" << dq[1] << \"\\n\";\n    auto it = find(dq.begin(), dq.end(), 30);\n    if (it != dq.end()) {\n        cout << \"Found 30 at index: \" << (it - dq.begin()) << \"\\n\";\n    }\n\n    // 4. Update element by index\n    dq[1] = 25;\n\n    // 5. Delete from both ends\n    dq.pop_front(); // removes 10\n    dq.pop_back();  // removes 40\n\n    // 6. Traverse with range-for\n    cout << \"Deque: \";\n    for (int x : dq) {\n        cout << x << \" \";\n    }\n    cout << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "Front: 10, Back: 40, dq[1]: 20\nFound 30 at index: 2\nDeque: 25 30 ",
+  "codeGuide": {
+    "problem": "Demonstrate inserting and removing from both ends, indexing, searching, updating, and traversing a `std::deque`.",
+    "approach": [
+      "Initialize `dq` with `{20, 30}`, then add `10` at the front and `40` at the back.",
+      "Read `front()`, `back()`, and `dq[1]`, and search for `30` with `find`.",
+      "Update `dq[1]` to `25`, pop from both ends, and print using range-for."
+    ],
+    "explanation": [
+      {
+        "line": "dq.push_front(10); dq.push_back(40);",
+        "note": "Adds elements at either end in O(1) time."
+      },
+      {
+        "line": "dq[1]",
+        "note": "Unlike `list`, `deque` supports fast random-access indexing."
+      },
+      {
+        "line": "auto it = find(dq.begin(), dq.end(), 30);",
+        "note": "Searches linearly and gives the index via `it - dq.begin()`."
+      },
+      {
+        "line": "dq[1] = 25;",
+        "note": "Updates the element at index `1` directly."
+      },
+      {
+        "line": "dq.pop_front(); dq.pop_back();",
+        "note": "Removes elements from both the front and the back in O(1) time."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`[20, 30]` -> `[10, 20, 30, 40]`."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`front=10`, `back=40`, `dq[1]=20`, `30` found at index `2`."
+      },
+      {
+        "step": "3. Update",
+        "detail": "`dq[1] = 25` -> `[10, 25, 30, 40]`."
+      },
+      {
+        "step": "4. Delete & Print",
+        "detail": "After popping both ends, output is `25 30`."
+      }
+    ],
+    "timeComplexity": "Access, update, and push/pop at both ends are **O(1)**. Linear search and middle insert/erase take **O(N)**."
+  },
   "methods": [
     {
       "name": "push_front(x) / push_back(x)",

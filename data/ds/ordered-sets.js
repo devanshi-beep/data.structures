@@ -137,31 +137,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <stdexcept>\n#include <vector>\n\n// Pure ISO C++17 Order-Statistic Set backed by a self-balancing AVL Tree.\n// Supports find_by_order (kthSmallest) and order_of_key (countLessThan) in O(log n).\nclass OrderStatisticSet {\nprivate:\n    struct Node {\n        int key;\n        int height;\n        int sz; // subtree size\n        Node* left;\n        Node* right;\n        explicit Node(int k) : key(k), height(1), sz(1), left(nullptr), right(nullptr) {}\n    };\n\n    Node* root;\n\n    static int getHeight(Node* n) { return n ? n->height : 0; }\n    static int getSize(Node* n) { return n ? n->sz : 0; }\n\n    static void pull(Node* n) {\n        if (!n) return;\n        n->height = 1 + std::max(getHeight(n->left), getHeight(n->right));\n        n->sz = 1 + getSize(n->left) + getSize(n->right);\n    }\n\n    static int balanceFactor(Node* n) {\n        return n ? (getHeight(n->left) - getHeight(n->right)) : 0;\n    }\n\n    static Node* rotateRight(Node* y) {\n        Node* x = y->left;\n        Node* t2 = x->right;\n        x->right = y;\n        y->left = t2;\n        pull(y);\n        pull(x);\n        return x;\n    }\n\n    static Node* rotateLeft(Node* x) {\n        Node* y = x->right;\n        Node* t2 = y->left;\n        y->left = x;\n        x->right = t2;\n        pull(x);\n        pull(y);\n        return y;\n    }\n\n    static Node* rebalance(Node* n) {\n        pull(n);\n        int bf = balanceFactor(n);\n        if (bf > 1) {\n            if (balanceFactor(n->left) < 0) n->left = rotateLeft(n->left);\n            return rotateRight(n);\n        }\n        if (bf < -1) {\n            if (balanceFactor(n->right) > 0) n->right = rotateRight(n->right);\n            return rotateLeft(n);\n        }\n        return n;\n    }\n\n    static Node* insertNode(Node* n, int key, bool& inserted) {\n        if (!n) {\n            inserted = true;\n            return new Node(key);\n        }\n        if (key < n->key) n->left = insertNode(n->left, key, inserted);\n        else if (key > n->key) n->right = insertNode(n->right, key, inserted);\n        else return n; // unique keys only\n        return rebalance(n);\n    }\n\n    static Node* minNode(Node* n) {\n        while (n->left) n = n->left;\n        return n;\n    }\n\n    static Node* eraseNode(Node* n, int key, bool& erased) {\n        if (!n) return nullptr;\n        if (key < n->key) {\n            n->left = eraseNode(n->left, key, erased);\n        } else if (key > n->key) {\n            n->right = eraseNode(n->right, key, erased);\n        } else {\n            erased = true;\n            if (!n->left || !n->right) {\n                Node* child = n->left ? n->left : n->right;\n                delete n;\n                return child;\n            }\n            Node* succ = minNode(n->right);\n            n->key = succ->key;\n            bool dummy = false;\n            n->right = eraseNode(n->right, succ->key, dummy);\n        }\n        return rebalance(n);\n    }\n\n    static void inorderCollect(Node* n, std::vector<int>& out) {\n        if (!n) return;\n        inorderCollect(n->left, out);\n        out.push_back(n->key);\n        inorderCollect(n->right, out);\n    }\n\n    static void destroy(Node* n) {\n        if (!n) return;\n        destroy(n->left);\n        destroy(n->right);\n        delete n;\n    }\n\npublic:\n    OrderStatisticSet() : root(nullptr) {}\n    ~OrderStatisticSet() { destroy(root); }\n\n    OrderStatisticSet(const OrderStatisticSet&) = delete;\n    OrderStatisticSet& operator=(const OrderStatisticSet&) = delete;\n\n    bool empty() const { return root == nullptr; }\n    int size() const { return getSize(root); }\n\n    // CREATE: insert unique key in O(log n)\n    bool insert(int key) {\n        bool inserted = false;\n        root = insertNode(root, key, inserted);\n        return inserted;\n    }\n\n    // READ: membership search in O(log n)\n    bool find(int key) const {\n        Node* cur = root;\n        while (cur) {\n            if (key < cur->key) cur = cur->left;\n            else if (key > cur->key) cur = cur->right;\n            else return true;\n        }\n        return false;\n    }\n\n    // READ (find_by_order): 0-indexed k-th smallest element in O(log n)\n    int kthSmallest(int k) const {\n        if (k < 0 || k >= size()) {\n            throw std::out_of_range(\"k out of range in kthSmallest\");\n        }\n        Node* cur = root;\n        while (cur) {\n            int leftSz = getSize(cur->left);\n            if (k < leftSz) {\n                cur = cur->left;\n            } else if (k == leftSz) {\n                return cur->key;\n            } else {\n                k -= (leftSz + 1);\n                cur = cur->right;\n            }\n        }\n        throw std::out_of_range(\"unreachable\");\n    }\n\n    // READ (order_of_key): count of elements strictly less than x in O(log n)\n    int countLessThan(int x) const {\n        int count = 0;\n        Node* cur = root;\n        while (cur) {\n            if (x <= cur->key) {\n                cur = cur->left;\n            } else {\n                count += 1 + getSize(cur->left);\n                cur = cur->right;\n            }\n        }\n        return count;\n    }\n\n    // UPDATE: replace oldKey with newKey safely (erase + insert keeps BST & AVL invariants)\n    bool update(int oldKey, int newKey) {\n        if (!find(oldKey) || find(newKey)) return false;\n        erase(oldKey);\n        insert(newKey);\n        return true;\n    }\n\n    // DELETE: remove key in O(log n)\n    bool erase(int key) {\n        bool erased = false;\n        root = eraseNode(root, key, erased);\n        return erased;\n    }\n\n    void display(const char* label) const {\n        std::vector<int> vals;\n        inorderCollect(root, vals);\n        std::cout << \"  \" << label << \" (sorted, n=\" << vals.size() << \"): {\";\n        for (std::size_t i = 0; i < vals.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << vals[i];\n        }\n        std::cout << \"}\\n\";\n    }\n};\n\nint main() {\n    OrderStatisticSet os;\n    std::cout << \"=== Ordered Set (Order-Statistic AVL Tree) CRUD Demo ===\\n\";\n    std::cout << \"Step 1 (Empty): size=\" << os.size() << \"\\n\";\n\n    // Step 2: Insert 30, 10, 50, 20, 40 (out-of-order to exercise AVL rotations)\n    int vals[] = {30, 10, 50, 20, 40};\n    for (int i = 0; i < 5; ++i) os.insert(vals[i]);\n    std::cout << \"\\nStep 2 (After inserting 30,10,50,20,40):\\n\";\n    os.display(\"Set\");\n\n    // Step 3: Read / find / kthSmallest / countLessThan\n    std::cout << \"\\nStep 3 (Read & Order Statistics in O(log n)):\\n\";\n    std::cout << \"  find(30): \" << (os.find(30) ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"  kthSmallest(0): \" << os.kthSmallest(0) << \"\\n\";\n    std::cout << \"  kthSmallest(2): \" << os.kthSmallest(2) << \" (median)\\n\";\n    std::cout << \"  countLessThan(35): \" << os.countLessThan(35) << \"\\n\";\n\n    // Step 4: Update 30 -> 35\n    os.update(30, 35);\n    std::cout << \"\\nStep 4 (After Update 30 -> 35):\\n\";\n    os.display(\"Set\");\n    std::cout << \"  countLessThan(35): \" << os.countLessThan(35) << \"\\n\";\n\n    // Step 5: Delete 20\n    os.erase(20);\n    std::cout << \"\\nStep 5 (After Delete 20):\\n\";\n    os.display(\"Set\");\n\n    // Step 6: Final order-statistic queries\n    std::cout << \"\\nStep 6 (Final Queries):\\n\";\n    std::cout << \"  kthSmallest(1): \" << os.kthSmallest(1) << \"\\n\";\n    std::cout << \"  countLessThan(50): \" << os.countLessThan(50) << \"\\n\";\n    return 0;\n}\n",
-    "scratchOutput": "=== Ordered Set (Order-Statistic AVL Tree) CRUD Demo ===\nStep 1 (Empty): size=0\n\nStep 2 (After inserting 30,10,50,20,40):\n  Set (sorted, n=5): {10, 20, 30, 40, 50}\n\nStep 3 (Read & Order Statistics in O(log n)):\n  find(30): true\n  kthSmallest(0): 10\n  kthSmallest(2): 30 (median)\n  countLessThan(35): 3\n\nStep 4 (After Update 30 -> 35):\n  Set (sorted, n=5): {10, 20, 35, 40, 50}\n  countLessThan(35): 2\n\nStep 5 (After Delete 20):\n  Set (sorted, n=4): {10, 35, 40, 50}\n\nStep 6 (Final Queries):\n  kthSmallest(1): 35\n  countLessThan(50): 3",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nstruct Node {\n    int key, subtreeSize;\n    Node *left, *right;\n};\n\nint getSize(Node* root) {\n    return root == NULL ? 0 : root->subtreeSize;\n}\n\nvoid updateSize(Node* root) {\n    if (root != NULL)\n        root->subtreeSize = 1 + getSize(root->left) + getSize(root->right);\n}\n\nNode* insertNode(Node* root, int key) {\n    if (root == NULL) {\n        Node* node = new Node{key, 1, NULL, NULL};\n        return node;\n    }\n    if (key < root->key) root->left = insertNode(root->left, key);\n    else if (key > root->key) root->right = insertNode(root->right, key);\n    updateSize(root);\n    return root;\n}\n\nNode* findMin(Node* root) {\n    while (root->left != NULL) root = root->left;\n    return root;\n}\n\nNode* deleteNode(Node* root, int key) {\n    if (root == NULL) return NULL;\n    if (key < root->key) root->left = deleteNode(root->left, key);\n    else if (key > root->key) root->right = deleteNode(root->right, key);\n    else {\n        if (root->left == NULL) {\n            Node* temp = root->right;\n            delete root;\n            return temp;\n        }\n        if (root->right == NULL) {\n            Node* temp = root->left;\n            delete root;\n            return temp;\n        }\n        Node* succ = findMin(root->right);\n        root->key = succ->key;\n        root->right = deleteNode(root->right, succ->key);\n    }\n    updateSize(root);\n    return root;\n}\n\nint kthSmallest(Node* root, int k) {\n    if (root == NULL) return -1;\n    int leftSize = getSize(root->left);\n    if (k < leftSize) return kthSmallest(root->left, k);\n    if (k == leftSize) return root->key;\n    return kthSmallest(root->right, k - leftSize - 1);\n}\n\nint countLess(Node* root, int x) {\n    if (root == NULL) return 0;\n    if (x <= root->key) return countLess(root->left, x);\n    return 1 + getSize(root->left) + countLess(root->right, x);\n}\n\nvoid inorder(Node* root) {\n    if (root == NULL) return;\n    inorder(root->left);\n    cout << root->key << \" \";\n    inorder(root->right);\n}\n\nint main() {\n    Node* root = NULL;\n    int vals[] = {30, 10, 50, 20, 40};\n    for (int i = 0; i < 5; i++) root = insertNode(root, vals[i]);\n\n    cout << \"Inorder: \";\n    inorder(root);\n    cout << \"\\nkthSmallest(1): \" << kthSmallest(root, 1) << endl;\n    cout << \"countLess(35): \" << countLess(root, 35) << endl;\n\n    root = deleteNode(root, 20);\n    cout << \"After deleting 20, Inorder: \";\n    inorder(root);\n    cout << \"\\nkthSmallest(1): \" << kthSmallest(root, 1) << endl;\n    cout << \"countLess(40): \" << countLess(root, 40) << endl;\n    return 0;\n}",
+    "scratchOutput": "Inorder: 10 20 30 40 50 \nkthSmallest(1): 20\ncountLess(35): 3\nAfter deleting 20, Inorder: 10 30 40 50 \nkthSmallest(1): 30\ncountLess(40): 2",
     "codeSections": [
       {
-        "title": "Node & pull(n)",
-        "explanation": "Stores `height` (for AVL balance) and `sz` (subtree node count). `pull(n)` recomputes both in `O(1)` after any structural change."
+        "title": "Node & updateSize(root)",
+        "explanation": "Stores `subtreeSize` at each BST node and refreshes it bottom-up after every insert or delete."
       },
       {
-        "title": "rotateLeft / rotateRight / rebalance",
-        "explanation": "Handles all 4 AVL imbalance cases (LL, RR, LR, RL) and calls `pull()` bottom-up (child before parent) so subtree sizes never drift."
+        "title": "insertNode / deleteNode",
+        "explanation": "Standard unique-key BST insertion and 3-case deletion with `updateSize` on the recursion unwind."
       },
       {
-        "title": "kthSmallest(k) (find_by_order)",
-        "explanation": "Uses `getSize(cur->left)` to branch left, stop, or descend right adjusting `k -= leftSz + 1`, reaching the exact k-th element in `O(log n)`."
+        "title": "kthSmallest(root, k)",
+        "explanation": "Compares `k` with `leftSize` to go left, return current key, or go right with `k - leftSize - 1`."
       },
       {
-        "title": "countLessThan(x) (order_of_key)",
-        "explanation": "Accumulates `1 + getSize(cur->left)` every time `x` exceeds `cur->key`, counting strictly smaller keys in `O(log n)`."
+        "title": "countLess(root, x)",
+        "explanation": "Counts keys strictly smaller than `x` by adding `1 + leftSize` whenever `x > root->key`."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::set<int> (vs GNU PBDS)",
     "stlNote": "Standard C++17 `std::set<int>` supports `O(log n)` insert/find/erase/lower_bound, **but lacks subtree sizes**: `std::advance` and `std::distance` degrade to **`O(n)`**! (GCC's non-standard `<ext/pb_ds/assoc_container.hpp>` `tree<..., tree_order_statistics_node_update>` provides `O(log n)` order statistics, but is NOT portable ISO C++17.)",
-    "stlCode": "#include <iostream>\n#include <iterator>\n#include <set>\n\n// Standard C++17 std::set provides O(log n) insert/find/erase/lower_bound,\n// but lacks O(log n) order statistics (k-th element & rank take O(n) via std::distance/std::advance).\nint main() {\n    std::set<int> s;\n    int vals[] = {30, 10, 50, 20, 40};\n    for (int i = 0; i < 5; ++i) s.insert(vals[i]);\n\n    // Update 30 -> 35 (erase + insert)\n    s.erase(30);\n    s.insert(35);\n\n    // Delete 20\n    s.erase(20);\n\n    std::cout << \"std::set contents: {\";\n    bool first = true;\n    for (std::set<int>::const_iterator it = s.begin(); it != s.end(); ++it) {\n        if (!first) std::cout << \", \";\n        std::cout << *it;\n        first = false;\n    }\n    std::cout << \"}\\n\";\n\n    // k-th smallest (k=1) takes O(k) = O(n) worst case on std::set\n    std::set<int>::const_iterator itK = s.begin();\n    std::advance(itK, 1);\n    std::cout << \"kthSmallest(1) via std::advance (O(n)): \" << *itK << \"\\n\";\n\n    // countLessThan(50) takes O(n) via std::distance on bidirectional iterators\n    std::cout << \"countLessThan(50) via std::distance (O(n)): \"\n              << std::distance(s.begin(), s.lower_bound(50)) << \"\\n\";\n    return 0;\n}\n",
-    "stlOutput": "std::set contents: {10, 35, 40, 50}\nkthSmallest(1) via std::advance (O(n)): 35\ncountLessThan(50) via std::distance (O(n)): 3",
+    "stlCode": "#include <iostream>\n#include <iterator>\n#include <set>\nusing namespace std;\n\nint main() {\n    set<int> s;\n    int vals[] = {30, 10, 50, 20, 40};\n    for (int i = 0; i < 5; i++) s.insert(vals[i]);\n\n    // Update 30 -> 35, delete 20\n    s.erase(30);\n    s.insert(35);\n    s.erase(20);\n\n    cout << \"std::set: \";\n    for (set<int>::iterator it = s.begin(); it != s.end(); it++) {\n        cout << *it << \" \";\n    }\n    cout << endl;\n\n    // k-th smallest (k=1) takes O(n) on std::set\n    set<int>::iterator it = s.begin();\n    advance(it, 1);\n    cout << \"kthSmallest(1): \" << *it << endl;\n\n    // countLess(50) takes O(n) via distance on std::set\n    cout << \"countLess(50): \" << distance(s.begin(), s.lower_bound(50)) << endl;\n    return 0;\n}",
+    "stlOutput": "std::set: 10 35 40 50 \nkthSmallest(1): 35\ncountLess(50): 3",
     "stlHighlights": [
       {
         "aspect": "Standard portability",
@@ -175,7 +175,90 @@ window.DSA_REGISTER_DS({
         "aspect": "Range queries",
         "detail": "Both structures support `lower_bound(x)` / `upper_bound(x)` in `O(log n)`, but only the augmented AVL tree can *count* elements in `[L, R]` in `O(log n)`."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Support an ordered set of unique integers with fast `kthSmallest(k)` (0-indexed) and `countLess(x)` order-statistic queries.",
+      "approach": [
+        "Augment each BST `Node` with `subtreeSize` = total nodes in its subtree.",
+        "Update `subtreeSize = 1 + getSize(left) + getSize(right)` after every insert or delete.",
+        "In `kthSmallest(root, k)`, branch left if `k < leftSize`, return `root->key` if `k == leftSize`, else search right for `k - leftSize - 1`.",
+        "In `countLess(root, x)`, skip the right subtree if `x <= root->key`; otherwise add `1 + leftSize` and recurse right."
+      ],
+      "explanation": [
+        {
+          "line": "root->subtreeSize = 1 + getSize(root->left) + getSize(root->right);",
+          "note": "Keeps node counts exact in O(1) per ancestor."
+        },
+        {
+          "line": "if (k == leftSize) return root->key;",
+          "note": "There are exactly `leftSize` smaller elements before `root->key`."
+        },
+        {
+          "line": "return kthSmallest(root->right, k - leftSize - 1);",
+          "note": "Discards the left subtree plus root from the rank count."
+        },
+        {
+          "line": "return 1 + getSize(root->left) + countLess(root->right, x);",
+          "note": "All left nodes and `root` itself are strictly less than `x`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert {30, 10, 50, 20, 40}",
+          "detail": "Root 30 (sz=5); left 10 (sz=2, right=20); right 50 (sz=2, left=40)."
+        },
+        {
+          "step": "kthSmallest(1)",
+          "detail": "At 30, leftSize=2 > 1 -> go left to 10. At 10, leftSize=0 < 1 -> go right to 20 with k=0 -> returns 20."
+        },
+        {
+          "step": "countLess(35)",
+          "detail": "At 30, 35 > 30 -> add 1+2=3, go right to 50. At 50, 35 <= 50 -> go left to 40 -> returns 0. Total = 3."
+        },
+        {
+          "step": "Delete 20",
+          "detail": "Now {10, 30, 40, 50}; `kthSmallest(1)` becomes 30 and `countLess(40)` is 2."
+        }
+      ],
+      "timeComplexity": "O(h) per operation (O(log n) when balanced, O(n) worst case for an unbalanced BST). Space: O(n)."
+    },
+    "stlGuide": {
+      "problem": "Show how standard C++17 `std::set<int>` handles sorted unique keys and why order statistics take O(n).",
+      "approach": [
+        "Insert elements into `set<int> s` (automatically sorted and deduplicated).",
+        "Update a key by erasing the old value and inserting the new value.",
+        "Use `advance(s.begin(), k)` for the k-th element and `distance(s.begin(), s.lower_bound(x))` for `countLess(x)`."
+      ],
+      "explanation": [
+        {
+          "line": "s.erase(30); s.insert(35);",
+          "note": "Keys in `std::set` are immutable, so updates use erase + insert."
+        },
+        {
+          "line": "advance(it, 1);",
+          "note": "Steps one iterator at a time — O(k) because `std::set` lacks subtree sizes."
+        },
+        {
+          "line": "distance(s.begin(), s.lower_bound(50))",
+          "note": "`lower_bound(50)` is O(log n), but `distance` walks linearly in O(n)."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert {30,10,50,20,40}",
+          "detail": "Set stores {10, 20, 30, 40, 50}."
+        },
+        {
+          "step": "Update 30->35, delete 20",
+          "detail": "Set stores {10, 35, 40, 50}."
+        },
+        {
+          "step": "Order queries",
+          "detail": "advance(begin, 1) -> 35. distance(begin, lower_bound(50)) -> 3."
+        }
+      ],
+      "timeComplexity": "Insert/erase/lower_bound: O(log n). `advance` and `distance`: O(n) on `std::set`."
+    }
   },
   "complexity": {
     "rows": [

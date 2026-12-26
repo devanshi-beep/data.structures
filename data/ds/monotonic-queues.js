@@ -137,31 +137,27 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <deque>\n#include <iostream>\n#include <stdexcept>\n#include <vector>\n\n// Monotonic Queue tracking window MINIMUM (increasing) or MAXIMUM (decreasing)\n// in amortized O(1) per push/pop using (index, value) entries.\nclass MonotonicQueue {\nprivate:\n    struct Entry {\n        int id;\n        int val;\n    };\n    std::deque<Entry> dq;\n    bool isMinQueue; // true: front is minimum (increasing); false: front is maximum (decreasing)\n    int nextPushId;\n    int nextPopId;\n\n    bool shouldPopBack(int backVal, int incoming) const {\n        return isMinQueue ? (backVal >= incoming) : (backVal <= incoming);\n    }\n\npublic:\n    explicit MonotonicQueue(bool trackMin = true)\n        : isMinQueue(trackMin), nextPushId(0), nextPopId(0) {}\n\n    bool empty() const { return nextPopId >= nextPushId; }\n    int size() const { return nextPushId - nextPopId; }\n    std::size_t activeDequeSize() const { return dq.size(); }\n\n    // CREATE: push value to logical queue back, maintaining monotonicity in dq\n    void push(int val) {\n        while (!dq.empty() && shouldPopBack(dq.back().val, val)) {\n            dq.pop_back();\n        }\n        dq.push_back(Entry{nextPushId, val});\n        ++nextPushId;\n    }\n\n    // READ: query current window extremum (min or max) in O(1)\n    int getExtremum() const {\n        if (empty() || dq.empty()) {\n            throw std::underflow_error(\"MonotonicQueue is empty\");\n        }\n        return dq.front().val;\n    }\n\n    // READ: search among surviving monotonic candidates\n    bool containsCandidate(int val) const {\n        for (std::size_t i = 0; i < dq.size(); ++i) {\n            if (dq[i].val == val) return true;\n        }\n        return false;\n    }\n\n    // UPDATE (Workaround): replace a surviving candidate's value and restore invariant\n    // Note: previously discarded dominated elements cannot be resurrected without a full raw buffer!\n    bool updateCandidate(int oldVal, int newVal) {\n        int pos = -1;\n        for (std::size_t i = 0; i < dq.size(); ++i) {\n            if (dq[i].val == oldVal) {\n                pos = static_cast<int>(i);\n                break;\n            }\n        }\n        if (pos == -1) return false;\n        std::vector<Entry> kept(dq.begin(), dq.end());\n        kept[pos].val = newVal;\n        dq.clear();\n        for (std::size_t i = 0; i < kept.size(); ++i) {\n            while (!dq.empty() && shouldPopBack(dq.back().val, kept[i].val)) {\n                dq.pop_back();\n            }\n            dq.push_back(kept[i]);\n        }\n        return true;\n    }\n\n    // DELETE: logically pop oldest element from the queue front in O(1)\n    bool pop() {\n        if (empty()) return false;\n        if (!dq.empty() && dq.front().id == nextPopId) {\n            dq.pop_front();\n        }\n        ++nextPopId;\n        return true;\n    }\n\n    // DELETE (Workaround): remove a specific surviving candidate by value\n    bool deleteCandidate(int val) {\n        for (std::deque<Entry>::iterator it = dq.begin(); it != dq.end(); ++it) {\n            if (it->val == val) {\n                dq.erase(it);\n                return true;\n            }\n        }\n        return false;\n    }\n\n    void display(const char* label) const {\n        std::cout << \"  \" << label << \" [front -> back]: {\";\n        for (std::size_t i = 0; i < dq.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << dq[i].val << \"(id=\" << dq[i].id << \")\";\n        }\n        std::cout << \"}\\n\";\n    }\n};\n\nint main() {\n    MonotonicQueue mq(true); // Increasing deque -> front is window MINIMUM\n    std::cout << \"=== Monotonic Queue (Min-Tracking) CRUD Demo ===\\n\";\n    std::cout << \"Step 1 (Empty): empty=\" << (mq.empty() ? \"true\" : \"false\") << \"\\n\";\n\n    // Step 2: Push 10, 20, 30, 40, 50\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) mq.push(vals[i]);\n    std::cout << \"\\nStep 2 (After pushing 10..50):\\n\";\n    mq.display(\"MinQueue\");\n    std::cout << \"  Current min: \" << mq.getExtremum() << \"\\n\";\n\n    // Step 3: Read / Search candidate\n    std::cout << \"\\nStep 3 (Read/Search):\\n\";\n    std::cout << \"  containsCandidate(30): \" << (mq.containsCandidate(30) ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"  front min: \" << mq.getExtremum() << \"\\n\";\n\n    // Step 4: Update 30 -> 35\n    mq.updateCandidate(30, 35);\n    std::cout << \"\\nStep 4 (After Update 30 -> 35):\\n\";\n    mq.display(\"MinQueue\");\n\n    // Step 5: Delete candidate 20\n    mq.deleteCandidate(20);\n    std::cout << \"\\nStep 5 (After Delete candidate 20):\\n\";\n    mq.display(\"MinQueue\");\n\n    // Step 6: Push 25 (evicts dominated 50, 40, 35) and pop oldest (10)\n    mq.push(25);\n    mq.pop();\n    std::cout << \"\\nStep 6 (After push(25) and pop() oldest=10):\\n\";\n    mq.display(\"MinQueue\");\n    std::cout << \"  New min: \" << mq.getExtremum() << \"\\n\";\n    return 0;\n}\n",
-    "scratchOutput": "=== Monotonic Queue (Min-Tracking) CRUD Demo ===\nStep 1 (Empty): empty=true\n\nStep 2 (After pushing 10..50):\n  MinQueue [front -> back]: {10(id=0), 20(id=1), 30(id=2), 40(id=3), 50(id=4)}\n  Current min: 10\n\nStep 3 (Read/Search):\n  containsCandidate(30): true\n  front min: 10\n\nStep 4 (After Update 30 -> 35):\n  MinQueue [front -> back]: {10(id=0), 20(id=1), 35(id=2), 40(id=3), 50(id=4)}\n\nStep 5 (After Delete candidate 20):\n  MinQueue [front -> back]: {10(id=0), 35(id=2), 40(id=3), 50(id=4)}\n\nStep 6 (After push(25) and pop() oldest=10):\n  MinQueue [front -> back]: {25(id=5)}\n  New min: 25",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int MAXN = 100;\n\nvoid windowMin(int arr[], int n, int k) {\n    int dq[MAXN];\n    int frontIdx = 0, backIdx = -1;\n\n    cout << \"Window Min (k=\" << k << \"): \";\n    for (int i = 0; i < n; i++) {\n        // Remove index outside current window [i-k+1, i]\n        while (frontIdx <= backIdx && dq[frontIdx] <= i - k) {\n            frontIdx++;\n        }\n        // Keep values increasing from front to back\n        while (frontIdx <= backIdx && arr[dq[backIdx]] >= arr[i]) {\n            backIdx--;\n        }\n        dq[++backIdx] = i;\n\n        if (i >= k - 1) {\n            cout << arr[dq[frontIdx]] << \" \";\n        }\n    }\n    cout << endl;\n}\n\nvoid windowMax(int arr[], int n, int k) {\n    int dq[MAXN];\n    int frontIdx = 0, backIdx = -1;\n\n    cout << \"Window Max (k=\" << k << \"): \";\n    for (int i = 0; i < n; i++) {\n        while (frontIdx <= backIdx && dq[frontIdx] <= i - k) {\n            frontIdx++;\n        }\n        // Keep values decreasing from front to back\n        while (frontIdx <= backIdx && arr[dq[backIdx]] <= arr[i]) {\n            backIdx--;\n        }\n        dq[++backIdx] = i;\n\n        if (i >= k - 1) {\n            cout << arr[dq[frontIdx]] << \" \";\n        }\n    }\n    cout << endl;\n}\n\nint main() {\n    int arr[] = {10, 5, 2, 7, 8, 7};\n    int n = 6, k = 3;\n\n    windowMin(arr, n, k);\n    windowMax(arr, n, k);\n    return 0;\n}",
+    "scratchOutput": "Window Min (k=3): 2 2 2 7 \nWindow Max (k=3): 10 7 8 8 ",
     "codeSections": [
       {
-        "title": "Entry{id, val} & nextPushId/nextPopId",
-        "explanation": "Tracks logical FIFO arrival order even when dominated elements are physically evicted from the back of the deque."
+        "title": "Array Deque (dq[], frontIdx, backIdx)",
+        "explanation": "Implements a lightweight double-ended queue storing array indices with zero dynamic memory."
       },
       {
-        "title": "push(val) & pop()",
-        "explanation": "`push` prunes worse entries from the back; `pop` removes `dq.front()` only if its `id` matches the expiring `nextPopId`."
+        "title": "windowMin(arr, n, k)",
+        "explanation": "Maintains increasing values so the front index always points to the current window minimum."
       },
       {
-        "title": "getExtremum()",
-        "explanation": "Returns `dq.front().val` in `O(1)` — minimum when `isMinQueue=true`, maximum when `false`."
-      },
-      {
-        "title": "updateCandidate & deleteCandidate",
-        "explanation": "Illustrates honest CRUD limitations and workarounds on surviving deque candidates."
+        "title": "windowMax(arr, n, k)",
+        "explanation": "Flips the back comparison to `<=` to maintain decreasing values and output each window maximum."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::deque<int>",
     "stlNote": "C++17 STL has no built-in monotonic queue, so `std::deque<std::size_t>` storing **array indices** is the canonical competitive programming idiom.",
-    "stlCode": "#include <deque>\n#include <iostream>\n#include <vector>\n\nstd::vector<int> slidingWindowMin(const std::vector<int>& arr, std::size_t k) {\n    std::vector<int> result;\n    std::deque<std::size_t> dq; // indices with increasing values\n    for (std::size_t i = 0; i < arr.size(); ++i) {\n        while (!dq.empty() && dq.front() + k <= i) dq.pop_front();\n        while (!dq.empty() && arr[dq.back()] >= arr[i]) dq.pop_back();\n        dq.push_back(i);\n        if (i + 1 >= k) result.push_back(arr[dq.front()]);\n    }\n    return result;\n}\n\nint main() {\n    std::vector<int> nums = {10, 5, 2, 7, 8, 7};\n    std::vector<int> mins = slidingWindowMin(nums, 3);\n    std::cout << \"Sliding Window Min (k=3) on {10,5,2,7,8,7}: \";\n    for (std::size_t i = 0; i < mins.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << mins[i];\n    }\n    std::cout << \"\\n\";\n    return 0;\n}\n",
-    "stlOutput": "Sliding Window Min (k=3) on {10,5,2,7,8,7}: 2, 2, 2, 7",
+    "stlCode": "#include <deque>\n#include <iostream>\n#include <vector>\nusing namespace std;\n\nvector<int> slidingWindowMin(vector<int> arr, int k) {\n    int n = (int)arr.size();\n    vector<int> ans;\n    deque<int> dq; // indices with increasing values\n\n    for (int i = 0; i < n; i++) {\n        if (!dq.empty() && dq.front() <= i - k) dq.pop_front();\n        while (!dq.empty() && arr[dq.back()] >= arr[i]) dq.pop_back();\n        dq.push_back(i);\n        if (i >= k - 1) ans.push_back(arr[dq.front()]);\n    }\n    return ans;\n}\n\nint main() {\n    vector<int> arr = {10, 5, 2, 7, 8, 7};\n    vector<int> mins = slidingWindowMin(arr, 3);\n\n    cout << \"Window Min (k=3): \";\n    for (int i = 0; i < (int)mins.size(); i++) {\n        cout << mins[i] << \" \";\n    }\n    cout << endl;\n    return 0;\n}",
+    "stlOutput": "Window Min (k=3): 2 2 2 7 ",
     "stlHighlights": [
       {
         "aspect": "Store indices, not values",
@@ -175,7 +171,99 @@ window.DSA_REGISTER_DS({
         "aspect": "Zero log factor",
         "detail": "Reduces sliding window min/max from `O(n log k)` (`std::multiset`) to pure `O(n)`."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Find both the minimum and maximum of every contiguous subarray (window) of size `k` in O(n) time.",
+      "approach": [
+        "Simulate a deque with array `dq[]` and two pointers `frontIdx = 0`, `backIdx = -1`.",
+        "Store array indices so we can easily detect when the front index leaves window `[i - k + 1, i]`.",
+        "For window min, pop larger/equal indices from the back; for window max, pop smaller/equal indices.",
+        "Once `i >= k - 1`, print `arr[dq[frontIdx]]` as the current window answer."
+      ],
+      "explanation": [
+        {
+          "line": "while (frontIdx <= backIdx && dq[frontIdx] <= i - k) frontIdx++;",
+          "note": "Removes expired indices that fell out of the left side of the window."
+        },
+        {
+          "line": "while (frontIdx <= backIdx && arr[dq[backIdx]] >= arr[i]) backIdx--;",
+          "note": "Smaller newer value dominates older larger values for all future windows."
+        },
+        {
+          "line": "dq[++backIdx] = i;",
+          "note": "Adds the current index at the back of the monotonic queue."
+        },
+        {
+          "line": "if (i >= k - 1) cout << arr[dq[frontIdx]] << \" \";",
+          "note": "Starts printing once the first full window of size `k` is formed."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "i=0 (10), i=1 (5), i=2 (2)",
+          "detail": "Each smaller value clears the back for min: dq=[2]. Window [10,5,2] min = 2."
+        },
+        {
+          "step": "i=3 (7)",
+          "detail": "7 > 2, so push 3: dq=[2,3]. Window [5,2,7] min = 2."
+        },
+        {
+          "step": "i=4 (8)",
+          "detail": "8 > 7, so push 4: dq=[2,3,4]. Window [2,7,8] min = 2."
+        },
+        {
+          "step": "i=5 (7)",
+          "detail": "Index 2 expires (`2 <= 2`). 7 >= 8 pops 4. dq=[3,5]. Window [7,8,7] min = 7."
+        }
+      ],
+      "timeComplexity": "O(n) time (each index is pushed and popped at most once) and O(n) space."
+    },
+    "stlGuide": {
+      "problem": "Compute sliding window minimums using C++ STL `std::deque<int>`.",
+      "approach": [
+        "Use `deque<int> dq` to hold candidate indices in increasing order of value.",
+        "Pop the front if `dq.front() <= i - k` (out of window).",
+        "Pop the back while `arr[dq.back()] >= arr[i]`.",
+        "Push `i`, and record `arr[dq.front()]` once `i >= k - 1`."
+      ],
+      "explanation": [
+        {
+          "line": "if (!dq.empty() && dq.front() <= i - k) dq.pop_front();",
+          "note": "Expires at most one out-of-window index per step."
+        },
+        {
+          "line": "while (!dq.empty() && arr[dq.back()] >= arr[i]) dq.pop_back();",
+          "note": "Maintains strictly increasing values inside `dq`."
+        },
+        {
+          "line": "dq.push_back(i);",
+          "note": "Inserts current index as a candidate minimum."
+        },
+        {
+          "line": "if (i >= k - 1) ans.push_back(arr[dq.front()]);",
+          "note": "Front always holds the smallest element in the current window."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "i=0..2 ({10,5,2})",
+          "detail": "dq becomes [2] -> output 2."
+        },
+        {
+          "step": "i=3 (7)",
+          "detail": "dq becomes [2, 3] -> output 2."
+        },
+        {
+          "step": "i=4 (8)",
+          "detail": "dq becomes [2, 3, 4] -> output 2."
+        },
+        {
+          "step": "i=5 (7)",
+          "detail": "2 expires, 4 popped -> dq=[3, 5] -> output 7."
+        }
+      ],
+      "timeComplexity": "O(n) time and O(k) deque space."
+    }
   },
   "complexity": {
     "rows": [

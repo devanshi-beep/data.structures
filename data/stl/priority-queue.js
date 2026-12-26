@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "**None.** Exposes no iterators because traversing internal array order is not sorted and mutating elements would violate the heap invariant.",
   "traversal": "Destructive sorted-order extraction: `while (!pq.empty()) { process(pq.top()); pq.pop(); }` runs in O(N log N) total (Heap Sort behavior).",
-  "code": "#include <iostream>\n#include <queue>\n#include <vector>\n#include <functional>\n#include <string>\n\nstruct Task {\n    int priority;\n    std::string name;\n};\n\nstruct TaskCompare {\n    // Return true if `a` has LOWER priority than `b` (min-priority number = higher urgency)\n    bool operator()(const Task& a, const Task& b) const {\n        if (a.priority != b.priority) return a.priority > b.priority;\n        return a.name > b.name;\n    }\n};\n\nint main() {\n    // 1. Default MAX-HEAP\n    std::priority_queue<int> maxPq;\n    maxPq.push(15);\n    maxPq.push(40);\n    maxPq.emplace(25);\n    maxPq.push(10);\n    std::cout << \"Max-heap top=\" << maxPq.top() << \", size=\" << maxPq.size() << \"\\n\";\n\n    // UPDATE top (must pop + push; top() is const)\n    int cur = maxPq.top();\n    maxPq.pop();\n    maxPq.push(cur - 5); // 40 -> 35\n    std::cout << \"Max-heap after updating top (40->35): \";\n    while (!maxPq.empty()) {\n        std::cout << maxPq.top() << \" \";\n        maxPq.pop();\n    }\n    std::cout << \"\\n\";\n\n    // 2. MIN-HEAP built from vector range in O(N)\n    std::vector<int> vals = {30, 5, 20, 1, 50};\n    std::priority_queue<int, std::vector<int>, std::greater<int>> minPq(vals.begin(), vals.end());\n    std::cout << \"Min-heap drained (sorted asc): \";\n    while (!minPq.empty()) {\n        std::cout << minPq.top() << \" \";\n        minPq.pop();\n    }\n    std::cout << \"\\n\";\n\n    // 3. SEARCH (non-destructive via copy)\n    std::priority_queue<int> searchPq(vals.begin(), vals.end());\n    auto copyPq = searchPq;\n    bool found20 = false;\n    while (!copyPq.empty()) {\n        if (copyPq.top() == 20) { found20 = true; break; }\n        copyPq.pop();\n    }\n    std::cout << \"Search 20 in max-heap: \" << (found20 ? \"found\" : \"not found\") << \"\\n\";\n\n    // 4. Custom comparator functor\n    std::priority_queue<Task, std::vector<Task>, TaskCompare> taskPq;\n    taskPq.push(Task{3, \"logs\"});\n    taskPq.push(Task{1, \"alert\"});\n    taskPq.push(Task{2, \"email\"});\n    taskPq.push(Task{1, \"backup\"});\n    std::cout << \"Tasks by urgency: \";\n    while (!taskPq.empty()) {\n        const Task& t = taskPq.top();\n        std::cout << \"(\" << t.priority << \":\" << t.name << \") \";\n        taskPq.pop();\n    }\n    std::cout << \"\\n\";\n\n    // 5. Classic interview demo: K-th largest (k = 2)\n    int k = 2;\n    std::priority_queue<int, std::vector<int>, std::greater<int>> topK;\n    for (int x : vals) {\n        topK.push(x);\n        if (static_cast<int>(topK.size()) > k) topK.pop();\n    }\n    std::cout << \"2nd largest element: \" << topK.top() << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "Max-heap top=40, size=4\nMax-heap after updating top (40->35): 35 25 15 10 \nMin-heap drained (sorted asc): 1 5 20 30 50 \nSearch 20 in max-heap: found\nTasks by urgency: (1:alert) (1:backup) (2:email) (3:logs) \n2nd largest element: 30",
+  "code": "#include <iostream>\n#include <queue>\n#include <vector>\n#include <functional>\nusing namespace std;\n\nint main() {\n    // 1. Max-heap (largest element always on top)\n    priority_queue<int> maxPq;\n    maxPq.push(10);\n    maxPq.push(40);\n    maxPq.push(20);\n    maxPq.push(30);\n\n    // 2. Read highest priority element\n    cout << \"Max top: \" << maxPq.top() << \", Size: \" << maxPq.size() << \"\\n\";\n\n    // 3. Delete top and \"update\" by popping + pushing new value\n    maxPq.pop();      // removes 40\n    maxPq.push(25);   // insert replacement value\n\n    // 4. Traverse max-heap (descending order)\n    cout << \"Max-heap: \";\n    while (!maxPq.empty()) {\n        cout << maxPq.top() << \" \";\n        maxPq.pop();\n    }\n    cout << \"\\n\";\n\n    // 5. Min-heap (smallest element on top)\n    priority_queue<int, vector<int>, greater<int>> minPq;\n    for (int x : {40, 10, 30, 20}) minPq.push(x);\n    cout << \"Min-heap top: \" << minPq.top() << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "Max top: 40, Size: 4\nMax-heap: 30 25 20 10 \nMin-heap top: 10",
+  "codeGuide": {
+    "problem": "Demonstrate max-heap and min-heap creation, peek, delete, pop-and-push update, and priority-order traversal with `std::priority_queue`.",
+    "approach": [
+      "Push `10, 40, 20, 30` into a default max-heap and inspect `top()`.",
+      "Pop `40` and push `25` to simulate updating priority, then drain the heap to print in descending order.",
+      "Declare a min-heap using `greater<int>` and inspect its smallest element."
+    ],
+    "explanation": [
+      {
+        "line": "priority_queue<int> maxPq;",
+        "note": "Creates a max-heap where the largest element is always at `top()`."
+      },
+      {
+        "line": "maxPq.top()",
+        "note": "Reads the highest-priority element in O(1) without removing it."
+      },
+      {
+        "line": "maxPq.pop(); maxPq.push(25);",
+        "note": "Heaps cannot modify elements in place; pop the old item and push a new one."
+      },
+      {
+        "line": "while (!maxPq.empty()) { ... maxPq.pop(); }",
+        "note": "Prints all elements in sorted descending order while emptying the heap."
+      },
+      {
+        "line": "priority_queue<int, vector<int>, greater<int>> minPq;",
+        "note": "Standard syntax for a min-heap where the smallest element stays on top."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "Push `10, 40, 20, 30` -> `top=40`, `size=4`."
+      },
+      {
+        "step": "2. Delete & Push",
+        "detail": "Pop `40`, push `25` -> heap holds `{30, 25, 20, 10}`."
+      },
+      {
+        "step": "3. Traverse",
+        "detail": "Drain pops `30 25 20 10`."
+      },
+      {
+        "step": "4. Min-heap",
+        "detail": "After pushing `{40, 10, 30, 20}`, `minPq.top()` is `10`."
+      }
+    ],
+    "timeComplexity": "`top()` is **O(1)**. `push()` and `pop()` are **O(log N)**; draining all elements takes **O(N log N)**."
+  },
   "methods": [
     {
       "name": "push(x) / emplace(args...)",

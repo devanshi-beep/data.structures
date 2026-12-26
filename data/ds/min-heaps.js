@@ -126,31 +126,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <stdexcept>\n#include <vector>\n\nclass MinHeap {\nprivate:\n    std::vector<int> heap;\n\n    int parent(int i) const { return (i - 1) / 2; }\n    int left(int i) const { return 2 * i + 1; }\n    int right(int i) const { return 2 * i + 2; }\n\n    void siftUp(int i) {\n        while (i > 0 && heap[i] < heap[parent(i)]) {\n            std::swap(heap[i], heap[parent(i)]);\n            i = parent(i);\n        }\n    }\n\n    void siftDown(int i) {\n        int n = static_cast<int>(heap.size());\n        while (true) {\n            int smallest = i;\n            int l = left(i);\n            int r = right(i);\n            if (l < n && heap[l] < heap[smallest]) smallest = l;\n            if (r < n && heap[r] < heap[smallest]) smallest = r;\n            if (smallest == i) break;\n            std::swap(heap[i], heap[smallest]);\n            i = smallest;\n        }\n    }\n\npublic:\n    MinHeap() = default;\n\n    void buildHeap(const std::vector<int>& arr) {\n        heap = arr;\n        int n = static_cast<int>(heap.size());\n        for (int i = n / 2 - 1; i >= 0; --i) {\n            siftDown(i);\n        }\n    }\n\n    void insert(int val) {\n        heap.push_back(val);\n        siftUp(static_cast<int>(heap.size()) - 1);\n    }\n\n    int getMin() const {\n        if (heap.empty()) throw std::out_of_range(\"MinHeap is empty\");\n        return heap[0];\n    }\n\n    int extractMin() {\n        if (heap.empty()) throw std::out_of_range(\"MinHeap is empty\");\n        int minVal = heap[0];\n        heap[0] = heap.back();\n        heap.pop_back();\n        if (!heap.empty()) siftDown(0);\n        return minVal;\n    }\n\n    int search(int val) const {\n        for (size_t i = 0; i < heap.size(); ++i) {\n            if (heap[i] == val) return static_cast<int>(i);\n        }\n        return -1;\n    }\n\n    bool decreaseKey(int idx, int newVal) {\n        if (idx < 0 || idx >= static_cast<int>(heap.size()) || newVal > heap[idx]) {\n            return false;\n        }\n        heap[idx] = newVal;\n        siftUp(idx);\n        return true;\n    }\n\n    bool increaseKey(int idx, int newVal) {\n        if (idx < 0 || idx >= static_cast<int>(heap.size()) || newVal < heap[idx]) {\n            return false;\n        }\n        heap[idx] = newVal;\n        siftDown(idx);\n        return true;\n    }\n\n    bool updateByValue(int oldVal, int newVal) {\n        int idx = search(oldVal);\n        if (idx == -1) return false;\n        if (newVal < oldVal) return decreaseKey(idx, newVal);\n        if (newVal > oldVal) return increaseKey(idx, newVal);\n        return true;\n    }\n\n    bool deleteByIndex(int idx) {\n        int n = static_cast<int>(heap.size());\n        if (idx < 0 || idx >= n) return false;\n        if (idx == n - 1) {\n            heap.pop_back();\n            return true;\n        }\n        heap[idx] = heap.back();\n        heap.pop_back();\n        siftUp(idx);\n        siftDown(idx);\n        return true;\n    }\n\n    bool deleteByValue(int val) {\n        int idx = search(val);\n        if (idx == -1) return false;\n        return deleteByIndex(idx);\n    }\n\n    bool isValidMinHeap() const {\n        int n = static_cast<int>(heap.size());\n        for (int i = 0; i < n; ++i) {\n            int l = left(i);\n            int r = right(i);\n            if (l < n && heap[l] < heap[i]) return false;\n            if (r < n && heap[r] < heap[i]) return false;\n        }\n        return true;\n    }\n\n    size_t size() const { return heap.size(); }\n    bool empty() const { return heap.empty(); }\n\n    void display(const char* label) const {\n        std::cout << label << \": \";\n        if (heap.empty()) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        for (size_t i = 0; i < heap.size(); ++i) {\n            if (i > 0) std::cout << \" \";\n            std::cout << heap[i];\n        }\n        std::cout << \" | min=\" << heap[0]\n                  << \" | valid=\" << (isValidMinHeap() ? \"true\" : \"false\") << \"\\n\";\n    }\n};\n\nint main() {\n    MinHeap mh;\n    mh.display(\"1. Empty\");\n\n    mh.buildHeap({50, 30, 40, 10, 20});\n    mh.display(\"2. After buildHeap(50,30,40,10,20)\");\n\n    std::cout << \"3. getMin=\" << mh.getMin() << \", search(30)=\" << mh.search(30) << \"\\n\";\n\n    mh.updateByValue(30, 35);\n    mh.display(\"4. After update 30->35 (increaseKey)\");\n\n    mh.decreaseKey(mh.search(50), 5);\n    mh.display(\"5. After decreaseKey(50->5)\");\n\n    mh.deleteByValue(20);\n    mh.display(\"6. After delete 20\");\n\n    std::cout << \"7. extractMin order: \";\n    while (!mh.empty()) {\n        std::cout << mh.extractMin() << (mh.empty() ? \"\\n\" : \" \");\n    }\n    return 0;\n}\n",
-    "scratchOutput": "1. Empty: [empty]\n2. After buildHeap(50,30,40,10,20): 10 20 40 30 50 | min=10 | valid=true\n3. getMin=10, search(30)=3\n4. After update 30->35 (increaseKey): 10 20 40 35 50 | min=10 | valid=true\n5. After decreaseKey(50->5): 5 10 40 35 20 | min=5 | valid=true\n6. After delete 20: 5 10 40 35 | min=5 | valid=true\n7. extractMin order: 5 10 35 40",
+    "scratchCode": "#include <iostream>\n#include <algorithm>\nusing namespace std;\n\nint heap[100];\nint n = 0;\n\nvoid heapifyUp(int i) {\n    while (i > 0) {\n        int parent = (i - 1) / 2;\n        if (heap[i] < heap[parent]) {\n            swap(heap[i], heap[parent]);\n            i = parent;\n        } else break;\n    }\n}\n\nvoid heapifyDown(int i) {\n    while (true) {\n        int smallest = i;\n        int left = 2 * i + 1;\n        int right = 2 * i + 2;\n        if (left < n && heap[left] < heap[smallest]) smallest = left;\n        if (right < n && heap[right] < heap[smallest]) smallest = right;\n        if (smallest == i) break;\n        swap(heap[i], heap[smallest]);\n        i = smallest;\n    }\n}\n\nvoid insertVal(int val) {\n    heap[n] = val;\n    heapifyUp(n);\n    n++;\n}\n\nint extractMin() {\n    if (n == 0) return -1;\n    int minVal = heap[0];\n    heap[0] = heap[n - 1];\n    n--;\n    heapifyDown(0);\n    return minVal;\n}\n\nvoid updateVal(int i, int newVal) {\n    if (i < 0 || i >= n) return;\n    heap[i] = newVal;\n    heapifyUp(i);\n    heapifyDown(i);\n}\n\nvoid deleteVal(int i) {\n    if (i < 0 || i >= n) return;\n    heap[i] = heap[n - 1];\n    n--;\n    if (i < n) { heapifyUp(i); heapifyDown(i); }\n}\n\nvoid display() {\n    for (int i = 0; i < n; i++) cout << heap[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    int vals[] = {50, 30, 40, 10, 20};\n    for (int i = 0; i < 5; i++) insertVal(vals[i]);\n    cout << \"Min-Heap: \"; display();\n    cout << \"Extracted min: \" << extractMin() << endl;\n    cout << \"After extract: \"; display();\n    updateVal(2, 5);\n    cout << \"After update idx 2 -> 5: \"; display();\n    deleteVal(1);\n    cout << \"After delete idx 1: \"; display();\n    return 0;\n}\n",
+    "scratchOutput": "Min-Heap: 10 20 40 50 30 \nExtracted min: 10\nAfter extract: 20 30 40 50 \nAfter update idx 2 -> 5: 5 30 20 50 \nAfter delete idx 1: 5 50 20 \n",
     "codeSections": [
       {
-        "title": "siftUp / siftDown (Min Invariant)",
-        "explanation": "Strictly enforces `heap[parent] <= heap[child]` so the smallest element always rises to index `0`."
+        "title": "Array Storage",
+        "explanation": "Uses a plain global array `heap[100]` and size `n` where the smallest value always stays at `heap[0]`."
       },
       {
-        "title": "decreaseKey & increaseKey",
-        "explanation": "Dedicated directional updates avoid unnecessary comparisons: decrease only bubbles up, increase only sinks down."
+        "title": "heapifyUp & heapifyDown",
+        "explanation": "Swaps with the parent when smaller (`heapifyUp`) or with the smaller child (`heapifyDown`) to keep the min-heap rule."
       },
       {
-        "title": "updateByValue & deleteByValue",
-        "explanation": "Locates the element with `search()` and delegates to directional update or swap-with-last removal."
+        "title": "Insert & Extract Min",
+        "explanation": "`insertVal()` places the new element at the end and sifts up; `extractMin()` removes `heap[0]` and sifts down."
       },
       {
-        "title": "isValidMinHeap()",
-        "explanation": "Verifies the min-heap invariant across all parent-child pairs in `O(n)`."
+        "title": "Update & Delete",
+        "explanation": "`updateVal()` and `deleteVal()` overwrite index `i` and call both heapify helpers to repair the heap."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::priority_queue<int, std::vector<int>, std::greater<int>>",
     "stlNote": "The standard C++17 way to construct a Min-Heap is `std::priority_queue` with `std::vector<int>` as the container and `std::greater<int>` as the comparator (note: `std::greater` puts the *smallest* element on top).",
-    "stlCode": "#include <functional>\n#include <iostream>\n#include <queue>\n#include <vector>\n\nvoid printMinPQ(const char* label, std::priority_queue<int, std::vector<int>, std::greater<int>> pq) {\n    std::cout << label << \": \";\n    if (pq.empty()) {\n        std::cout << \"[empty]\\n\";\n        return;\n    }\n    bool first = true;\n    while (!pq.empty()) {\n        if (!first) std::cout << \" \";\n        first = false;\n        std::cout << pq.top();\n        pq.pop();\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    // Min-Heap using std::greater<int>\n    std::priority_queue<int, std::vector<int>, std::greater<int>> pq;\n    printMinPQ(\"1. Empty\", pq);\n\n    // Create / Insert\n    for (int v : {50, 30, 40, 10, 20}) pq.push(v);\n    std::cout << \"2. After push 50,30,40,10,20 | top=\" << pq.top() << \"\\n\";\n\n    // Read\n    printMinPQ(\"3. Sorted drain copy\", pq);\n\n    // Update 30->35 (STL priority_queue has no direct update: rebuild)\n    std::priority_queue<int, std::vector<int>, std::greater<int>> updated;\n    bool replaced = false;\n    while (!pq.empty()) {\n        int x = pq.top();\n        pq.pop();\n        if (!replaced && x == 30) {\n            updated.push(35);\n            replaced = true;\n        } else {\n            updated.push(x);\n        }\n    }\n    pq = updated;\n    printMinPQ(\"4. After update 30->35\", pq);\n\n    // Delete 20 via rebuild\n    std::priority_queue<int, std::vector<int>, std::greater<int>> filtered;\n    bool deleted = false;\n    while (!pq.empty()) {\n        int x = pq.top();\n        pq.pop();\n        if (!deleted && x == 20) {\n            deleted = true;\n            continue;\n        }\n        filtered.push(x);\n    }\n    pq = filtered;\n    printMinPQ(\"5. After delete 20\", pq);\n    return 0;\n}\n",
-    "stlOutput": "1. Empty: [empty]\n2. After push 50,30,40,10,20 | top=10\n3. Sorted drain copy: 10 20 30 40 50\n4. After update 30->35: 10 20 35 40 50\n5. After delete 20: 10 35 40 50",
+    "stlCode": "#include <iostream>\n#include <queue>\n#include <vector>\n#include <functional>\nusing namespace std;\n\nint main() {\n    priority_queue<int, vector<int>, greater<int>> pq;\n    pq.push(50);\n    pq.push(30);\n    pq.push(40);\n    pq.push(10);\n    pq.push(20);\n\n    cout << \"Min top: \" << pq.top() << endl;\n    cout << \"Sorted order: \";\n    while (!pq.empty()) {\n        cout << pq.top() << \" \";\n        pq.pop();\n    }\n    cout << endl;\n    return 0;\n}\n",
+    "stlOutput": "Min top: 10\nSorted order: 10 20 30 40 50 \n",
     "stlHighlights": [
       {
         "aspect": "Declaration",
@@ -168,7 +168,91 @@ window.DSA_REGISTER_DS({
         "aspect": "Update / Delete",
         "detail": "Not built in—use lazy deletion in Dijkstra or rebuild as demonstrated."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Build an array-backed Min-Heap so the smallest element is always at the root, supporting insert, extract min, update, delete, and display.",
+      "approach": [
+        "Keep elements in `heap[100]` with count `n`.",
+        "On `insertVal(val)`, put `val` at `heap[n]`, call `heapifyUp(n)`, and increment `n`.",
+        "On `extractMin()`, save `heap[0]`, move `heap[n-1]` to `heap[0]`, decrement `n`, and call `heapifyDown(0)`.",
+        "On `updateVal(i, newVal)` or `deleteVal(i)`, adjust index `i` and run both `heapifyUp(i)` and `heapifyDown(i)`."
+      ],
+      "explanation": [
+        {
+          "line": "if (heap[i] < heap[parent])",
+          "note": "Min-Heap rule: every child must be greater than or equal to its parent."
+        },
+        {
+          "line": "int smallest = i;",
+          "note": "Compares node `i` against its left and right children to find the smallest of the three."
+        },
+        {
+          "line": "heap[0] = heap[n - 1]; n--;",
+          "note": "Removes the root by moving the last leaf to the top so the tree stays complete."
+        },
+        {
+          "line": "heapifyUp(i); heapifyDown(i);",
+          "note": "Handles both cases: a smaller new value moves up, while a larger one moves down."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert 50,30,40,10,20",
+          "detail": "`10` bubbles to index `0`: `10 20 40 50 30`."
+        },
+        {
+          "step": "extractMin()",
+          "detail": "Returns `10`, replaces with `30`, sifts down -> `20 30 40 50`."
+        },
+        {
+          "step": "updateVal(2, 5)",
+          "detail": "`40` becomes `5` and bubbles above `20` -> `5 30 20 50`."
+        },
+        {
+          "step": "deleteVal(1)",
+          "detail": "`30` replaced by last value `50`, stays valid -> `5 50 20`."
+        }
+      ],
+      "timeComplexity": "`insertVal`, `extractMin`, `updateVal`, and `deleteVal` run in **O(log n)** time. Accessing the minimum `heap[0]` is **O(1)**, and `display` is **O(n)**."
+    },
+    "stlGuide": {
+      "problem": "Use C++ STL's `priority_queue` configured as a Min-Heap to push numbers and pop them out in ascending order.",
+      "approach": [
+        "Include `<queue>`, `<vector>`, and `<functional>`.",
+        "Declare `priority_queue<int, vector<int>, greater<int>> pq;`.",
+        "Insert elements with `pq.push()` and inspect the minimum using `pq.top()`.",
+        "Loop while `!pq.empty()` to print and pop elements from smallest to largest."
+      ],
+      "explanation": [
+        {
+          "line": "priority_queue<int, vector<int>, greater<int>> pq;",
+          "note": "By default `priority_queue` is a Max-Heap; adding `greater<int>` flips it into a Min-Heap."
+        },
+        {
+          "line": "pq.top()",
+          "note": "Returns the smallest element in `O(1)` time without removing it."
+        },
+        {
+          "line": "pq.pop()",
+          "note": "Removes the smallest element and restores the heap in `O(log n)` time."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Push 50,30,40,10,20",
+          "detail": "Min-Heap keeps `10` at the top."
+        },
+        {
+          "step": "pq.top()",
+          "detail": "Prints `10`."
+        },
+        {
+          "step": "Pop loop",
+          "detail": "Prints `10 20 30 40 50` in ascending order until empty."
+        }
+      ],
+      "timeComplexity": "`push` and `pop` take **O(log n)** time; `top` takes **O(1)** time. Draining all `n` elements takes **O(n log n)**."
+    }
   },
   "complexity": {
     "rows": [

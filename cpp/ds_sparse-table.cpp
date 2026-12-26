@@ -1,148 +1,85 @@
-#include <algorithm>
 #include <iostream>
 #include <vector>
+#include <algorithm>
+using namespace std;
 
-class SparseTable {
-private:
-    int n;
-    std::vector<int> arr;
-    std::vector<int> logs;
-    std::vector<std::vector<int>> st; // st[k][i] = min on [i, i + 2^k - 1]
+const int MAXN = 100;
+const int MAXL = 10;
 
-    void buildInternal() {
-        n = static_cast<int>(arr.size());
-        logs.assign(n + 1, 0);
-        for (int i = 2; i <= n; ++i) {
-            logs[i] = logs[i / 2] + 1;
-        }
-        st.clear();
-        if (n == 0) return;
+int arr[MAXN];
+int st[MAXL][MAXN];  // st[k][i] = min on arr[i .. i + 2^k - 1]
+int lg[MAXN];        // precomputed floor(log2(len))
+int n = 0;
 
-        int maxK = logs[n] + 1;
-        st.assign(maxK, std::vector<int>(n, 0));
-        for (int i = 0; i < n; ++i) {
-            st[0][i] = arr[i];
-        }
-        for (int k = 1; k < maxK; ++k) {
-            int half = 1 << (k - 1);
-            int limit = n - (1 << k) + 1;
-            for (int i = 0; i < limit; ++i) {
-                st[k][i] = std::min(st[k - 1][i], st[k - 1][i + half]);
-            }
+void build(vector<int> vals) {
+    n = (int)vals.size();
+    lg[1] = 0;
+    for (int i = 2; i <= n; i++)
+        lg[i] = lg[i / 2] + 1;
+
+    for (int i = 0; i < n; i++) {
+        arr[i] = vals[i];
+        st[0][i] = vals[i];
+    }
+
+    for (int k = 1; (1 << k) <= n; k++) {
+        for (int i = 0; i + (1 << k) <= n; i++) {
+            st[k][i] = min(st[k - 1][i], st[k - 1][i + (1 << (k - 1))]);
         }
     }
+}
 
-public:
-    SparseTable() : n(0) {}
+// O(1) Range Minimum Query (overlap is safe for min)
+int queryMin(int l, int r) {
+    int k = lg[r - l + 1];
+    return min(st[k][l], st[k][r - (1 << k) + 1]);
+}
 
-    explicit SparseTable(const std::vector<int>& values) {
-        build(values);
+int search(int target) {
+    for (int i = 0; i < n; i++)
+        if (arr[i] == target) return i;
+    return -1;
+}
+
+// Sparse Table is static, so updates rebuild the table in O(n log n)
+void updateAt(int idx, int newVal) {
+    vector<int> vals(arr, arr + n);
+    vals[idx] = newVal;
+    build(vals);
+}
+
+void removeAt(int idx) {
+    vector<int> vals;
+    for (int i = 0; i < n; i++)
+        if (i != idx) vals.push_back(arr[i]);
+    build(vals);
+}
+
+void printArray() {
+    cout << "arr: [";
+    for (int i = 0; i < n; i++) {
+        cout << arr[i];
+        if (i + 1 < n) cout << ", ";
     }
-
-    // CREATE / BUILD in O(n log n)
-    void build(const std::vector<int>& values) {
-        arr = values;
-        buildInternal();
-    }
-
-    int size() const { return n; }
-    bool empty() const { return n == 0; }
-
-    // READ: Range Minimum Query on [l, r] (0-based, inclusive) in O(1)
-    bool queryMin(int l, int r, int& result) const {
-        if (n == 0 || l < 0 || r >= n || l > r) return false;
-        int k = logs[r - l + 1];
-        int rightStart = r - (1 << k) + 1;
-        result = std::min(st[k][l], st[k][rightStart]);
-        return true;
-    }
-
-    // READ: direct access O(1)
-    bool get(int idx, int& value) const {
-        if (idx < 0 || idx >= n) return false;
-        value = arr[idx];
-        return true;
-    }
-
-    // READ: linear search returning 0-based index or -1
-    int search(int target) const {
-        for (int i = 0; i < n; ++i) {
-            if (arr[i] == target) return i;
-        }
-        return -1;
-    }
-
-    // INSERT: Sparse Table is immutable -> rebuild in O(n log n)
-    void insertAt(int idx, int value) {
-        if (idx < 0) idx = 0;
-        if (idx > n) idx = n;
-        arr.insert(arr.begin() + idx, value);
-        buildInternal();
-    }
-
-    // UPDATE: Sparse Table is immutable -> rebuild in O(n log n)
-    bool updateAt(int idx, int newValue) {
-        if (idx < 0 || idx >= n) return false;
-        arr[idx] = newValue;
-        buildInternal();
-        return true;
-    }
-
-    // DELETE: Sparse Table is immutable -> rebuild in O(n log n)
-    bool deleteAt(int idx) {
-        if (idx < 0 || idx >= n) return false;
-        arr.erase(arr.begin() + idx);
-        buildInternal();
-        return true;
-    }
-
-    bool deleteByValue(int target) {
-        int idx = search(target);
-        if (idx == -1) return false;
-        return deleteAt(idx);
-    }
-
-    void display() const {
-        std::cout << "arr: [";
-        for (int i = 0; i < n; ++i) {
-            std::cout << arr[i] << (i + 1 < n ? ", " : "");
-        }
-        std::cout << "] (levels=" << st.size() << ")\n";
-    }
-};
+    cout << "]\n";
+}
 
 int main() {
-    SparseTable table;
-    std::cout << "Empty table? " << (table.empty() ? "yes" : "no") << "\n";
+    build({30, 10, 50, 20, 40});
+    printArray();
+    cout << "queryMin(0, 4) = " << queryMin(0, 4) << "\n";
+    cout << "queryMin(2, 4) = " << queryMin(2, 4) << "\n";
+    cout << "queryMin(0, 0) = " << queryMin(0, 0) << "\n";
+    cout << "search(20) index = " << search(20) << "\n";
 
-    // Build with 30, 10, 50, 20, 40
-    table.build({30, 10, 50, 20, 40});
-    std::cout << "After build: ";
-    table.display();
+    updateAt(1, 35);
+    cout << "\nAfter updateAt(1, 35) (rebuilt):\n";
+    printArray();
+    cout << "queryMin(0, 4) = " << queryMin(0, 4) << "\n";
 
-    int ans = 0;
-    if (table.queryMin(0, 4, ans)) std::cout << "queryMin(0, 4) = " << ans << "\n";
-    if (table.queryMin(2, 4, ans)) std::cout << "queryMin(2, 4) = " << ans << "\n";
-    if (table.queryMin(0, 0, ans)) std::cout << "queryMin(0, 0) = " << ans << "\n";
-    std::cout << "search(20) index = " << table.search(20) << "\n";
-
-    // Update 30 -> 35 (triggers O(n log n) rebuild)
-    table.updateAt(0, 35);
-    std::cout << "After updateAt(0, 35): ";
-    table.display();
-    if (table.queryMin(0, 0, ans)) std::cout << "queryMin(0, 0) = " << ans << "\n";
-
-    // Delete value 20 (triggers O(n log n) rebuild)
-    table.deleteByValue(20);
-    std::cout << "After deleteByValue(20): ";
-    table.display();
-    if (table.queryMin(2, 3, ans)) std::cout << "queryMin(2, 3) = " << ans << "\n";
-
-    // Insert 5 at index 2 (triggers O(n log n) rebuild)
-    table.insertAt(2, 5);
-    std::cout << "After insertAt(2, 5): ";
-    table.display();
-    if (table.queryMin(0, 4, ans)) std::cout << "queryMin(0, 4) = " << ans << "\n";
-
+    removeAt(3);
+    cout << "\nAfter removeAt(3) (rebuilt):\n";
+    printArray();
+    cout << "queryMin(0, 3) = " << queryMin(0, 3) << "\n";
     return 0;
 }

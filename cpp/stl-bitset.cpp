@@ -1,58 +1,33 @@
 #include <iostream>
 #include <bitset>
-#include <string>
-#include <vector>
+using namespace std;
 
 int main() {
-    // Declaration and initialization (index 0 = rightmost / LSB)
-    std::bitset<8> a(42);              // 00101010
-    std::bitset<8> b(std::string("00001111"));
-    std::bitset<8> z;                  // 00000000
-    std::cout << "Init a=" << a << " (" << a.to_ulong() << "), b=" << b
-              << ", z=" << z << "\n";
+    // 1. Declare an 8-bit bitset (index 0 is rightmost bit)
+    bitset<8> b("00101010"); // 42 in binary
 
-    // CREATE / SET bits
-    z.set(0);        // bit 0 -> 1
-    z.set(3);        // bit 3 -> 1
-    z.set(7, true);  // bit 7 -> 1
-    std::cout << "After set: z=" << z << "\n";
+    // 2. Read bitset properties
+    cout << "Initial: " << b << " (decimal=" << b.to_ulong()
+         << ", ones=" << b.count() << ")\n";
+    cout << "Bit 1 is: " << b.test(1) << "\n";
 
-    // READ & query helpers
-    std::cout << "z.test(3)=" << z.test(3) << ", z[1]=" << z[1]
-              << ", count=" << z.count() << ", size=" << z.size() << "\n";
-    std::cout << "any=" << z.any() << ", all=" << z.all() << ", none=" << z.none() << "\n";
-    std::cout << "to_string='" << z.to_string() << "', to_ullong=" << z.to_ullong() << "\n";
+    // 3. Create/Set, Update/Flip, Delete/Reset bits
+    b.set(0);    // turn bit 0 ON  (0 -> 1)
+    b.flip(1);   // toggle bit 1   (1 -> 0)
+    b.reset(3);  // turn bit 3 OFF (1 -> 0)
+    cout << "Modified: " << b << "\n";
 
-    // UPDATE: flip & bitwise operations
-    z.flip(0); // 1 -> 0
-    std::cout << "After flip(0): z=" << z << "\n";
-    std::cout << "a & b = " << (a & b) << "\n";
-    std::cout << "a | b = " << (a | b) << "\n";
-    std::cout << "a ^ b = " << (a ^ b) << "\n";
-    std::cout << "~b    = " << (~b) << "\n";
-    std::cout << "b << 2= " << (b << 2) << ", b >> 2 = " << (b >> 2) << "\n";
+    // 4. Bitwise operations
+    bitset<8> mask("00001111");
+    cout << "AND mask: " << (b & mask) << "\n";
+    cout << "OR  mask: " << (b | mask) << "\n";
 
-    // DELETE (clear bit with reset)
-    z.reset(7);
-    std::cout << "After reset(7): z=" << z << "\n";
-
-    // TRAVERSAL: list indices of set bits (LSB -> MSB)
-    std::cout << "Set bit indices in a: ";
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        if (a.test(i)) std::cout << i << " ";
+    // 5. Traverse bits from left (7) to right (0)
+    cout << "Bits: ";
+    for (int i = 7; i >= 0; i--) {
+        cout << b[i] << " ";
     }
-    std::cout << "\n";
-
-    // Classic interview / CP demo: Subset Sum DP in O(N * Sum / 64)
-    std::vector<int> nums = {3, 1, 5};
-    std::bitset<16> dp;
-    dp.set(0); // sum 0 is always reachable
-    for (int x : nums) {
-        dp |= (dp << x);
-    }
-    std::cout << "Reachable sums mask: " << dp << "\n";
-    std::cout << "Can form sum 8? " << (dp.test(8) ? "yes" : "no")
-              << ", sum 7? " << (dp.test(7) ? "yes" : "no") << "\n";
+    cout << "\n";
 
     return 0;
 }

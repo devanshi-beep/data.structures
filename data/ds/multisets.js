@@ -139,31 +139,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n\n// Frequency-counted BST MultiSet (stores each distinct value once with freq)\nclass CustomMultiSet {\nprivate:\n    struct Node {\n        int key;\n        int freq;\n        Node* left;\n        Node* right;\n        Node(int k, int f = 1) : key(k), freq(f), left(nullptr), right(nullptr) {}\n    };\n\n    Node* root;\n    size_t totalCount;\n    size_t distinctCount;\n\n    static void destroy(Node* node) {\n        if (node == nullptr) return;\n        destroy(node->left);\n        destroy(node->right);\n        delete node;\n    }\n\n    static Node* findNode(Node* node, int key) {\n        while (node != nullptr) {\n            if (key < node->key) node = node->left;\n            else if (key > node->key) node = node->right;\n            else return node;\n        }\n        return nullptr;\n    }\n\n    static Node* insertRec(Node* node, int key, bool& isNew) {\n        if (node == nullptr) {\n            isNew = true;\n            return new Node(key, 1);\n        }\n        if (key < node->key) {\n            node->left = insertRec(node->left, key, isNew);\n        } else if (key > node->key) {\n            node->right = insertRec(node->right, key, isNew);\n        } else {\n            ++(node->freq);\n            isNew = false;\n        }\n        return node;\n    }\n\n    static Node* minNode(Node* node) {\n        while (node != nullptr && node->left != nullptr) node = node->left;\n        return node;\n    }\n\n    static Node* eraseNodeRec(Node* node, int key, int& removedFreq) {\n        if (node == nullptr) return nullptr;\n        if (key < node->key) {\n            node->left = eraseNodeRec(node->left, key, removedFreq);\n        } else if (key > node->key) {\n            node->right = eraseNodeRec(node->right, key, removedFreq);\n        } else {\n            if (removedFreq == 0) removedFreq = node->freq;\n            if (node->left == nullptr) {\n                Node* r = node->right;\n                delete node;\n                return r;\n            }\n            if (node->right == nullptr) {\n                Node* l = node->left;\n                delete node;\n                return l;\n            }\n            Node* succ = minNode(node->right);\n            node->key = succ->key;\n            node->freq = succ->freq;\n            int sentinel = -1; // avoid double counting\n            node->right = eraseNodeRec(node->right, succ->key, sentinel);\n        }\n        return node;\n    }\n\n    static void inOrderPrint(const Node* node) {\n        if (node == nullptr) return;\n        inOrderPrint(node->left);\n        for (int i = 0; i < node->freq; ++i) {\n            std::cout << node->key << \" \";\n        }\n        inOrderPrint(node->right);\n    }\n\npublic:\n    CustomMultiSet() : root(nullptr), totalCount(0), distinctCount(0) {}\n    ~CustomMultiSet() { destroy(root); }\n\n    CustomMultiSet(const CustomMultiSet&) = delete;\n    CustomMultiSet& operator=(const CustomMultiSet&) = delete;\n\n    // CREATE: duplicates increment freq\n    void insert(int key) {\n        bool isNew = false;\n        root = insertRec(root, key, isNew);\n        ++totalCount;\n        if (isNew) ++distinctCount;\n    }\n\n    // READ\n    int count(int key) const {\n        Node* n = findNode(root, key);\n        return n ? n->freq : 0;\n    }\n\n    bool contains(int key) const { return count(key) > 0; }\n\n    // DELETE ONE copy of key\n    bool eraseOne(int key) {\n        Node* n = findNode(root, key);\n        if (n == nullptr) return false;\n        --totalCount;\n        if (n->freq > 1) {\n            --(n->freq);\n        } else {\n            int sentinel = -1;\n            root = eraseNodeRec(root, key, sentinel);\n            --distinctCount;\n        }\n        return true;\n    }\n\n    // DELETE ALL copies of key\n    int eraseAll(int key) {\n        int removed = 0;\n        root = eraseNodeRec(root, key, removed);\n        if (removed > 0) {\n            totalCount -= static_cast<size_t>(removed);\n            --distinctCount;\n        }\n        return removed;\n    }\n\n    // UPDATE ONE occurrence oldVal -> newVal\n    bool updateOne(int oldVal, int newVal) {\n        if (!contains(oldVal)) return false;\n        if (oldVal == newVal) return true;\n        eraseOne(oldVal);\n        insert(newVal);\n        return true;\n    }\n\n    size_t size() const { return totalCount; }\n    size_t distinctSize() const { return distinctCount; }\n\n    void display() const {\n        std::cout << \"{ \";\n        inOrderPrint(root);\n        std::cout << \"} (total=\" << totalCount << \", distinct=\" << distinctCount << \")\\n\";\n    }\n};\n\nint main() {\n    CustomMultiSet ms;\n\n    std::cout << \"=== CREATE (with duplicates of 20) ===\\n\";\n    ms.insert(30);\n    ms.insert(10);\n    ms.insert(20);\n    ms.insert(50);\n    ms.insert(20);\n    ms.insert(40);\n    ms.display();\n\n    std::cout << \"=== READ ===\\n\";\n    std::cout << \"count(20) = \" << ms.count(20)\n              << \", contains(30) = \" << (ms.contains(30) ? \"true\" : \"false\")\n              << \", count(99) = \" << ms.count(99) << \"\\n\";\n\n    std::cout << \"=== UPDATE ONE (30 -> 35) ===\\n\";\n    ms.updateOne(30, 35);\n    ms.display();\n\n    std::cout << \"=== DELETE ONE (20) ===\\n\";\n    ms.eraseOne(20);\n    ms.display();\n\n    std::cout << \"=== DELETE ALL (add 20 twice, then eraseAll(20)) ===\\n\";\n    ms.insert(20);\n    ms.insert(20);\n    ms.display();\n    std::cout << \"eraseAll(20) removed: \" << ms.eraseAll(20) << \"\\n\";\n    ms.display();\n    return 0;\n}",
-    "scratchOutput": "=== CREATE (with duplicates of 20) ===\n{ 10 20 20 30 40 50 } (total=6, distinct=5)\n=== READ ===\ncount(20) = 2, contains(30) = true, count(99) = 0\n=== UPDATE ONE (30 -> 35) ===\n{ 10 20 20 35 40 50 } (total=6, distinct=5)\n=== DELETE ONE (20) ===\n{ 10 20 35 40 50 } (total=5, distinct=5)\n=== DELETE ALL (add 20 twice, then eraseAll(20)) ===\n{ 10 20 20 20 35 40 50 } (total=7, distinct=5)\neraseAll(20) removed: 3\n{ 10 35 40 50 } (total=4, distinct=4)",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nstruct Node {\n    int key, freq;\n    Node* next;\n};\n\nNode* head = nullptr;\n\nvoid insert(int key) {\n    Node* temp = head;\n    Node* prev = nullptr;\n    while (temp != nullptr && temp->key < key) {\n        prev = temp;\n        temp = temp->next;\n    }\n    if (temp != nullptr && temp->key == key) {\n        temp->freq++;\n        return;\n    }\n    Node* newNode = new Node{key, 1, temp};\n    if (prev == nullptr) head = newNode;\n    else prev->next = newNode;\n}\n\nint countKey(int key) {\n    for (Node* temp = head; temp != nullptr; temp = temp->next)\n        if (temp->key == key) return temp->freq;\n    return 0;\n}\n\nbool deleteOne(int key) {\n    Node* temp = head;\n    Node* prev = nullptr;\n    while (temp != nullptr && temp->key < key) {\n        prev = temp;\n        temp = temp->next;\n    }\n    if (temp == nullptr || temp->key != key) {\n        cout << key << \" not found\\n\";\n        return false;\n    }\n    if (temp->freq > 1) {\n        temp->freq--;\n    } else {\n        if (prev == nullptr) head = temp->next;\n        else prev->next = temp->next;\n        delete temp;\n    }\n    return true;\n}\n\nvoid deleteAll(int key) {\n    Node* temp = head;\n    Node* prev = nullptr;\n    while (temp != nullptr && temp->key < key) {\n        prev = temp;\n        temp = temp->next;\n    }\n    if (temp == nullptr || temp->key != key) {\n        cout << key << \" not found\\n\";\n        return;\n    }\n    cout << \"Deleted all \" << temp->freq << \" copies of \" << key << \"\\n\";\n    if (prev == nullptr) head = temp->next;\n    else prev->next = temp->next;\n    delete temp;\n}\n\nvoid updateOne(int oldVal, int newVal) {\n    if (deleteOne(oldVal)) insert(newVal);\n}\n\nvoid display() {\n    if (head == nullptr) {\n        cout << \"(empty multiset)\\n\";\n        return;\n    }\n    cout << \"{ \";\n    for (Node* temp = head; temp != nullptr; temp = temp->next)\n        for (int i = 0; i < temp->freq; i++) cout << temp->key << \" \";\n    cout << \"}\\n\";\n}\n\nint main() {\n    insert(30);\n    insert(10);\n    insert(20);\n    insert(20);\n    insert(20);\n    display();\n    cout << \"count(20) = \" << countKey(20) << \", count(99) = \" << countKey(99) << \"\\n\";\n    updateOne(30, 35);\n    deleteOne(20);\n    display();\n    deleteAll(20);\n    deleteOne(99);\n    display();\n    return 0;\n}",
+    "scratchOutput": "{ 10 20 20 20 30 }\ncount(20) = 3, count(99) = 0\n{ 10 20 20 35 }\nDeleted all 2 copies of 20\n99 not found\n{ 10 35 }",
     "codeSections": [
       {
-        "title": "Frequency-Counted Nodes",
-        "explanation": "Stores `freq` inside each distinct BST node so `count(key)` is `O(h)` independent of multiplicity, and memory is `O(distinct)`."
+        "title": "Frequency-Counted Node",
+        "explanation": "Stores each distinct value once in sorted order with `freq` tracking how many duplicate copies exist."
       },
       {
-        "title": "`totalCount` vs `distinctCount`",
-        "explanation": "Maintains both the bag cardinality (`size()`) and unique-element count (`distinctSize()`) in `O(1)`."
+        "title": "Sorted `insert()`",
+        "explanation": "Increments `freq` if `key` is already present; otherwise inserts a new node at its sorted position."
       },
       {
-        "title": "`eraseOne()` vs `eraseAll()`",
-        "explanation": "`eraseOne()` decrements `freq` and only deletes the BST node when `freq` hits `0`. `eraseAll()` removes the entire node and subtracts its full multiplicity."
+        "title": "`deleteOne()` vs `deleteAll()`",
+        "explanation": "`deleteOne` decrements `freq` and removes the node only when `freq == 1`; `deleteAll` unlinks the node immediately."
       },
       {
-        "title": "Clean `updateOne()`",
-        "explanation": "Performs `eraseOne(oldVal)` followed by `insert(newVal)` so tree order and frequencies remain consistent."
+        "title": "`updateOne()` & `display()`",
+        "explanation": "`updateOne` replaces one copy via `deleteOne` + `insert`; `display` prints each key `freq` times."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::multiset",
     "stlNote": "`std::multiset<T>` (`<set>`) is a sorted Red-Black Tree allowing duplicates (`O(log n)`). Use `std::unordered_multiset<T>` (`<unordered_set>`) when sorted order is not needed.",
-    "stlCode": "#include <iostream>\n#include <set>\n#include <utility>\n\nvoid printMs(const std::multiset<int>& ms, const char* label) {\n    std::cout << label << \"{ \";\n    for (auto it = ms.begin(); it != ms.end(); ++it) {\n        std::cout << *it << \" \";\n    }\n    std::cout << \"}(size=\" << ms.size() << \")\\n\";\n}\n\nint main() {\n    std::multiset<int> ms;\n\n    // CREATE\n    ms.insert(30);\n    ms.insert(10);\n    ms.insert(20);\n    ms.insert(20);\n    ms.insert(40);\n    ms.insert(50);\n    printMs(ms, \"After CREATE: \");\n\n    // READ\n    std::cout << \"count(20) = \" << ms.count(20)\n              << \", min = \" << *ms.begin()\n              << \", max = \" << *ms.rbegin() << \"\\n\";\n    auto lb = ms.lower_bound(25);\n    std::cout << \"lower_bound(25) = \" << (lb != ms.end() ? *lb : -1) << \"\\n\";\n\n    // UPDATE ONE (30 -> 35): erase single iterator + insert (GCC 6.3 compatible)\n    // Note: On GCC 7+, ms.extract(30) can update the node handle in place without reallocating.\n    auto it30 = ms.find(30);\n    if (it30 != ms.end()) {\n        ms.erase(it30);\n        ms.insert(35);\n    }\n    printMs(ms, \"After UPDATE (30->35): \");\n\n    // DELETE ONE copy using iterator (CRITICAL!)\n    auto it = ms.find(20);\n    if (it != ms.end()) ms.erase(it);\n    printMs(ms, \"After erase(find(20)): \");\n\n    // DELETE ALL copies using value\n    ms.insert(20);\n    ms.insert(20);\n    size_t gone = ms.erase(20);\n    std::cout << \"ms.erase(20) deleted ALL \" << gone << \" copies!\\n\";\n    printMs(ms, \"Final: \");\n    return 0;\n}",
-    "stlOutput": "After CREATE: { 10 20 20 30 40 50 }(size=6)\ncount(20) = 2, min = 10, max = 50\nlower_bound(25) = 30\nAfter UPDATE (30->35): { 10 20 20 35 40 50 }(size=6)\nAfter erase(find(20)): { 10 20 35 40 50 }(size=5)\nms.erase(20) deleted ALL 3 copies!\nFinal: { 10 35 40 50 }(size=4)",
+    "stlCode": "#include <iostream>\n#include <set>\nusing namespace std;\n\nvoid printMs(const multiset<int>& ms) {\n    cout << \"{ \";\n    for (int x : ms) cout << x << \" \";\n    cout << \"}\\n\";\n}\n\nint main() {\n    multiset<int> ms;\n    ms.insert(30);\n    ms.insert(10);\n    ms.insert(20);\n    ms.insert(20);\n    ms.insert(20);\n    printMs(ms);\n\n    cout << \"count(20)=\" << ms.count(20) << \", min=\" << *ms.begin()\n         << \", max=\" << *ms.rbegin() << \"\\n\";\n\n    auto it = ms.find(30);\n    if (it != ms.end()) { ms.erase(it); ms.insert(35); }\n    auto one = ms.find(20);\n    if (one != ms.end()) ms.erase(one);\n    printMs(ms);\n\n    cout << \"erase(20) removed: \" << ms.erase(20) << \"\\n\";\n    printMs(ms);\n    return 0;\n}",
+    "stlOutput": "{ 10 20 20 20 30 }\ncount(20)=3, min=10, max=30\n{ 10 20 20 35 }\nerase(20) removed: 2\n{ 10 35 }",
     "stlHighlights": [
       {
         "aspect": "CRITICAL: `erase(it)` vs `erase(val)`",
@@ -181,7 +181,85 @@ window.DSA_REGISTER_DS({
         "aspect": "Hash Sibling",
         "detail": "Use `std::unordered_multiset` (`<unordered_set>`) when order is not needed and average `O(1)` insert/erase is desired."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Build a simple Multiset (bag) from scratch that keeps duplicate values sorted and supports count, update, single delete, bulk delete, and display.",
+      "approach": [
+        "Use a sorted singly linked list of `{ key, freq, next }` nodes.",
+        "Increment `freq` when inserting a duplicate key.",
+        "Support `deleteOne` (decrement or remove) and `deleteAll` (remove node completely)."
+      ],
+      "explanation": [
+        {
+          "line": "struct Node { int key, freq; Node* next; };",
+          "note": "Groups duplicates into one node using a frequency counter."
+        },
+        {
+          "line": "if (temp != nullptr && temp->key == key) { temp->freq++; return; }",
+          "note": "Handles duplicate insertion in place."
+        },
+        {
+          "line": "if (temp->freq > 1) temp->freq--;",
+          "note": "Removes only one copy while keeping the remaining duplicates."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 30, 10, 20, 20, 20",
+          "detail": "List stores (10:1) -> (20:3) -> (30:1); displays { 10 20 20 20 30 }."
+        },
+        {
+          "step": "2. countKey(20) & countKey(99)",
+          "detail": "Returns 3 for 20 and 0 for 99."
+        },
+        {
+          "step": "3. updateOne(30, 35) & deleteOne(20)",
+          "detail": "30 becomes 35; freq(20) drops from 3 to 2."
+        },
+        {
+          "step": "4. deleteAll(20) & deleteOne(99)",
+          "detail": "Removes both remaining 20s; 99 prints not found; final { 10 35 }."
+        }
+      ],
+      "timeComplexity": "O(d) for insert, count, update, and delete where `d` is distinct keys; O(n) for display. Space: O(d)."
+    },
+    "stlGuide": {
+      "problem": "Demonstrate duplicate-allowing sorted set operations with `std::multiset`, highlighting single vs bulk erase.",
+      "approach": [
+        "Insert values including three copies of 20.",
+        "Use `count`, `*begin()`, and `*rbegin()` to query duplicates and extremes.",
+        "Pass an iterator from `find` to `erase` to remove one copy; pass the value to remove all copies."
+      ],
+      "explanation": [
+        {
+          "line": "auto one = ms.find(20); if (one != ms.end()) ms.erase(one);",
+          "note": "Deletes only one occurrence of 20."
+        },
+        {
+          "line": "ms.erase(20);",
+          "note": "Deletes all remaining occurrences of 20 at once."
+        },
+        {
+          "line": "*ms.begin() / *ms.rbegin()",
+          "note": "Reads the smallest and largest elements directly."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 30, 10, 20, 20, 20",
+          "detail": "Sorted multiset: { 10 20 20 20 30 }."
+        },
+        {
+          "step": "2. Replace 30->35 & erase one 20",
+          "detail": "Multiset becomes { 10 20 20 35 }."
+        },
+        {
+          "step": "3. ms.erase(20)",
+          "detail": "Removes 2 remaining copies; final: { 10 35 }."
+        }
+      ],
+      "timeComplexity": "O(log n) for insert, find, and single-iterator erase; O(log n + k) for `count` and bulk `erase(val)`."
+    }
   },
   "complexity": {
     "rows": [

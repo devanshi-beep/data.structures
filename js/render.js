@@ -15,6 +15,47 @@
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   }
 
+  function renderCodeGuide(guide, codeOpts) {
+    if (!guide) {
+      return renderCodeBlock(codeOpts);
+    }
+    const approachHtml = (guide.approach || []).length
+      ? `<ol class="cg-steps">${guide.approach.map(x => `<li>${formatInline(x)}</li>`).join("")}</ol>`
+      : "";
+    const expHtml = (guide.explanation || []).length
+      ? `<div class="walkthrough-list">${guide.explanation.map(x => `
+          <div class="walkthrough-item">
+            <strong><code>${escHtml(x.line || "")}</code></strong>
+            <span>${formatInline(x.note || "")}</span>
+          </div>`).join("")}</div>`
+      : "";
+    const dryHtml = (guide.dryRun || []).length
+      ? `<div class="table-wrap"><table>
+          <thead><tr><th>Step</th><th>What Happens</th></tr></thead>
+          <tbody>${guide.dryRun.map(r => `<tr><td><strong>${escHtml(r.step)}</strong></td><td>${formatInline(r.detail)}</td></tr>`).join("")}</tbody>
+        </table></div>`
+      : "";
+
+    return `
+      <div class="code-guide">
+        <div class="info-grid" style="margin-top:0">
+          <div class="info-card">
+            <h4>1. Problem</h4>
+            <p>${formatInline(guide.problem)}</p>
+          </div>
+          <div class="info-card amber">
+            <h4>2. Approach</h4>
+            ${approachHtml}
+          </div>
+        </div>
+        <h4 class="cg-subhead">3. Easy C++ Code</h4>
+        ${renderCodeBlock(codeOpts)}
+        ${expHtml ? `<h4 class="cg-subhead">4. Explanation</h4>${expHtml}` : ""}
+        ${dryHtml ? `<h4 class="cg-subhead">6. Dry Run</h4>${dryHtml}` : ""}
+        ${guide.timeComplexity ? `<div class="callout" style="margin-top:12px"><strong>7. Time Complexity:</strong> ${formatInline(guide.timeComplexity)}</div>` : ""}
+      </div>`;
+  }
+
   function getFlatDsOrder() {
     const flat = [];
     window.DSA_CATEGORIES.forEach(c => c.items.forEach(it => flat.push(Object.assign({ category: c.id }, it))));
@@ -263,11 +304,11 @@
 
     const stlSection = d.implementation.stlApplicable && d.implementation.stlCode
       ? `
-        <h3>Equivalent C++17 STL Implementation: <code>${escHtml(d.implementation.stlName || "STL")}</code></h3>
+        <h3>Equivalent C++ STL Example: <code>${escHtml(d.implementation.stlName || "STL")}</code></h3>
         <p>${formatInline(d.implementation.stlNote || "")}</p>
-        ${renderCodeBlock({
+        ${renderCodeGuide(d.implementation.stlGuide, {
           title: `${d.id}_stl.cpp`,
-          lang: "C++17 STL",
+          lang: "Easy C++ STL",
           code: d.implementation.stlCode,
           output: d.implementation.stlOutput || ""
         })}
@@ -280,7 +321,7 @@
               </tbody>
             </table>
           </div>` : ""}`
-      : `<div class="callout"><strong>No Direct Single STL Equivalent:</strong> ${formatInline(d.implementation.stlNote || "This structure is typically implemented from scratch in C++17 or composed from existing STL containers.")}</div>`;
+      : `<div class="callout"><strong>No Direct Single STL Equivalent:</strong> ${formatInline(d.implementation.stlNote || "This structure is typically implemented from scratch in C++ or composed from simple containers.")}</div>`;
 
     const cxRows = (d.complexity.rows || []).map(r => `
       <tr>
@@ -415,18 +456,17 @@
         <section id="sec-impl" class="doc-section">
           <div class="doc-section-header">
             <span class="sec-num">3.4</span>
-            <h2>Complete C++17 Implementation</h2>
+            <h2>Easy C++ Implementation</h2>
           </div>
-          <h3>From-Scratch C++17 Implementation (with Full CRUD)</h3>
-          ${renderCodeBlock({
+          <h3>Beginner-Friendly From-Scratch C++ Code</h3>
+          ${renderCodeGuide(d.implementation.codeGuide, {
             title: `${d.id}.cpp`,
-            lang: "C++17",
+            lang: "Easy C++",
             code: d.implementation.scratchCode,
             output: d.implementation.scratchOutput || ""
           })}
 
-          <h3>Section-by-Section Code Explanation</h3>
-          <div class="walkthrough-list">${walkthrough}</div>
+          ${walkthrough ? `<h3>Quick Section Overview</h3><div class="walkthrough-list">${walkthrough}</div>` : ""}
 
           ${stlSection}
         </section>
@@ -534,10 +574,10 @@
         </section>
 
         <section class="doc-section">
-          <div class="doc-section-header"><span class="sec-num">03</span><h2>Complete C++17 STL Program</h2></div>
-          ${renderCodeBlock({
+          <div class="doc-section-header"><span class="sec-num">03</span><h2>Easy C++ STL Example</h2></div>
+          ${renderCodeGuide(s.codeGuide, {
             title: `${s.id}.cpp`,
-            lang: "C++17 STL",
+            lang: "Easy C++ STL",
             code: s.code,
             output: s.output || ""
           })}

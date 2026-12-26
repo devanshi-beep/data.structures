@@ -1,275 +1,78 @@
-#include <algorithm>
 #include <iostream>
-#include <queue>
-#include <stack>
 #include <vector>
+#include <queue>
+using namespace std;
 
-class AdjacencyListGraph {
-    struct AdjNode {
-        int toLabel;
-        int weight;
-        AdjNode* next;
-        AdjNode(int t, int w, AdjNode* n) : toLabel(t), weight(w), next(n) {}
-    };
+const int MAX = 20;
+int n = 5;
+vector<pair<int, int>> adj[MAX];
+int label[MAX] = {10, 20, 30, 40, 50};
+bool active[MAX] = {true, true, true, true, true};
 
-    struct Bucket {
-        int label;
-        AdjNode* head;
-        Bucket(int l) : label(l), head(nullptr) {}
-    };
+void addEdge(int u, int v, int w) {
+    adj[u].push_back({v, w});
+    adj[v].push_back({u, w});
+}
 
-    bool directed;
-    std::vector<Bucket> buckets;
+bool hasEdge(int u, int v) {
+    if (!active[u] || !active[v]) return false;
+    for (auto e : adj[u]) if (e.first == v) return true;
+    return false;
+}
 
-    int findBucket(int label) const {
-        for (std::size_t i = 0; i < buckets.size(); ++i) {
-            if (buckets[i].label == label) return static_cast<int>(i);
-        }
-        return -1;
+void updateEdge(int u, int v, int w) {
+    for (auto& e : adj[u]) if (e.first == v) e.second = w;
+    for (auto& e : adj[v]) if (e.first == u) e.second = w;
+}
+
+void removeEdge(int u, int v) {
+    for (int i = 0; i < (int)adj[u].size(); i++)
+        if (adj[u][i].first == v) { adj[u].erase(adj[u].begin() + i); break; }
+    for (int i = 0; i < (int)adj[v].size(); i++)
+        if (adj[v][i].first == u) { adj[v].erase(adj[v].begin() + i); break; }
+}
+
+void removeVertex(int v) {
+    active[v] = false;
+    for (auto e : adj[v]) removeEdge(e.first, v);
+    adj[v].clear();
+}
+
+void display() {
+    for (int i = 0; i < n; i++) {
+        if (!active[i]) continue;
+        cout << "[" << label[i] << "] -> ";
+        for (auto e : adj[i]) cout << label[e.first] << "(" << e.second << ") -> ";
+        cout << "null\n";
     }
+}
 
-    static AdjNode* findEdge(AdjNode* head, int toLabel) {
-        while (head != nullptr) {
-            if (head->toLabel == toLabel) return head;
-            head = head->next;
-        }
-        return nullptr;
+void bfs(int start) {
+    bool visited[MAX] = {false}; queue<int> q;
+    visited[start] = true; q.push(start);
+    cout << "BFS(" << label[start] << "): ";
+    while (!q.empty()) {
+        int u = q.front(); q.pop(); cout << label[u] << " ";
+        for (auto e : adj[u]) if (active[e.first] && !visited[e.first]) { visited[e.first] = true; q.push(e.first); }
     }
+    cout << "\n";
+}
 
-    static bool unlinkEdge(AdjNode*& head, int toLabel) {
-        AdjNode* prev = nullptr;
-        AdjNode* curr = head;
-        while (curr != nullptr) {
-            if (curr->toLabel == toLabel) {
-                if (prev == nullptr) head = curr->next;
-                else prev->next = curr->next;
-                delete curr;
-                return true;
-            }
-            prev = curr;
-            curr = curr->next;
-        }
-        return false;
-    }
-
-    static void freeChain(AdjNode*& head) {
-        while (head != nullptr) {
-            AdjNode* tmp = head;
-            head = head->next;
-            delete tmp;
-        }
-    }
-
-    std::vector<int> sortedNeighbors(int bucketIdx) const {
-        std::vector<int> nbrs;
-        AdjNode* curr = buckets[bucketIdx].head;
-        while (curr != nullptr) {
-            nbrs.push_back(curr->toLabel);
-            curr = curr->next;
-        }
-        std::sort(nbrs.begin(), nbrs.end());
-        return nbrs;
-    }
-
-public:
-    explicit AdjacencyListGraph(bool isDirected = false) : directed(isDirected) {}
-
-    ~AdjacencyListGraph() {
-        for (std::size_t i = 0; i < buckets.size(); ++i) {
-            freeChain(buckets[i].head);
-        }
-    }
-
-    AdjacencyListGraph(const AdjacencyListGraph&) = delete;
-    AdjacencyListGraph& operator=(const AdjacencyListGraph&) = delete;
-
-    // --- Vertex CRUD ---
-    bool addVertex(int label) {
-        if (findBucket(label) != -1) return false;
-        buckets.push_back(Bucket(label));
-        return true;
-    }
-
-    bool findVertex(int label) const {
-        return findBucket(label) != -1;
-    }
-
-    bool updateVertex(int oldLabel, int newLabel) {
-        int idx = findBucket(oldLabel);
-        if (idx == -1 || findBucket(newLabel) != -1) return false;
-        buckets[idx].label = newLabel;
-        // Rewrite toLabel references inside every adjacency chain
-        for (std::size_t i = 0; i < buckets.size(); ++i) {
-            AdjNode* curr = buckets[i].head;
-            while (curr != nullptr) {
-                if (curr->toLabel == oldLabel) curr->toLabel = newLabel;
-                curr = curr->next;
-            }
-        }
-        return true;
-    }
-
-    bool deleteVertex(int label) {
-        int idx = findBucket(label);
-        if (idx == -1) return false;
-        freeChain(buckets[idx].head);
-        for (std::size_t i = 0; i < buckets.size(); ++i) {
-            if (static_cast<int>(i) == idx) continue;
-            unlinkEdge(buckets[i].head, label);
-        }
-        buckets.erase(buckets.begin() + idx);
-        return true;
-    }
-
-    // --- Edge CRUD ---
-    bool addEdge(int u, int v, int weight = 1) {
-        int ui = findBucket(u);
-        int vi = findBucket(v);
-        if (ui == -1 || vi == -1) return false;
-        if (findEdge(buckets[ui].head, v) != nullptr) return false;
-        buckets[ui].head = new AdjNode(v, weight, buckets[ui].head);
-        if (!directed && u != v) {
-            buckets[vi].head = new AdjNode(u, weight, buckets[vi].head);
-        }
-        return true;
-    }
-
-    bool hasEdge(int u, int v) const {
-        int ui = findBucket(u);
-        if (ui == -1) return false;
-        return findEdge(buckets[ui].head, v) != nullptr;
-    }
-
-    bool updateEdgeWeight(int u, int v, int newWeight) {
-        int ui = findBucket(u);
-        int vi = findBucket(v);
-        if (ui == -1 || vi == -1) return false;
-        AdjNode* e = findEdge(buckets[ui].head, v);
-        if (e == nullptr) return false;
-        e->weight = newWeight;
-        if (!directed && u != v) {
-            AdjNode* rev = findEdge(buckets[vi].head, u);
-            if (rev != nullptr) rev->weight = newWeight;
-        }
-        return true;
-    }
-
-    bool removeEdge(int u, int v) {
-        int ui = findBucket(u);
-        int vi = findBucket(v);
-        if (ui == -1 || vi == -1) return false;
-        bool ok = unlinkEdge(buckets[ui].head, v);
-        if (ok && !directed && u != v) unlinkEdge(buckets[vi].head, u);
-        return ok;
-    }
-
-    // --- O(V + E) Traversals ---
-    std::vector<int> bfs(int startLabel) const {
-        std::vector<int> order;
-        int start = findBucket(startLabel);
-        if (start == -1) return order;
-        std::vector<bool> vis(buckets.size(), false);
-        std::queue<int> q;
-        vis[start] = true;
-        q.push(start);
-        while (!q.empty()) {
-            int ui = q.front();
-            q.pop();
-            order.push_back(buckets[ui].label);
-            std::vector<int> nbrs = sortedNeighbors(ui);
-            for (std::size_t i = 0; i < nbrs.size(); ++i) {
-                int vi = findBucket(nbrs[i]);
-                if (vi != -1 && !vis[vi]) {
-                    vis[vi] = true;
-                    q.push(vi);
-                }
-            }
-        }
-        return order;
-    }
-
-    std::vector<int> dfs(int startLabel) const {
-        std::vector<int> order;
-        int start = findBucket(startLabel);
-        if (start == -1) return order;
-        std::vector<bool> vis(buckets.size(), false);
-        std::stack<int> st;
-        st.push(start);
-        while (!st.empty()) {
-            int ui = st.top();
-            st.pop();
-            if (vis[ui]) continue;
-            vis[ui] = true;
-            order.push_back(buckets[ui].label);
-            std::vector<int> nbrs = sortedNeighbors(ui);
-            for (std::size_t i = nbrs.size(); i > 0; --i) {
-                int vi = findBucket(nbrs[i - 1]);
-                if (vi != -1 && !vis[vi]) st.push(vi);
-            }
-        }
-        return order;
-    }
-
-    void display() const {
-        std::vector<int> order;
-        for (std::size_t i = 0; i < buckets.size(); ++i) order.push_back(static_cast<int>(i));
-        std::sort(order.begin(), order.end(), [&](int a, int b) {
-            return buckets[a].label < buckets[b].label;
-        });
-        for (std::size_t i = 0; i < order.size(); ++i) {
-            int u = order[i];
-            std::cout << "[" << buckets[u].label << "] -> ";
-            std::vector<std::pair<int, int> > nbrs;
-            AdjNode* curr = buckets[u].head;
-            while (curr != nullptr) {
-                nbrs.push_back(std::make_pair(curr->toLabel, curr->weight));
-                curr = curr->next;
-            }
-            std::sort(nbrs.begin(), nbrs.end());
-            if (nbrs.empty()) std::cout << "null";
-            for (std::size_t j = 0; j < nbrs.size(); ++j) {
-                std::cout << nbrs[j].first << "(" << nbrs[j].second << ") -> ";
-            }
-            if (!nbrs.empty()) std::cout << "null";
-            std::cout << "\n";
-        }
-    }
-};
-
-void printVec(const std::string& label, const std::vector<int>& v) {
-    std::cout << label << ": ";
-    for (std::size_t i = 0; i < v.size(); ++i) {
-        if (i > 0) std::cout << " ";
-        std::cout << v[i];
-    }
-    std::cout << "\n";
+void dfsHelper(int u, bool visited[]) {
+    visited[u] = true; cout << label[u] << " ";
+    for (auto e : adj[u]) if (active[e.first] && !visited[e.first]) dfsHelper(e.first, visited);
 }
 
 int main() {
-    AdjacencyListGraph g(false);
-    int vals[] = {10, 20, 30, 40, 50};
-    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);
-
-    g.addEdge(10, 20, 4);
-    g.addEdge(10, 30, 2);
-    g.addEdge(20, 40, 5);
-    g.addEdge(30, 40, 1);
-    g.addEdge(30, 50, 7);
-
-    std::cout << "Initial adjacency list:\n";
-    g.display();
-    printVec("BFS(10)", g.bfs(10));
-    printVec("DFS(10)", g.dfs(10));
-
-    g.updateVertex(30, 35);
-    g.updateEdgeWeight(10, 35, 9);
-    std::cout << "\nAfter updateVertex(30->35) & updateEdgeWeight(10,35->9):\n";
-    g.display();
-
-    g.removeEdge(10, 20);
-    g.deleteVertex(20);
-    std::cout << "\nAfter removeEdge(10,20) & deleteVertex(20):\n";
-    g.display();
-    printVec("DFS(10)", g.dfs(10));
+    addEdge(0, 1, 4); addEdge(0, 2, 2); addEdge(1, 3, 5);
+    addEdge(2, 3, 1); addEdge(2, 4, 7);
+    cout << "Initial Adjacency List:\n"; display();
+    cout << "hasEdge(10, 30): " << (hasEdge(0, 2) ? "true" : "false") << "\n";
+    bfs(0);
+    bool vis[MAX] = {false};
+    cout << "DFS(10): "; dfsHelper(0, vis); cout << "\n";
+    updateEdge(0, 2, 9); removeEdge(1, 3); removeVertex(3);
+    cout << "\nAfter update(10-30=9), removeEdge(20-40), removeVertex(40):\n";
+    display(); bfs(0);
     return 0;
 }

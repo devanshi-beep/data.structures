@@ -135,24 +135,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <queue>\n#include <vector>\n\nclass PerfectBinaryTree {\nprivate:\n    struct Node {\n        int data;\n        Node* left;\n        Node* right;\n        explicit Node(int val) : data(val), left(nullptr), right(nullptr) {}\n    };\n\n    Node* root;\n    int heightVal; // edge-count height (-1 when empty)\n\n    void clearSubtree(Node* node) {\n        if (!node) return;\n        clearSubtree(node->left);\n        clearSubtree(node->right);\n        delete node;\n    }\n\n    static std::size_t expectedNodesForHeight(int h) {\n        if (h < 0) return 0;\n        return (static_cast<std::size_t>(1) << (h + 1)) - 1;\n    }\n\n    Node* findNode(int target) const {\n        if (!root) return nullptr;\n        std::queue<Node*> q;\n        q.push(root);\n        while (!q.empty()) {\n            Node* cur = q.front();\n            q.pop();\n            if (cur->data == target) return cur;\n            if (cur->left) q.push(cur->left);\n            if (cur->right) q.push(cur->right);\n        }\n        return nullptr;\n    }\n\n    int leftSpineDepth(Node* node) const {\n        int d = 0;\n        while (node) {\n            ++d;\n            node = node->left;\n        }\n        return d;\n    }\n\n    bool isPerfectHelper(Node* node, int expectedDepth, int level) const {\n        if (!node) return true;\n        if (!node->left && !node->right) {\n            return (expectedDepth == level + 1); // leaf must sit at exact bottom level\n        }\n        if (!node->left || !node->right) {\n            return false; // internal node must have both children\n        }\n        return isPerfectHelper(node->left, expectedDepth, level + 1) &&\n               isPerfectHelper(node->right, expectedDepth, level + 1);\n    }\n\n    void inorderHelper(Node* node, std::vector<int>& out) const {\n        if (!node) return;\n        inorderHelper(node->left, out);\n        out.push_back(node->data);\n        inorderHelper(node->right, out);\n    }\n\n    std::size_t countNodes(Node* node) const {\n        if (!node) return 0;\n        return 1 + countNodes(node->left) + countNodes(node->right);\n    }\n\npublic:\n    PerfectBinaryTree() : root(nullptr), heightVal(-1) {}\n    PerfectBinaryTree(const PerfectBinaryTree&) = delete;\n    PerfectBinaryTree& operator=(const PerfectBinaryTree&) = delete;\n    ~PerfectBinaryTree() { clear(); }\n\n    void clear() {\n        clearSubtree(root);\n        root = nullptr;\n        heightVal = -1;\n    }\n\n    // Builds a strictly perfect binary tree of edge-height h (requires 2^(h+1) - 1 values)\n    bool buildPerfect(int h, const std::vector<int>& values) {\n        std::size_t need = expectedNodesForHeight(h);\n        if (values.size() != need) {\n            std::cout << \"  [Reject] Height \" << h << \" requires exactly \" << need\n                      << \" nodes, got \" << values.size() << \".\\n\";\n            return false;\n        }\n        clear();\n        heightVal = h;\n        if (need == 0) return true;\n\n        std::vector<Node*> nodes(need, nullptr);\n        for (std::size_t i = 0; i < need; ++i) {\n            nodes[i] = new Node(values[i]);\n        }\n        for (std::size_t i = 0; i < need; ++i) {\n            std::size_t l = 2 * i + 1;\n            std::size_t r = 2 * i + 2;\n            if (l < need) nodes[i]->left = nodes[l];\n            if (r < need) nodes[i]->right = nodes[r];\n        }\n        root = nodes[0];\n        return true;\n    }\n\n    // Explains why single-node insert violates perfection\n    bool tryInsertSingle(int val) {\n        std::cout << \"  [Reject] Single-node insert(\" << val\n                  << \") breaks perfection: node count becomes N+1 != 2^(h+1)-1.\\n\";\n        return false;\n    }\n\n    // Explains why single-node delete violates perfection\n    bool tryDeleteSingle(int val) {\n        std::cout << \"  [Reject] Single-node delete(\" << val\n                  << \") breaks perfection: leaves would sit at mixed depths.\\n\";\n        return false;\n    }\n\n    // Valid structural deletion: remove the entire bottom level at once\n    bool trimLastLevel() {\n        if (!root) return false;\n        if (heightVal == 0) {\n            clear();\n            return true;\n        }\n        std::queue<Node*> q;\n        q.push(root);\n        while (!q.empty()) {\n            Node* cur = q.front();\n            q.pop();\n            if (cur->left && !cur->left->left) {\n                delete cur->left;\n                delete cur->right;\n                cur->left = nullptr;\n                cur->right = nullptr;\n            } else if (cur->left) {\n                q.push(cur->left);\n                q.push(cur->right);\n            }\n        }\n        --heightVal;\n        return true;\n    }\n\n    bool search(int target) const {\n        return findNode(target) != nullptr;\n    }\n\n    bool update(int oldVal, int newVal) {\n        Node* n = findNode(oldVal);\n        if (!n) return false;\n        n->data = newVal;\n        return true;\n    }\n\n    bool isPerfect() const {\n        if (!root) return true;\n        int d = leftSpineDepth(root);\n        return isPerfectHelper(root, d, 0);\n    }\n\n    void display(const char* label) const {\n        std::vector<int> in;\n        inorderHelper(root, in);\n        std::cout << label << \"\\n  Level-order: [\";\n        if (root) {\n            std::queue<Node*> q;\n            q.push(root);\n            bool first = true;\n            while (!q.empty()) {\n                Node* cur = q.front();\n                q.pop();\n                if (!first) std::cout << \", \";\n                first = false;\n                std::cout << cur->data;\n                if (cur->left) q.push(cur->left);\n                if (cur->right) q.push(cur->right);\n            }\n        }\n        std::cout << \"]\\n  Inorder    : [\";\n        for (std::size_t i = 0; i < in.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << in[i];\n        }\n        std::size_t n = countNodes(root);\n        std::cout << \"]\\n  Height=\" << heightVal << \", Nodes=\" << n\n                  << \" (2^(h+1)-1=\" << expectedNodesForHeight(heightVal)\n                  << \"), Perfect? \" << (isPerfect() ? \"Yes\" : \"No\") << \"\\n\";\n    }\n};\n\nint main() {\n    PerfectBinaryTree pbt;\n\n    std::cout << \"Attempt buildPerfect with 5 nodes (10..50):\\n\";\n    pbt.buildPerfect(2, {10, 20, 30, 40, 50});\n\n    std::cout << \"\\nBuild valid height-2 perfect tree (7 nodes: 10..70):\\n\";\n    pbt.buildPerfect(2, {10, 20, 30, 40, 50, 60, 70});\n    pbt.display(\"Height-2 Perfect Binary Tree:\");\n\n    std::cout << \"\\nSearch 60: \" << (pbt.search(60) ? \"Found\" : \"Not found\") << \"\\n\";\n\n    pbt.update(30, 35);\n    pbt.display(\"\\nAfter update 30 -> 35:\");\n\n    std::cout << \"\\nSingle-node mutation guards:\\n\";\n    pbt.tryInsertSingle(80);\n    pbt.tryDeleteSingle(20);\n\n    std::cout << \"\\nTrim entire bottom level (valid perfection-preserving delete):\\n\";\n    pbt.trimLastLevel();\n    pbt.display(\"Height-1 Perfect Binary Tree:\");\n    return 0;\n}\n",
-    "scratchOutput": "Attempt buildPerfect with 5 nodes (10..50):\n  [Reject] Height 2 requires exactly 7 nodes, got 5.\n\nBuild valid height-2 perfect tree (7 nodes: 10..70):\nHeight-2 Perfect Binary Tree:\n  Level-order: [10, 20, 30, 40, 50, 60, 70]\n  Inorder    : [40, 20, 50, 10, 60, 30, 70]\n  Height=2, Nodes=7 (2^(h+1)-1=7), Perfect? Yes\n\nSearch 60: Found\n\nAfter update 30 -> 35:\n  Level-order: [10, 20, 35, 40, 50, 60, 70]\n  Inorder    : [40, 20, 50, 10, 60, 35, 70]\n  Height=2, Nodes=7 (2^(h+1)-1=7), Perfect? Yes\n\nSingle-node mutation guards:\n  [Reject] Single-node insert(80) breaks perfection: node count becomes N+1 != 2^(h+1)-1.\n  [Reject] Single-node delete(20) breaks perfection: leaves would sit at mixed depths.\n\nTrim entire bottom level (valid perfection-preserving delete):\nHeight-1 Perfect Binary Tree:\n  Level-order: [10, 20, 35]\n  Inorder    : [20, 10, 35]\n  Height=1, Nodes=3 (2^(h+1)-1=3), Perfect? Yes",
+    "scratchCode": "#include <iostream>\n#include <queue>\nusing namespace std;\n\nstruct Node {\n    int data;\n    Node* left;\n    Node* right;\n};\n\nNode* createNode(int val) {\n    Node* n = new Node();\n    n->data = val;\n    n->left = nullptr;\n    n->right = nullptr;\n    return n;\n}\n\nNode* buildFromArray(int vals[], int n, int i) {\n    if (i >= n) return nullptr;\n    Node* node = createNode(vals[i]);\n    node->left = buildFromArray(vals, n, 2 * i + 1);\n    node->right = buildFromArray(vals, n, 2 * i + 2);\n    return node;\n}\n\nNode* buildPerfect(int vals[], int n, int h) {\n    int required = (1 << (h + 1)) - 1;\n    if (n != required) {\n        cout << \"Reject: height \" << h << \" needs \" << required\n             << \" nodes, got \" << n << \"\\n\";\n        return nullptr;\n    }\n    return buildFromArray(vals, n, 0);\n}\n\nint leftDepth(Node* root) {\n    int d = 0;\n    while (root != nullptr) {\n        d++;\n        root = root->left;\n    }\n    return d;\n}\n\nbool isPerfect(Node* root, int depth, int level) {\n    if (root == nullptr) return true;\n    if (root->left == nullptr && root->right == nullptr)\n        return depth == level + 1;\n    if (root->left == nullptr || root->right == nullptr)\n        return false;\n    return isPerfect(root->left, depth, level + 1) &&\n           isPerfect(root->right, depth, level + 1);\n}\n\nbool search(Node* root, int key) {\n    if (root == nullptr) return false;\n    if (root->data == key) return true;\n    return search(root->left, key) || search(root->right, key);\n}\n\nbool update(Node* root, int oldVal, int newVal) {\n    if (root == nullptr) return false;\n    if (root->data == oldVal) { root->data = newVal; return true; }\n    return update(root->left, oldVal, newVal) || update(root->right, oldVal, newVal);\n}\n\nvoid trimLastLevel(Node* root) {\n    if (root == nullptr || root->left == nullptr) return;\n    if (root->left->left == nullptr && root->right->right == nullptr) {\n        delete root->left;\n        delete root->right;\n        root->left = nullptr;\n        root->right = nullptr;\n        return;\n    }\n    trimLastLevel(root->left);\n    trimLastLevel(root->right);\n}\n\nvoid inorder(Node* root) {\n    if (root == nullptr) return;\n    inorder(root->left);\n    cout << root->data << \" \";\n    inorder(root->right);\n}\n\nvoid levelOrder(Node* root) {\n    if (root == nullptr) return;\n    queue<Node*> q;\n    q.push(root);\n    while (!q.empty()) {\n        Node* curr = q.front();\n        q.pop();\n        cout << curr->data << \" \";\n        if (curr->left != nullptr) q.push(curr->left);\n        if (curr->right != nullptr) q.push(curr->right);\n    }\n}\n\nvoid showInfo(Node* root, int h) {\n    int d = leftDepth(root);\n    cout << \"Level-order: \"; levelOrder(root); cout << \"\\n\";\n    cout << \"Inorder    : \"; inorder(root); cout << \"\\n\";\n    cout << \"Height=\" << h << \", Expected nodes=\" << ((1 << (h + 1)) - 1)\n         << \", Perfect? \" << (isPerfect(root, d, 0) ? \"Yes\" : \"No\") << \"\\n\";\n}\n\nint main() {\n    int badVals[] = {10, 20, 30, 40, 50};\n    buildPerfect(badVals, 5, 2);\n\n    int vals[] = {10, 20, 30, 40, 50, 60, 70};\n    int h = 2;\n    Node* root = buildPerfect(vals, 7, h);\n    showInfo(root, h);\n\n    cout << \"Search 60: \" << (search(root, 60) ? \"Found\" : \"Not found\") << \"\\n\";\n    update(root, 30, 35);\n    cout << \"After update 30 -> 35: \"; levelOrder(root); cout << \"\\n\";\n\n    // Remove entire bottom level to keep the tree perfect\n    trimLastLevel(root);\n    h--;\n    cout << \"After trimLastLevel:\\n\";\n    showInfo(root, h);\n    return 0;\n}\n",
+    "scratchOutput": "Reject: height 2 needs 7 nodes, got 5\nLevel-order: 10 20 30 40 50 60 70 \nInorder    : 40 20 50 10 60 30 70 \nHeight=2, Expected nodes=7, Perfect? Yes\nSearch 60: Found\nAfter update 30 -> 35: 10 20 35 40 50 60 70 \nAfter trimLastLevel:\nLevel-order: 10 20 35 \nInorder    : 20 10 35 \nHeight=1, Expected nodes=3, Perfect? Yes",
     "codeSections": [
       {
-        "title": "Height-Checked Construction (`buildPerfect`)",
-        "explanation": "Computes `2^(h+1) - 1` using bit shift `1 << (h + 1)`, rejects invalid counts (like `5`), and links all levels cleanly in `O(n)`."
+        "title": "Height-Checked Builder (`buildPerfect`)",
+        "explanation": "Computes the exact required count `2^(h+1) - 1`, rejects invalid inputs (like 5 nodes for height 2), and links all nodes recursively."
       },
       {
-        "title": "Mutation Guards (`tryInsertSingle`, `tryDeleteSingle`)",
-        "explanation": "Explicitly documents and rejects single-node insert/delete to teach why perfection cannot survive single mutations."
+        "title": "Perfection Verifier (`isPerfect`)",
+        "explanation": "Measures depth along the leftmost path, then verifies every leaf sits at that exact depth and every internal node has two children."
       },
       {
-        "title": "Level-Wise Deletion (`trimLastLevel`)",
-        "explanation": "Frees the entire bottom level of `2^h` leaves together and decrements `heightVal`, preserving perfection."
+        "title": "Search & In-Place Update",
+        "explanation": "Simple recursive DFS finds keys and updates node values without changing tree shape."
       },
       {
-        "title": "Exact Verifier (`isPerfect`)",
-        "explanation": "Computes expected depth from the left spine and confirms every leaf matches that exact depth while every internal node has both children."
+        "title": "Level-Wise Delete (`trimLastLevel`)",
+        "explanation": "Deletes the entire bottom row of leaves together because removing a single node would break perfection."
       }
     ],
     "stlApplicable": false,
@@ -160,7 +160,52 @@ window.DSA_REGISTER_DS({
     "stlNote": "The C++17 STL has no perfect binary tree container. Because valid sizes are strictly `2^(h+1) - 1`, static perfect binary trees are typically represented with a fixed-size `std::vector<T>((1 << (h + 1)) - 1)` using complete-tree index math (`2*i + 1`, `2*i + 2`).",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Build, verify, search, update, and trim a Perfect Binary Tree where every internal node has 2 children and all leaves share the exact same depth.",
+      "approach": [
+        "Check that the input array has exactly `2^(h+1) - 1` nodes before building the tree.",
+        "Build recursively with heap-style indices (`2*i+1`, `2*i+2`) so every level fills completely.",
+        "Verify perfection by comparing every leaf's level against the leftmost leaf's depth, and trim an entire bottom level when shrinking."
+      ],
+      "explanation": [
+        {
+          "line": "int required = (1 << (h + 1)) - 1;",
+          "note": "Uses bit shifting to compute `2^(h+1) - 1` accurately for integer heights."
+        },
+        {
+          "line": "node->left = buildFromArray(vals, n, 2 * i + 1);",
+          "note": "Links each node to its left and right children directly from the input array."
+        },
+        {
+          "line": "if (root->left == nullptr && root->right == nullptr) return depth == level + 1;",
+          "note": "Every leaf must lie on the exact same bottom level."
+        },
+        {
+          "line": "if (root->left->left == nullptr && root->right->right == nullptr)",
+          "note": "Stops one level above the bottom so both leaf children can be deleted together."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "buildPerfect(badVals, 5, 2)",
+          "detail": "Height 2 needs `2^3 - 1 = 7` nodes, so 5 nodes are rejected."
+        },
+        {
+          "step": "buildPerfect(vals, 7, 2)",
+          "detail": "Builds root 10, level-1 (20,30), leaves (40,50,60,70). `leftDepth` = 3, all leaves at depth 3 -> Perfect = Yes."
+        },
+        {
+          "step": "search(60) & update(30, 35)",
+          "detail": "Finds 60, then overwrites 30 with 35 in place."
+        },
+        {
+          "step": "trimLastLevel()",
+          "detail": "Deletes leaves (40,50) and (60,70), leaving height-1 perfect tree {10, 20, 35}."
+        }
+      ],
+      "timeComplexity": "buildPerfect / isPerfect / search / update / trimLastLevel: O(n) | Space: O(n)."
+    }
   },
   "complexity": {
     "rows": [

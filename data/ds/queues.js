@@ -144,31 +144,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <stdexcept>\n#include <cstddef>\n\nclass Queue {\nprivate:\n    struct Node {\n        int data;\n        Node* next;\n        explicit Node(int val) : data(val), next(nullptr) {}\n    };\n\n    Node* head;       // front (dequeue here)\n    Node* tail;       // rear  (enqueue here)\n    std::size_t count;\n\npublic:\n    Queue() : head(nullptr), tail(nullptr), count(0) {}\n\n    Queue(const Queue&) = delete;\n    Queue& operator=(const Queue&) = delete;\n\n    ~Queue() {\n        clear();\n    }\n\n    bool empty() const { return count == 0; }\n    std::size_t size() const { return count; }\n\n    void clear() {\n        while (head) {\n            Node* nxt = head->next;\n            delete head;\n            head = nxt;\n        }\n        tail = nullptr;\n        count = 0;\n    }\n\n    // CREATE: Enqueue at rear - O(1)\n    void enqueue(int val) {\n        Node* node = new Node(val);\n        if (!tail) {\n            head = tail = node;\n        } else {\n            tail->next = node;\n            tail = node;\n        }\n        ++count;\n    }\n\n    // READ: Inspect front element - O(1)\n    int front() const {\n        if (!head) {\n            throw std::underflow_error(\"front(): queue is empty\");\n        }\n        return head->data;\n    }\n\n    // READ: Inspect rear element - O(1)\n    int back() const {\n        if (!tail) {\n            throw std::underflow_error(\"back(): queue is empty\");\n        }\n        return tail->data;\n    }\n\n    // DELETE: Dequeue from front - O(1)\n    int dequeue() {\n        if (!head) {\n            throw std::underflow_error(\"dequeue(): queue is empty\");\n        }\n        Node* old = head;\n        int val = old->data;\n        head = head->next;\n        if (!head) {\n            tail = nullptr; // queue became empty\n        }\n        delete old;\n        --count;\n        return val;\n    }\n\n    // --- Auxiliary CRUD helpers preserving FIFO discipline (O(n) time & space) ---\n\n    // READ: Search first occurrence from front, returns 0-based position or -1 - O(n)\n    int search(int target) {\n        Queue temp;\n        int idx = 0;\n        int found = -1;\n        while (!empty()) {\n            int val = dequeue();\n            if (val == target && found == -1) {\n                found = idx;\n            }\n            temp.enqueue(val);\n            ++idx;\n        }\n        while (!temp.empty()) {\n            enqueue(temp.dequeue());\n        }\n        return found;\n    }\n\n    // UPDATE: Update first occurrence oldVal -> newVal while preserving FIFO order - O(n)\n    bool updateValue(int oldVal, int newVal) {\n        Queue temp;\n        bool updated = false;\n        while (!empty()) {\n            int val = dequeue();\n            if (val == oldVal && !updated) {\n                temp.enqueue(newVal);\n                updated = true;\n            } else {\n                temp.enqueue(val);\n            }\n        }\n        while (!temp.empty()) {\n            enqueue(temp.dequeue());\n        }\n        return updated;\n    }\n\n    // DELETE: Delete first occurrence of target while preserving FIFO order - O(n)\n    bool deleteValue(int target) {\n        Queue temp;\n        bool removed = false;\n        while (!empty()) {\n            int val = dequeue();\n            if (val == target && !removed) {\n                removed = true;\n            } else {\n                temp.enqueue(val);\n            }\n        }\n        while (!temp.empty()) {\n            enqueue(temp.dequeue());\n        }\n        return removed;\n    }\n\n    // READ: Display from front to rear\n    void display() const {\n        if (!head) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        std::cout << \"[front] \";\n        Node* cur = head;\n        while (cur) {\n            std::cout << cur->data;\n            if (cur->next) std::cout << \" <- \";\n            cur = cur->next;\n        }\n        std::cout << \" [rear, size=\" << count << \"]\\n\";\n    }\n};\n\nint main() {\n    Queue q;\n\n    std::cout << \"Initial: \";\n    q.display();\n\n    // CREATE: enqueue 10..50\n    for (int x : {10, 20, 30, 40, 50}) {\n        q.enqueue(x);\n    }\n    std::cout << \"After enqueue(10..50): \";\n    q.display();\n\n    // READ\n    std::cout << \"front() -> \" << q.front() << \", back() -> \" << q.back() << \"\\n\";\n    std::cout << \"search(30) -> position \" << q.search(30) << \"\\n\";\n    std::cout << \"search(99) -> \" << q.search(99) << \"\\n\";\n\n    // UPDATE (via temp queue, preserves FIFO order)\n    q.updateValue(30, 35);\n    std::cout << \"After updateValue(30, 35): \";\n    q.display();\n\n    // DELETE (arbitrary element via temp queue)\n    q.deleteValue(20);\n    std::cout << \"After deleteValue(20): \";\n    q.display();\n\n    // Native O(1) dequeue\n    int removed = q.dequeue();\n    std::cout << \"dequeue() -> \" << removed << \", remaining: \";\n    q.display();\n\n    // Underflow check\n    Queue emptyQ;\n    try {\n        emptyQ.dequeue();\n    } catch (const std::underflow_error& e) {\n        std::cout << \"Caught underflow: \" << e.what() << \"\\n\";\n    }\n\n    return 0;\n}\n",
-    "scratchOutput": "Initial: [empty]\nAfter enqueue(10..50): [front] 10 <- 20 <- 30 <- 40 <- 50 [rear, size=5]\nfront() -> 10, back() -> 50\nsearch(30) -> position 2\nsearch(99) -> -1\nAfter updateValue(30, 35): [front] 10 <- 20 <- 35 <- 40 <- 50 [rear, size=5]\nAfter deleteValue(20): [front] 10 <- 35 <- 40 <- 50 [rear, size=4]\ndequeue() -> 10, remaining: [front] 35 <- 40 <- 50 [rear, size=3]\nCaught underflow: dequeue(): queue is empty",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int MAX = 5;\nint arr[MAX];\nint front = -1, rear = -1;\n\nvoid enqueue(int x) {\n    if (rear == MAX - 1) {\n        cout << \"Queue Overflow! Cannot enqueue \" << x << endl;\n        return;\n    }\n    if (front == -1) front = 0;\n    rear++;\n    arr[rear] = x;\n    cout << \"Enqueued: \" << x << endl;\n}\n\nvoid dequeue() {\n    if (front == -1 || front > rear) {\n        cout << \"Queue Underflow! Queue is empty\" << endl;\n        return;\n    }\n    cout << \"Dequeued: \" << arr[front] << endl;\n    front++;\n    if (front > rear)\n        front = rear = -1;\n}\n\nvoid peek() {\n    if (front == -1 || front > rear) {\n        cout << \"Queue is empty\" << endl;\n        return;\n    }\n    cout << \"Front element: \" << arr[front] << endl;\n}\n\nvoid display() {\n    if (front == -1 || front > rear) {\n        cout << \"Queue is empty\" << endl;\n        return;\n    }\n    cout << \"Queue: \";\n    for (int i = front; i <= rear; i++)\n        cout << arr[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    enqueue(10);\n    enqueue(20);\n    enqueue(30);\n    enqueue(40);\n    enqueue(50);\n    enqueue(60);\n    display();\n    peek();\n    dequeue();\n    dequeue();\n    display();\n    dequeue();\n    dequeue();\n    dequeue();\n    dequeue();\n    display();\n    return 0;\n}",
+    "scratchOutput": "Enqueued: 10\nEnqueued: 20\nEnqueued: 30\nEnqueued: 40\nEnqueued: 50\nQueue Overflow! Cannot enqueue 60\nQueue: 10 20 30 40 50 \nFront element: 10\nDequeued: 10\nDequeued: 20\nQueue: 30 40 50 \nDequeued: 30\nDequeued: 40\nDequeued: 50\nQueue Underflow! Queue is empty\nQueue is empty",
     "codeSections": [
       {
-        "title": "Head + Tail Singly Linked List",
-        "explanation": "Provides true worst-case `O(1)` `enqueue` and `dequeue` with no shifting, no fixed limit, and no reallocation spikes."
+        "title": "Array with front & rear",
+        "explanation": "Uses `int arr[MAX]` with `front = rear = -1` when empty. New items enter at `rear` and leave from `front`."
       },
       {
-        "title": "Empty-Transition Guard",
-        "explanation": "In `dequeue()`, setting `tail = nullptr` when `head` becomes `nullptr` prevents a classic dangling-pointer bug on the next `enqueue()`."
+        "title": "enqueue() with Overflow Check",
+        "explanation": "Rejects insertion when `rear == MAX - 1`. On the first insert, `front` is moved from `-1` to `0`."
       },
       {
-        "title": "Full-Pass Auxiliary Queue Helpers",
-        "explanation": "`search`, `updateValue`, and `deleteValue` drain every element into `temp` and re-enqueue back, preserving exact FIFO order."
+        "title": "dequeue() with Reset Guard",
+        "explanation": "Checks `front == -1 || front > rear` for underflow, prints and advances `front`, and resets both pointers to `-1` when the last item is removed."
       },
       {
-        "title": "Exception-Safe Underflow Handling",
-        "explanation": "`front()`, `back()`, and `dequeue()` throw `std::underflow_error` when called on an empty queue."
+        "title": "peek() & display()",
+        "explanation": "`peek()` reads `arr[front]` in `O(1)`. `display()` loops from `front` to `rear` to print FIFO order."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::queue<T>",
     "stlNote": "Defined in `<queue>`, `std::queue<T>` is a container adapter wrapping `std::deque<T>` by default (also accepts `std::list<T>`, though NOT `std::vector<T>` because `std::vector` lacks `pop_front()`). `pop()` returns `void`, so read `front()` before calling `pop()`.",
-    "stlCode": "#include <iostream>\n#include <queue>\n#include <list>\n\nvoid printQueue(std::queue<int> q) {\n    // Passed by value to avoid mutating caller's queue\n    if (q.empty()) {\n        std::cout << \"[empty]\\n\";\n        return;\n    }\n    std::cout << \"[front] \";\n    while (!q.empty()) {\n        std::cout << q.front();\n        q.pop();\n        if (!q.empty()) std::cout << \" <- \";\n    }\n    std::cout << \" [rear]\\n\";\n}\n\nbool updateQueueValue(std::queue<int>& q, int oldVal, int newVal) {\n    std::queue<int> temp;\n    bool updated = false;\n    while (!q.empty()) {\n        int val = q.front();\n        q.pop();\n        if (val == oldVal && !updated) {\n            temp.push(newVal);\n            updated = true;\n        } else {\n            temp.push(val);\n        }\n    }\n    q.swap(temp); // O(1) pointer swap\n    return updated;\n}\n\nbool deleteQueueValue(std::queue<int>& q, int target) {\n    std::queue<int> temp;\n    bool removed = false;\n    while (!q.empty()) {\n        int val = q.front();\n        q.pop();\n        if (val == target && !removed) {\n            removed = true;\n        } else {\n            temp.push(val);\n        }\n    }\n    q.swap(temp);\n    return removed;\n}\n\nint main() {\n    std::queue<int> q;\n\n    // CREATE\n    for (int x : {10, 20, 30, 40, 50}) {\n        q.push(x);\n    }\n    std::cout << \"After push(10..50): \";\n    printQueue(q);\n\n    // READ\n    std::cout << \"front() -> \" << q.front() << \", back() -> \" << q.back()\n              << \", size() -> \" << q.size() << \"\\n\";\n\n    // UPDATE (helper drains into temp queue and swaps in O(1))\n    updateQueueValue(q, 30, 35);\n    std::cout << \"After update(30 -> 35): \";\n    printQueue(q);\n\n    // DELETE (arbitrary item via temp queue)\n    deleteQueueValue(q, 20);\n    std::cout << \"After delete(20): \";\n    printQueue(q);\n\n    // Native O(1) pop\n    q.pop();\n    std::cout << \"After pop(): \";\n    printQueue(q);\n\n    // Custom underlying container: std::list\n    std::queue<int, std::list<int>> listQ;\n    listQ.emplace(100);\n    listQ.emplace(200);\n    std::cout << \"list-backed queue front() -> \" << listQ.front()\n              << \", back() -> \" << listQ.back() << \"\\n\";\n\n    return 0;\n}\n",
-    "stlOutput": "After push(10..50): [front] 10 <- 20 <- 30 <- 40 <- 50 [rear]\nfront() -> 10, back() -> 50, size() -> 5\nAfter update(30 -> 35): [front] 10 <- 20 <- 35 <- 40 <- 50 [rear]\nAfter delete(20): [front] 10 <- 35 <- 40 <- 50 [rear]\nAfter pop(): [front] 35 <- 40 <- 50 [rear]\nlist-backed queue front() -> 100, back() -> 200",
+    "stlCode": "#include <iostream>\n#include <queue>\nusing namespace std;\n\nint main() {\n    queue<int> q;\n    q.push(10);\n    q.push(20);\n    q.push(30);\n\n    cout << \"Size: \" << q.size() << endl;\n    cout << \"Front: \" << q.front() << endl;\n    cout << \"Back: \" << q.back() << endl;\n\n    q.pop();\n    cout << \"After pop, Front: \" << q.front() << endl;\n\n    cout << \"Remaining: \";\n    while (!q.empty()) {\n        cout << q.front() << \" \";\n        q.pop();\n    }\n    cout << endl;\n    return 0;\n}",
+    "stlOutput": "Size: 3\nFront: 10\nBack: 30\nAfter pop, Front: 20\nRemaining: 20 30 ",
     "stlHighlights": [
       {
         "aspect": "Header & Default Backing",
@@ -186,7 +186,90 @@ window.DSA_REGISTER_DS({
         "aspect": "`front()` and `back()`",
         "detail": "Unlike `std::stack`, `std::queue` lets you peek both ends in `O(1)`."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a linear array-based Queue in C++ with enqueue, dequeue, peek, display, and overflow/underflow handling.",
+      "approach": [
+        "Keep an array `arr[MAX]` and two indices `front` and `rear`, both initialized to `-1`.",
+        "Insert at `++rear` (setting `front = 0` for the first item) after checking `rear == MAX - 1`.",
+        "Remove from `front++` after checking if empty, and reset `front = rear = -1` when the queue becomes empty.",
+        "Display elements by looping `i` from `front` to `rear`."
+      ],
+      "explanation": [
+        {
+          "line": "if (rear == MAX - 1)",
+          "note": "Linear queue is full when `rear` reaches the last index of `arr`."
+        },
+        {
+          "line": "if (front == -1) front = 0;",
+          "note": "Initializes `front` on the very first enqueue."
+        },
+        {
+          "line": "if (front > rear) front = rear = -1;",
+          "note": "Resets the queue cleanly so slots can be reused once it becomes completely empty."
+        },
+        {
+          "line": "for (int i = front; i <= rear; i++)",
+          "note": "Prints all active elements in FIFO order."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Enqueue 10, 20, 30, 40, 50",
+          "detail": "`front = 0`, `rear = 4`; queue holds `[10, 20, 30, 40, 50]`."
+        },
+        {
+          "step": "Enqueue 60",
+          "detail": "`rear == MAX - 1`, so prints `Queue Overflow!`."
+        },
+        {
+          "step": "Dequeue twice",
+          "detail": "Removes `10` and `20`; `front = 2`, remaining queue is `30 40 50`."
+        },
+        {
+          "step": "Dequeue remaining + 1 extra",
+          "detail": "Removes `30, 40, 50`, resets `front = rear = -1`, then extra dequeue triggers underflow."
+        }
+      ],
+      "timeComplexity": "Enqueue, Dequeue, Peek: O(1), Display: O(n), Space: O(MAX)"
+    },
+    "stlGuide": {
+      "problem": "Demonstrate FIFO queue operations using C++ STL `std::queue`.",
+      "approach": [
+        "Include `<queue>` and declare `queue<int> q;`.",
+        "Use `push()` to enqueue at the back, `front()` and `back()` to peek, and `pop()` to dequeue from the front.",
+        "Drain the queue using `while (!q.empty())`."
+      ],
+      "explanation": [
+        {
+          "line": "queue<int> q;",
+          "note": "Declares an STL queue backed by `std::deque<int>`."
+        },
+        {
+          "line": "q.front(); q.back();",
+          "note": "Unlike `std::stack`, a queue lets you peek both ends in O(1)."
+        },
+        {
+          "line": "q.pop();",
+          "note": "Removes the front element and returns `void`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Push 10, 20, 30",
+          "detail": "`size() = 3`, `front() = 10`, `back() = 30`."
+        },
+        {
+          "step": "Pop once",
+          "detail": "Removes `10`; `front()` is now `20`."
+        },
+        {
+          "step": "Drain remaining",
+          "detail": "Prints `20 30` in FIFO order."
+        }
+      ],
+      "timeComplexity": "push, pop, front, back, size, empty: O(1)"
+    }
   },
   "complexity": {
     "rows": [

@@ -1,373 +1,254 @@
-#include <algorithm>
 #include <iostream>
-#include <queue>
-#include <vector>
+using namespace std;
 
-class BTree {
-private:
-    struct Node {
-        bool leaf;
-        std::vector<int> keys;
-        std::vector<Node*> children;
+const int T = 2;  // min degree: each node holds [T-1 .. 2T-1] = [1..3] keys
 
-        explicit Node(bool isLeaf) : leaf(isLeaf) {}
-    };
+struct Node {
+    int keys[2 * T - 1];
+    Node* child[2 * T];
+    int n;
+    bool leaf;
 
-    Node* root;
-    int t; // Minimum degree: keys in [t-1, 2t-1] (except root)
-
-    void destroy(Node* node) {
-        if (!node) return;
-        for (Node* child : node->children) {
-            destroy(child);
-        }
-        delete node;
-    }
-
-    Node* searchNode(Node* node, int key, int& outIdx) const {
-        if (!node) return nullptr;
-        int i = 0;
-        int sz = static_cast<int>(node->keys.size());
-        while (i < sz && key > node->keys[i]) {
-            ++i;
-        }
-        if (i < sz && node->keys[i] == key) {
-            outIdx = i;
-            return node;
-        }
-        if (node->leaf) return nullptr;
-        return searchNode(node->children[i], key, outIdx);
-    }
-
-    // Split full child x->children[i] (which has 2*t - 1 keys)
-    void splitChild(Node* x, int i) {
-        Node* y = x->children[i];
-        Node* z = new Node(y->leaf);
-
-        // z receives the upper t - 1 keys of y
-        for (int j = 0; j < t - 1; ++j) {
-            z->keys.push_back(y->keys[j + t]);
-        }
-        // If not leaf, z receives the upper t children of y
-        if (!y->leaf) {
-            for (int j = 0; j < t; ++j) {
-                z->children.push_back(y->children[j + t]);
-            }
-            y->children.resize(t);
-        }
-
-        int middleKey = y->keys[t - 1];
-        y->keys.resize(t - 1);
-
-        x->children.insert(x->children.begin() + i + 1, z);
-        x->keys.insert(x->keys.begin() + i, middleKey);
-    }
-
-    void insertNonFull(Node* x, int key) {
-        int i = static_cast<int>(x->keys.size()) - 1;
-        if (x->leaf) {
-            x->keys.push_back(0);
-            while (i >= 0 && key < x->keys[i]) {
-                x->keys[i + 1] = x->keys[i];
-                --i;
-            }
-            x->keys[i + 1] = key;
-        } else {
-            while (i >= 0 && key < x->keys[i]) {
-                --i;
-            }
-            ++i;
-            if (static_cast<int>(x->children[i]->keys.size()) == 2 * t - 1) {
-                splitChild(x, i);
-                if (key > x->keys[i]) {
-                    ++i;
-                }
-            }
-            insertNonFull(x->children[i], key);
-        }
-    }
-
-    int findKeyIndex(Node* x, int key) const {
-        int idx = 0;
-        int sz = static_cast<int>(x->keys.size());
-        while (idx < sz && x->keys[idx] < key) {
-            ++idx;
-        }
-        return idx;
-    }
-
-    int getPredecessor(Node* x, int idx) const {
-        Node* cur = x->children[idx];
-        while (!cur->leaf) {
-            cur = cur->children.back();
-        }
-        return cur->keys.back();
-    }
-
-    int getSuccessor(Node* x, int idx) const {
-        Node* cur = x->children[idx + 1];
-        while (!cur->leaf) {
-            cur = cur->children.front();
-        }
-        return cur->keys.front();
-    }
-
-    void borrowFromPrev(Node* x, int idx) {
-        Node* child = x->children[idx];
-        Node* sibling = x->children[idx - 1];
-
-        child->keys.insert(child->keys.begin(), x->keys[idx - 1]);
-        if (!child->leaf) {
-            child->children.insert(child->children.begin(), sibling->children.back());
-            sibling->children.pop_back();
-        }
-        x->keys[idx - 1] = sibling->keys.back();
-        sibling->keys.pop_back();
-    }
-
-    void borrowFromNext(Node* x, int idx) {
-        Node* child = x->children[idx];
-        Node* sibling = x->children[idx + 1];
-
-        child->keys.push_back(x->keys[idx]);
-        if (!child->leaf) {
-            child->children.push_back(sibling->children.front());
-            sibling->children.erase(sibling->children.begin());
-        }
-        x->keys[idx] = sibling->keys.front();
-        sibling->keys.erase(sibling->keys.begin());
-    }
-
-    void merge(Node* x, int idx) {
-        Node* child = x->children[idx];
-        Node* sibling = x->children[idx + 1];
-
-        child->keys.push_back(x->keys[idx]);
-        for (int k : sibling->keys) {
-            child->keys.push_back(k);
-        }
-        if (!child->leaf) {
-            for (Node* c : sibling->children) {
-                child->children.push_back(c);
-            }
-        }
-        x->keys.erase(x->keys.begin() + idx);
-        x->children.erase(x->children.begin() + idx + 1);
-        sibling->children.clear();
-        delete sibling;
-    }
-
-    void fill(Node* x, int idx) {
-        if (idx != 0 && static_cast<int>(x->children[idx - 1]->keys.size()) >= t) {
-            borrowFromPrev(x, idx);
-        } else if (idx != static_cast<int>(x->keys.size()) &&
-                   static_cast<int>(x->children[idx + 1]->keys.size()) >= t) {
-            borrowFromNext(x, idx);
-        } else {
-            if (idx != static_cast<int>(x->keys.size())) {
-                merge(x, idx);
-            } else {
-                merge(x, idx - 1);
-            }
-        }
-    }
-
-    bool removeFromNonLeaf(Node* x, int idx) {
-        int key = x->keys[idx];
-        if (static_cast<int>(x->children[idx]->keys.size()) >= t) {
-            int pred = getPredecessor(x, idx);
-            x->keys[idx] = pred;
-            return removeFromNode(x->children[idx], pred);
-        } else if (static_cast<int>(x->children[idx + 1]->keys.size()) >= t) {
-            int succ = getSuccessor(x, idx);
-            x->keys[idx] = succ;
-            return removeFromNode(x->children[idx + 1], succ);
-        } else {
-            merge(x, idx);
-            return removeFromNode(x->children[idx], key);
-        }
-    }
-
-    bool removeFromNode(Node* x, int key) {
-        int idx = findKeyIndex(x, key);
-        int sz = static_cast<int>(x->keys.size());
-
-        if (idx < sz && x->keys[idx] == key) {
-            if (x->leaf) {
-                x->keys.erase(x->keys.begin() + idx);
-                return true;
-            }
-            return removeFromNonLeaf(x, idx);
-        }
-
-        if (x->leaf) return false;
-
-        bool atLastChild = (idx == sz);
-        if (static_cast<int>(x->children[idx]->keys.size()) < t) {
-            fill(x, idx);
-        }
-
-        if (atLastChild && idx > static_cast<int>(x->keys.size())) {
-            return removeFromNode(x->children[idx - 1], key);
-        }
-        return removeFromNode(x->children[idx], key);
-    }
-
-    void inorderHelper(Node* node, std::vector<int>& out) const {
-        if (!node) return;
-        int sz = static_cast<int>(node->keys.size());
-        for (int i = 0; i < sz; ++i) {
-            if (!node->leaf) inorderHelper(node->children[i], out);
-            out.push_back(node->keys[i]);
-        }
-        if (!node->leaf) inorderHelper(node->children[sz], out);
-    }
-
-public:
-    explicit BTree(int minDegree = 2) : root(nullptr), t(minDegree < 2 ? 2 : minDegree) {}
-
-    ~BTree() {
-        destroy(root);
-    }
-
-    BTree(const BTree&) = delete;
-    BTree& operator=(const BTree&) = delete;
-
-    bool empty() const { return root == nullptr; }
-
-    // READ: search
-    bool search(int key) const {
-        int idx = -1;
-        return searchNode(root, key, idx) != nullptr;
-    }
-
-    // CREATE: insert (ignores duplicates)
-    bool insert(int key) {
-        if (search(key)) return false;
-        if (!root) {
-            root = new Node(true);
-            root->keys.push_back(key);
-            return true;
-        }
-        if (static_cast<int>(root->keys.size()) == 2 * t - 1) {
-            Node* s = new Node(false);
-            s->children.push_back(root);
-            splitChild(s, 0);
-            int i = (s->keys[0] < key) ? 1 : 0;
-            insertNonFull(s->children[i], key);
-            root = s;
-        } else {
-            insertNonFull(root, key);
-        }
-        return true;
-    }
-
-    // DELETE: full CLRS deletion handling leaf, pred/succ, borrow, merge
-    bool remove(int key) {
-        if (!root) return false;
-        bool removed = removeFromNode(root, key);
-        if (root->keys.empty()) {
-            Node* oldRoot = root;
-            if (root->leaf) {
-                root = nullptr;
-            } else {
-                root = root->children[0];
-                oldRoot->children.clear();
-            }
-            delete oldRoot;
-        }
-        return removed;
-    }
-
-    // UPDATE: delete old key and insert new key
-    bool update(int oldKey, int newKey) {
-        if (!search(oldKey)) return false;
-        if (oldKey == newKey) return true;
-        if (search(newKey)) return false;
-        remove(oldKey);
-        insert(newKey);
-        return true;
-    }
-
-    void displayInorder() const {
-        std::vector<int> out;
-        inorderHelper(root, out);
-        std::cout << "Inorder: [";
-        for (size_t i = 0; i < out.size(); ++i) {
-            std::cout << out[i] << (i + 1 < out.size() ? ", " : "");
-        }
-        std::cout << "]\n";
-    }
-
-    void displayLevels() const {
-        if (!root) {
-            std::cout << "(empty tree)\n";
-            return;
-        }
-        std::queue<Node*> q;
-        q.push(root);
-        int level = 0;
-        while (!q.empty()) {
-            size_t cnt = q.size();
-            std::cout << "  L" << level << ": ";
-            for (size_t i = 0; i < cnt; ++i) {
-                Node* cur = q.front();
-                q.pop();
-                std::cout << "[";
-                for (size_t j = 0; j < cur->keys.size(); ++j) {
-                    std::cout << cur->keys[j] << (j + 1 < cur->keys.size() ? " " : "");
-                }
-                std::cout << "] ";
-                for (Node* ch : cur->children) {
-                    q.push(ch);
-                }
-            }
-            std::cout << "\n";
-            ++level;
-        }
+    Node(bool isLeaf) {
+        leaf = isLeaf;
+        n = 0;
+        for (int i = 0; i < 2 * T; i++) child[i] = nullptr;
     }
 };
 
+Node* root = nullptr;
+
+bool search(Node* x, int k) {
+    if (!x) return false;
+    int i = 0;
+    while (i < x->n && k > x->keys[i]) i++;
+    if (i < x->n && x->keys[i] == k) return true;
+    if (x->leaf) return false;
+    return search(x->child[i], k);
+}
+
+void splitChild(Node* parent, int i) {
+    Node* full = parent->child[i];
+    Node* right = new Node(full->leaf);
+    right->n = T - 1;
+
+    for (int j = 0; j < T - 1; j++)
+        right->keys[j] = full->keys[j + T];
+    if (!full->leaf) {
+        for (int j = 0; j < T; j++)
+            right->child[j] = full->child[j + T];
+    }
+    full->n = T - 1;
+
+    for (int j = parent->n; j >= i + 1; j--)
+        parent->child[j + 1] = parent->child[j];
+    parent->child[i + 1] = right;
+
+    for (int j = parent->n - 1; j >= i; j--)
+        parent->keys[j + 1] = parent->keys[j];
+    parent->keys[i] = full->keys[T - 1];
+    parent->n++;
+}
+
+void insertNonFull(Node* x, int k) {
+    int i = x->n - 1;
+    if (x->leaf) {
+        while (i >= 0 && x->keys[i] > k) {
+            x->keys[i + 1] = x->keys[i];
+            i--;
+        }
+        x->keys[i + 1] = k;
+        x->n++;
+    } else {
+        while (i >= 0 && x->keys[i] > k) i--;
+        i++;
+        if (x->child[i]->n == 2 * T - 1) {
+            splitChild(x, i);
+            if (k > x->keys[i]) i++;
+        }
+        insertNonFull(x->child[i], k);
+    }
+}
+
+void insert(int k) {
+    if (!root) {
+        root = new Node(true);
+        root->keys[0] = k;
+        root->n = 1;
+        return;
+    }
+    if (search(root, k)) return;  // skip duplicate
+    if (root->n == 2 * T - 1) {
+        Node* s = new Node(false);
+        s->child[0] = root;
+        splitChild(s, 0);
+        int i = (k > s->keys[0]) ? 1 : 0;
+        insertNonFull(s->child[i], k);
+        root = s;
+    } else {
+        insertNonFull(root, k);
+    }
+}
+
+void merge(Node* x, int idx) {
+    Node* left = x->child[idx];
+    Node* right = x->child[idx + 1];
+    left->keys[T - 1] = x->keys[idx];
+    for (int i = 0; i < right->n; i++)
+        left->keys[i + T] = right->keys[i];
+    if (!left->leaf) {
+        for (int i = 0; i <= right->n; i++)
+            left->child[i + T] = right->child[i];
+    }
+    left->n += right->n + 1;
+
+    for (int i = idx + 1; i < x->n; i++)
+        x->keys[i - 1] = x->keys[i];
+    for (int i = idx + 2; i <= x->n; i++)
+        x->child[i - 1] = x->child[i];
+    x->n--;
+    delete right;
+}
+
+void borrowFromPrev(Node* x, int idx) {
+    Node* cur = x->child[idx];
+    Node* prev = x->child[idx - 1];
+    for (int i = cur->n - 1; i >= 0; i--)
+        cur->keys[i + 1] = cur->keys[i];
+    if (!cur->leaf) {
+        for (int i = cur->n; i >= 0; i--)
+            cur->child[i + 1] = cur->child[i];
+        cur->child[0] = prev->child[prev->n];
+    }
+    cur->keys[0] = x->keys[idx - 1];
+    x->keys[idx - 1] = prev->keys[prev->n - 1];
+    cur->n++;
+    prev->n--;
+}
+
+void borrowFromNext(Node* x, int idx) {
+    Node* cur = x->child[idx];
+    Node* next = x->child[idx + 1];
+    cur->keys[cur->n] = x->keys[idx];
+    if (!cur->leaf) cur->child[cur->n + 1] = next->child[0];
+    x->keys[idx] = next->keys[0];
+    for (int i = 1; i < next->n; i++)
+        next->keys[i - 1] = next->keys[i];
+    if (!next->leaf) {
+        for (int i = 1; i <= next->n; i++)
+            next->child[i - 1] = next->child[i];
+    }
+    cur->n++;
+    next->n--;
+}
+
+void fill(Node* x, int idx) {
+    if (idx != 0 && x->child[idx - 1]->n >= T)
+        borrowFromPrev(x, idx);
+    else if (idx != x->n && x->child[idx + 1]->n >= T)
+        borrowFromNext(x, idx);
+    else
+        merge(x, idx != x->n ? idx : idx - 1);
+}
+
+int getPred(Node* x) {
+    while (!x->leaf) x = x->child[x->n];
+    return x->keys[x->n - 1];
+}
+
+int getSucc(Node* x) {
+    while (!x->leaf) x = x->child[0];
+    return x->keys[0];
+}
+
+void removeFrom(Node* x, int k) {
+    int idx = 0;
+    while (idx < x->n && x->keys[idx] < k) idx++;
+
+    if (idx < x->n && x->keys[idx] == k) {
+        if (x->leaf) {
+            for (int i = idx + 1; i < x->n; i++)
+                x->keys[i - 1] = x->keys[i];
+            x->n--;
+        } else if (x->child[idx]->n >= T) {
+            int p = getPred(x->child[idx]);
+            x->keys[idx] = p;
+            removeFrom(x->child[idx], p);
+        } else if (x->child[idx + 1]->n >= T) {
+            int s = getSucc(x->child[idx + 1]);
+            x->keys[idx] = s;
+            removeFrom(x->child[idx + 1], s);
+        } else {
+            merge(x, idx);
+            removeFrom(x->child[idx], k);
+        }
+    } else if (!x->leaf) {
+        bool atLast = (idx == x->n);
+        if (x->child[idx]->n < T) fill(x, idx);
+        if (atLast && idx > x->n)
+            removeFrom(x->child[idx - 1], k);
+        else
+            removeFrom(x->child[idx], k);
+    }
+}
+
+void removeKey(int k) {
+    if (!root) return;
+    removeFrom(root, k);
+    if (root->n == 0) {
+        Node* old = root;
+        root = root->leaf ? nullptr : root->child[0];
+        delete old;
+    }
+}
+
+void updateKey(int oldK, int newK) {
+    if (!search(root, oldK)) return;
+    removeKey(oldK);
+    insert(newK);
+}
+
+void inorder(Node* x) {
+    if (!x) return;
+    for (int i = 0; i < x->n; i++) {
+        if (!x->leaf) inorder(x->child[i]);
+        cout << x->keys[i] << " ";
+    }
+    if (!x->leaf) inorder(x->child[x->n]);
+}
+
+void printTree(Node* x, int depth) {
+    if (!x) return;
+    cout << "L" << depth << ": [";
+    for (int i = 0; i < x->n; i++) {
+        cout << x->keys[i];
+        if (i + 1 < x->n) cout << " ";
+    }
+    cout << "]\n";
+    if (!x->leaf) {
+        for (int i = 0; i <= x->n; i++)
+            printTree(x->child[i], depth + 1);
+    }
+}
+
 int main() {
-    BTree bt(2); // 2-3-4 tree (t=2: 1..3 keys per node)
-    std::cout << "Empty B-Tree? " << (bt.empty() ? "yes" : "no") << "\n";
+    for (int k : {10, 20, 30, 40, 50, 60}) insert(k);
+    printTree(root, 0);
+    cout << "Inorder: ";
+    inorder(root);
+    cout << "\nsearch(30): " << (search(root, 30) ? "found" : "not found");
+    cout << "\nsearch(99): " << (search(root, 99) ? "found" : "not found") << "\n";
 
-    // Insert 10, 20, 30, 40, 50 (triggers root split)
-    for (int k : {10, 20, 30, 40, 50}) {
-        bt.insert(k);
-    }
-    std::cout << "After inserting 10..50:\n";
-    bt.displayLevels();
-    bt.displayInorder();
+    updateKey(30, 35);
+    cout << "\nAfter update(30 -> 35):\n";
+    inorder(root);
+    cout << "\n";
 
-    // Read/Search
-    std::cout << "search(30): " << (bt.search(30) ? "found" : "not found") << "\n";
-    std::cout << "search(99): " << (bt.search(99) ? "found" : "not found") << "\n";
-
-    // Update 30 -> 35
-    bt.update(30, 35);
-    std::cout << "After update(30, 35):\n";
-    bt.displayLevels();
-
-    // Delete 20 (internal key -> predecessor/successor/merge)
-    bt.remove(20);
-    std::cout << "After remove(20):\n";
-    bt.displayLevels();
-    bt.displayInorder();
-
-    // Insert more to grow height, then delete to trigger borrow & merge
-    for (int k : {5, 15, 25, 45, 60}) {
-        bt.insert(k);
-    }
-    std::cout << "After inserting 5, 15, 25, 45, 60:\n";
-    bt.displayLevels();
-
-    bt.remove(15);
-    bt.remove(35);
-    bt.remove(50);
-    std::cout << "After removing 15, 35, 50:\n";
-    bt.displayLevels();
-    bt.displayInorder();
-
+    removeKey(20);
+    cout << "\nAfter remove(20):\n";
+    printTree(root, 0);
+    cout << "Inorder: ";
+    inorder(root);
+    cout << "\n";
     return 0;
 }

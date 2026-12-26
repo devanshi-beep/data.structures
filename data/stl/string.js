@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **random-access iterators** (`begin`/`end`, `cbegin`/`cend`, `rbegin`/`rend`). Any reallocation invalidates all iterators, pointers, and references; non-reallocating `insert`/`erase` invalidates iterators at and after the edit position. References from `c_str()`/`data()` are invalidated by any non-const mutating call.",
   "traversal": "Supports index loop `for (std::size_t i = 0; i < s.size(); ++i)`, range-based `for (char c : s)` / `for (char& c : s)`, forward/reverse iterators, and tokenizing via `std::istringstream` or `find`+`substr`.",
-  "code": "#include <iostream>\n#include <string>\n#include <algorithm>\n#include <cctype>\n#include <sstream>\n\nint main() {\n    // Declaration and initialization\n    std::string s = \"hello\";\n    std::string stars(4, '*');\n    std::cout << \"Init: '\" << s << \"', stars: '\" << stars << \"'\\n\";\n\n    // CREATE (append, push_back, insert)\n    s += \" world\";\n    s.push_back('!');\n    s.insert(5, \" C++\");\n    std::cout << \"After create: '\" << s << \"' (size=\" << s.size() << \")\\n\";\n\n    // READ & substr\n    std::cout << \"front='\" << s.front() << \"', back='\" << s.back()\n              << \"', at(0)='\" << s.at(0) << \"'\\n\";\n    std::string sub = s.substr(6, 3);\n    std::cout << \"substr(6, 3): '\" << sub << \"'\\n\";\n\n    // SEARCH\n    std::size_t pos = s.find(\"world\");\n    if (pos != std::string::npos) {\n        std::cout << \"'world' found at index \" << pos << \"\\n\";\n    }\n    std::cout << \"rfind('l')=\" << s.rfind('l')\n              << \", find('xyz')==npos: \" << (s.find(\"xyz\") == std::string::npos ? \"yes\" : \"no\") << \"\\n\";\n\n    // UPDATE (char edit, replace, uppercase)\n    s[0] = 'H';\n    s.replace(pos, 5, \"STL\");\n    std::cout << \"After replace: '\" << s << \"'\\n\";\n\n    std::string upper = sub;\n    for (char& c : upper) {\n        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));\n    }\n    std::cout << \"Upper: '\" << upper << \"'\\n\";\n\n    // DELETE (pop_back, erase, erase-remove)\n    s.pop_back(); // remove '!'\n    s.erase(5, 4); // remove \" C++\"\n    std::cout << \"After erase: '\" << s << \"'\\n\";\n\n    std::string noisy = \"a-b-c-d\";\n    noisy.erase(std::remove(noisy.begin(), noisy.end(), '-'), noisy.end());\n    std::cout << \"After remove '-': '\" << noisy << \"'\\n\";\n\n    // Conversions\n    int val = std::stoi(\"1234\");\n    std::string back = std::to_string(val + 6);\n    std::cout << \"stoi/to_string: \" << val << \" -> '\" << back << \"'\\n\";\n\n    // Tokenize using istringstream\n    std::istringstream iss(\"one two three\");\n    std::string tok;\n    std::cout << \"Tokens: \";\n    while (iss >> tok) {\n        std::cout << \"[\" << tok << \"] \";\n    }\n    std::cout << \"\\n\";\n\n    // Reverse traversal & palindrome check\n    std::string pal = \"level\";\n    std::string rev(pal.rbegin(), pal.rend());\n    std::cout << pal << \" is palindrome: \" << (pal == rev ? \"true\" : \"false\") << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "Init: 'hello', stars: '****'\nAfter create: 'hello C++ world!' (size=16)\nfront='h', back='!', at(0)='h'\nsubstr(6, 3): 'C++'\n'world' found at index 10\nrfind('l')=13, find('xyz')==npos: yes\nAfter replace: 'Hello C++ STL!'\nUpper: 'C++'\nAfter erase: 'Hello STL'\nAfter remove '-': 'abcd'\nstoi/to_string: 1234 -> '1240'\nTokens: [one] [two] [three] \nlevel is palindrome: true",
+  "code": "#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    // 1. Declare and initialize\n    string s = \"hello\";\n\n    // 2. Create (append text)\n    s += \" world\";\n    s.push_back('!');\n\n    // 3. Read and search\n    cout << \"Text: \" << s << \" (length=\" << s.length() << \")\\n\";\n    cout << \"First char: \" << s[0] << \", Substring: \" << s.substr(0, 5) << \"\\n\";\n    auto pos = s.find(\"world\");\n    if (pos != string::npos)\n        cout << \"Found 'world' at index: \" << pos << \"\\n\";\n\n    // 4. Update character and substring\n    s[0] = 'H';\n    s.replace(6, 5, \"C++\");\n\n    // 5. Delete last char\n    s.pop_back();\n\n    // 6. Traverse characters with range-for\n    cout << \"Chars: \";\n    for (char c : s)\n        cout << c << \" \";\n    cout << \"\\n\";\n    return 0;\n}\n",
+  "output": "Text: hello world! (length=12)\nFirst char: h, Substring: hello\nFound 'world' at index: 6\nChars: H e l l o   C + + ",
+  "codeGuide": {
+    "problem": "Demonstrate creating, appending, searching, slicing, updating, deleting, and traversing a `std::string`.",
+    "approach": [
+      "Start with `\"hello\"`, then append `\" world\"` and `'!'`.",
+      "Inspect length, first character, a substring, and search for `\"world\"`.",
+      "Uppercase `'h'`, replace `\"world\"` with `\"C++\"`, pop `'!'`, and print each character."
+    ],
+    "explanation": [
+      {
+        "line": "s += \" world\"; s.push_back('!');",
+        "note": "Appends a string and a single character to the end of `s`."
+      },
+      {
+        "line": "s.substr(0, 5)",
+        "note": "Extracts 5 characters starting from index `0` (`\"hello\"`)."
+      },
+      {
+        "line": "s.find(\"world\") != string::npos",
+        "note": "Returns the starting index of `\"world\"`, or `string::npos` if not found."
+      },
+      {
+        "line": "s[0] = 'H'; s.replace(6, 5, \"C++\");",
+        "note": "Updates one character and replaces 5 characters starting at index `6`."
+      },
+      {
+        "line": "s.pop_back();",
+        "note": "Removes the trailing `'!'` character."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`\"hello\"` -> `\"hello world!\"` (length `12`)."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`substr(0, 5)=\"hello\"`, `\"world\"` found at index `6`."
+      },
+      {
+        "step": "3. Update & Delete",
+        "detail": "`\"hello world!\"` -> `\"Hello C++!\"` -> `\"Hello C++\"`."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "Prints each char separated by spaces: `H e l l o   C + +`."
+      }
+    ],
+    "timeComplexity": "Indexing, `length()`, and `push_back`/`pop_back` are **(amortized) O(1)**. Substring, `replace`, and `find` are **O(N)** (or **O(N*M)** worst case for `find`)."
+  },
   "methods": [
     {
       "name": "push_back(c) / +=",

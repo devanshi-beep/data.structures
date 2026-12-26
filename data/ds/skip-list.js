@@ -136,24 +136,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <limits>\n#include <random>\n#include <vector>\n\nclass SkipList {\nprivate:\n    static const int MAX_LEVEL = 6;\n\n    struct Node {\n        int key;\n        int value;\n        std::vector<Node*> forward;\n\n        Node(int k, int v, int level)\n            : key(k), value(v), forward(level + 1, nullptr) {}\n    };\n\n    Node* header;\n    int currentLevel;\n    int count;\n    std::mt19937 rng;\n    std::bernoulli_distribution coin;\n\n    int randomLevel() {\n        int lvl = 0;\n        while (lvl < MAX_LEVEL && coin(rng)) {\n            ++lvl;\n        }\n        return lvl;\n    }\n\npublic:\n    SkipList()\n        : header(new Node(std::numeric_limits<int>::min(), 0, MAX_LEVEL)),\n          currentLevel(0),\n          count(0),\n          rng(42),       // deterministic seed for reproducible output\n          coin(0.5) {}\n\n    ~SkipList() {\n        Node* cur = header;\n        while (cur) {\n            Node* nxt = cur->forward[0];\n            delete cur;\n            cur = nxt;\n        }\n    }\n\n    SkipList(const SkipList&) = delete;\n    SkipList& operator=(const SkipList&) = delete;\n\n    bool empty() const { return count == 0; }\n    int size() const { return count; }\n\n    // READ: expected O(log n) search\n    bool search(int key, int& outValue) const {\n        Node* cur = header;\n        for (int lvl = currentLevel; lvl >= 0; --lvl) {\n            while (cur->forward[lvl] && cur->forward[lvl]->key < key) {\n                cur = cur->forward[lvl];\n            }\n        }\n        cur = cur->forward[0];\n        if (cur && cur->key == key) {\n            outValue = cur->value;\n            return true;\n        }\n        return false;\n    }\n\n    // CREATE / UPSERT: expected O(log n)\n    void insert(int key, int value) {\n        std::vector<Node*> update(MAX_LEVEL + 1, nullptr);\n        Node* cur = header;\n\n        for (int lvl = currentLevel; lvl >= 0; --lvl) {\n            while (cur->forward[lvl] && cur->forward[lvl]->key < key) {\n                cur = cur->forward[lvl];\n            }\n            update[lvl] = cur;\n        }\n\n        cur = cur->forward[0];\n        if (cur && cur->key == key) {\n            cur->value = value; // update existing\n            return;\n        }\n\n        int newLvl = randomLevel();\n        if (newLvl > currentLevel) {\n            for (int lvl = currentLevel + 1; lvl <= newLvl; ++lvl) {\n                update[lvl] = header;\n            }\n            currentLevel = newLvl;\n        }\n\n        Node* node = new Node(key, value, newLvl);\n        for (int lvl = 0; lvl <= newLvl; ++lvl) {\n            node->forward[lvl] = update[lvl]->forward[lvl];\n            update[lvl]->forward[lvl] = node;\n        }\n        ++count;\n    }\n\n    // UPDATE: expected O(log n)\n    bool update(int key, int newValue) {\n        Node* cur = header;\n        for (int lvl = currentLevel; lvl >= 0; --lvl) {\n            while (cur->forward[lvl] && cur->forward[lvl]->key < key) {\n                cur = cur->forward[lvl];\n            }\n        }\n        cur = cur->forward[0];\n        if (cur && cur->key == key) {\n            cur->value = newValue;\n            return true;\n        }\n        return false;\n    }\n\n    // DELETE: expected O(log n)\n    bool remove(int key) {\n        std::vector<Node*> update(MAX_LEVEL + 1, nullptr);\n        Node* cur = header;\n\n        for (int lvl = currentLevel; lvl >= 0; --lvl) {\n            while (cur->forward[lvl] && cur->forward[lvl]->key < key) {\n                cur = cur->forward[lvl];\n            }\n            update[lvl] = cur;\n        }\n\n        cur = cur->forward[0];\n        if (!cur || cur->key != key) return false;\n\n        for (int lvl = 0; lvl <= currentLevel; ++lvl) {\n            if (update[lvl]->forward[lvl] != cur) break;\n            update[lvl]->forward[lvl] = cur->forward[lvl];\n        }\n        delete cur;\n        --count;\n\n        while (currentLevel > 0 && header->forward[currentLevel] == nullptr) {\n            --currentLevel;\n        }\n        return true;\n    }\n\n    void displayLevels() const {\n        if (count == 0) {\n            std::cout << \"(empty skip list)\\n\";\n            return;\n        }\n        for (int lvl = currentLevel; lvl >= 0; --lvl) {\n            std::cout << \"  L\" << lvl << \": \";\n            Node* cur = header->forward[lvl];\n            while (cur) {\n                std::cout << cur->key << \":\" << cur->value;\n                cur = cur->forward[lvl];\n                if (cur) std::cout << \" -> \";\n            }\n            std::cout << \"\\n\";\n        }\n    }\n};\n\nint main() {\n    SkipList sl;\n    std::cout << \"Empty Skip List? \" << (sl.empty() ? \"yes\" : \"no\") << \"\\n\";\n\n    // Insert 10, 20, 30, 40, 50\n    sl.insert(10, 100);\n    sl.insert(20, 200);\n    sl.insert(30, 300);\n    sl.insert(40, 400);\n    sl.insert(50, 500);\n    std::cout << \"After inserting 10..50 (size=\" << sl.size() << \"):\\n\";\n    sl.displayLevels();\n\n    // Search\n    int val = 0;\n    std::cout << \"search(30): \" << (sl.search(30, val) ? std::to_string(val) : \"miss\") << \"\\n\";\n    std::cout << \"search(99): \" << (sl.search(99, val) ? std::to_string(val) : \"miss\") << \"\\n\";\n\n    // Update 30 -> value 350\n    sl.update(30, 350);\n    std::cout << \"After update(30, 350):\\n\";\n    sl.displayLevels();\n\n    // Delete 20\n    sl.remove(20);\n    std::cout << \"After remove(20) (size=\" << sl.size() << \"):\\n\";\n    sl.displayLevels();\n\n    // Insert extra keys to show multi-level express lanes\n    sl.insert(25, 250);\n    sl.insert(60, 600);\n    sl.insert(5, 50);\n    std::cout << \"After inserting 25, 60, 5 (size=\" << sl.size() << \"):\\n\";\n    sl.displayLevels();\n\n    return 0;\n}\n",
-    "scratchOutput": "Empty Skip List? yes\nAfter inserting 10..50 (size=5):\n  L5: 40:400\n  L4: 40:400\n  L3: 40:400\n  L2: 40:400\n  L1: 20:200 -> 40:400 -> 50:500\n  L0: 10:100 -> 20:200 -> 30:300 -> 40:400 -> 50:500\nsearch(30): 300\nsearch(99): miss\nAfter update(30, 350):\n  L5: 40:400\n  L4: 40:400\n  L3: 40:400\n  L2: 40:400\n  L1: 20:200 -> 40:400 -> 50:500\n  L0: 10:100 -> 20:200 -> 30:350 -> 40:400 -> 50:500\nAfter remove(20) (size=4):\n  L5: 40:400\n  L4: 40:400\n  L3: 40:400\n  L2: 40:400\n  L1: 40:400 -> 50:500\n  L0: 10:100 -> 30:350 -> 40:400 -> 50:500\nAfter inserting 25, 60, 5 (size=7):\n  L5: 40:400\n  L4: 40:400\n  L3: 40:400\n  L2: 40:400\n  L1: 40:400 -> 50:500 -> 60:600\n  L0: 5:50 -> 10:100 -> 25:250 -> 30:350 -> 40:400 -> 50:500 -> 60:600",
+    "scratchCode": "#include <iostream>\n#include <random>\nusing namespace std;\n\nconst int MAX_LVL = 4;\nmt19937 rng(42);  // fixed seed for reproducible levels\n\nstruct Node {\n    int key, val;\n    Node* next[MAX_LVL];\n    Node(int k, int v) {\n        key = k;\n        val = v;\n        for (int i = 0; i < MAX_LVL; i++) next[i] = nullptr;\n    }\n};\n\nNode* head = new Node(-1, -1);\nint curLvl = 0;\n\nint randomLevel() {\n    int lvl = 0;\n    while ((rng() % 2) && lvl + 1 < MAX_LVL) lvl++;\n    return lvl;\n}\n\nNode* search(int key) {\n    Node* cur = head;\n    for (int i = curLvl; i >= 0; i--) {\n        while (cur->next[i] && cur->next[i]->key < key)\n            cur = cur->next[i];\n    }\n    cur = cur->next[0];\n    if (cur && cur->key == key) return cur;\n    return nullptr;\n}\n\nvoid insert(int key, int val) {\n    Node* update[MAX_LVL];\n    Node* cur = head;\n    for (int i = curLvl; i >= 0; i--) {\n        while (cur->next[i] && cur->next[i]->key < key)\n            cur = cur->next[i];\n        update[i] = cur;\n    }\n    cur = cur->next[0];\n    if (cur && cur->key == key) {\n        cur->val = val;  // update existing key\n        return;\n    }\n    int lvl = randomLevel();\n    if (lvl > curLvl) {\n        for (int i = curLvl + 1; i <= lvl; i++) update[i] = head;\n        curLvl = lvl;\n    }\n    Node* node = new Node(key, val);\n    for (int i = 0; i <= lvl; i++) {\n        node->next[i] = update[i]->next[i];\n        update[i]->next[i] = node;\n    }\n}\n\nvoid removeKey(int key) {\n    Node* update[MAX_LVL];\n    Node* cur = head;\n    for (int i = curLvl; i >= 0; i--) {\n        while (cur->next[i] && cur->next[i]->key < key)\n            cur = cur->next[i];\n        update[i] = cur;\n    }\n    cur = cur->next[0];\n    if (!cur || cur->key != key) return;\n\n    for (int i = 0; i <= curLvl; i++) {\n        if (update[i]->next[i] != cur) break;\n        update[i]->next[i] = cur->next[i];\n    }\n    delete cur;\n    while (curLvl > 0 && !head->next[curLvl]) curLvl--;\n}\n\nvoid display() {\n    for (int i = curLvl; i >= 0; i--) {\n        cout << \"L\" << i << \": \";\n        Node* cur = head->next[i];\n        while (cur) {\n            cout << cur->key << \":\" << cur->val;\n            if (cur->next[i]) cout << \" -> \";\n            cur = cur->next[i];\n        }\n        cout << \"\\n\";\n    }\n}\n\nint main() {\n    insert(10, 100); insert(20, 200); insert(30, 300);\n    insert(40, 400); insert(50, 500);\n    display();\n\n    Node* f = search(30);\n    cout << \"search(30): \" << (f ? to_string(f->val) : \"not found\") << \"\\n\";\n    cout << \"search(99): \" << (search(99) ? \"found\" : \"not found\") << \"\\n\";\n\n    insert(30, 350);  // update\n    removeKey(20);\n    cout << \"\\nAfter update(30->350) and remove(20):\\n\";\n    display();\n    return 0;\n}",
+    "scratchOutput": "L1: 20:200 -> 50:500\nL0: 10:100 -> 20:200 -> 30:300 -> 40:400 -> 50:500\nsearch(30): 300\nsearch(99): not found\n\nAfter update(30->350) and remove(20):\nL1: 50:500\nL0: 10:100 -> 30:350 -> 40:400 -> 50:500",
     "codeSections": [
       {
-        "title": "Constructor & randomLevel()",
-        "explanation": "Allocates sentinel `header` with `INT_MIN` key and initializes deterministic `std::mt19937(42)` + Bernoulli(0.5)."
+        "title": "struct Node & mt19937(42)",
+        "explanation": "Each node stores `next[MAX_LVL]` express-lane pointers; a seeded `mt19937` makes node heights reproducible."
       },
       {
-        "title": "insert(key, value)",
-        "explanation": "Captures predecessor nodes at every level into `update[]`, then splices the new node's tower in one pass."
+        "title": "search(key)",
+        "explanation": "Starts at the highest level `curLvl`, walks right while `next->key < key`, then drops one level down."
       },
       {
-        "title": "remove(key)",
-        "explanation": "Unlinks the node bottom-up until it no longer appears, frees it, and shrinks empty upper lanes."
+        "title": "insert(key, val)",
+        "explanation": "Records predecessors in `update[]`, updates value if key exists, or links a new node up to `randomLevel()`."
       },
       {
-        "title": "~SkipList()",
-        "explanation": "Iterates solely along `forward[0]` to safely delete every node (including `header`) with zero leaks."
+        "title": "removeKey(key)",
+        "explanation": "Bypasses the target node on every level where it appears, frees it, and shrinks empty top levels."
       }
     ],
     "stlApplicable": false,
@@ -161,7 +161,53 @@ window.DSA_REGISTER_DS({
     "stlNote": "C++17 STL does not contain a Skip List. `std::map` and `std::set` provide ordered associative containers backed by deterministic **Red-Black Trees**.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Get expected `O(log n)` search, insert, and delete on sorted data using simple linked lists instead of complex tree rotations.",
+      "approach": [
+        "Maintain a sorted base linked list at level `0`, plus sparser express lanes at levels `1..MAX_LVL-1`.",
+        "Use a fixed seed `mt19937 rng(42)` and flip a coin in `randomLevel()` so output is deterministic.",
+        "Always search top-down: move right until the next key would overshoot, then drop down a level.",
+        "Save the last node visited at each level into `update[i]` so `insert` and `removeKey` can splice pointers cleanly."
+      ],
+      "explanation": [
+        {
+          "line": "while ((rng() % 2) && lvl + 1 < MAX_LVL) lvl++;",
+          "note": "Promotes a node to the next express lane with 50% probability."
+        },
+        {
+          "line": "update[i] = cur;",
+          "note": "Stores the exact predecessor at level `i` right before dropping to level `i - 1`."
+        },
+        {
+          "line": "if (cur && cur->key == key) { cur->val = val; return; }",
+          "note": "Handles key updates cleanly in `insert` without creating duplicate nodes."
+        },
+        {
+          "line": "while (curLvl > 0 && !head->next[curLvl]) curLvl--;",
+          "note": "Trims unused top express lanes after deleting nodes."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "insert 10..50",
+          "detail": "With seed `42`, keys `20` and `50` get promoted to `L1`; all 5 sit on `L0`."
+        },
+        {
+          "step": "search(30)",
+          "detail": "On `L1`, moves to `20`, drops to `L0`, steps to `30` -> returns `300`."
+        },
+        {
+          "step": "insert(30, 350)",
+          "detail": "Finds existing key `30` and updates its value in place to `350`."
+        },
+        {
+          "step": "removeKey(20)",
+          "detail": "Unlinks `20` from both `L1` and `L0`, leaving `L1: 50:500`."
+        }
+      ],
+      "timeComplexity": "Search / Insert / Update / Delete: `O(log n)` expected (`O(n)` worst-case) | Display: `O(n)` | Space: `O(n)` expected"
+    }
   },
   "complexity": {
     "rows": [

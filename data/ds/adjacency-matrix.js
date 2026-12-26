@@ -136,41 +136,119 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <limits>\n#include <queue>\n#include <stack>\n#include <vector>\n\nclass AdjacencyMatrixGraph {\n    static const int NO_EDGE;\n    bool directed;\n    int cap;\n    int V;\n    int* labels;\n    int** mat;\n\n    int indexOf(int label) const {\n        for (int i = 0; i < V; ++i) {\n            if (labels[i] == label) return i;\n        }\n        return -1;\n    }\n\n    void allocateStorage(int newCap) {\n        int* newLabels = new int[newCap];\n        int** newMat = new int*[newCap];\n        for (int i = 0; i < newCap; ++i) {\n            newMat[i] = new int[newCap];\n            for (int j = 0; j < newCap; ++j) newMat[i][j] = NO_EDGE;\n        }\n        for (int i = 0; i < V; ++i) {\n            newLabels[i] = labels[i];\n            for (int j = 0; j < V; ++j) newMat[i][j] = mat[i][j];\n        }\n        freeStorage();\n        labels = newLabels;\n        mat = newMat;\n        cap = newCap;\n    }\n\n    void freeStorage() {\n        if (mat != nullptr) {\n            for (int i = 0; i < cap; ++i) delete[] mat[i];\n            delete[] mat;\n            mat = nullptr;\n        }\n        delete[] labels;\n        labels = nullptr;\n    }\n\n    std::vector<int> sortedNeighborIndices(int u) const {\n        std::vector<int> nbrs;\n        for (int v = 0; v < V; ++v) {\n            if (mat[u][v] != NO_EDGE) nbrs.push_back(v);\n        }\n        std::sort(nbrs.begin(), nbrs.end(), [&](int a, int b) {\n            return labels[a] < labels[b];\n        });\n        return nbrs;\n    }\n\npublic:\n    explicit AdjacencyMatrixGraph(bool isDirected = false, int initialCap = 4)\n        : directed(isDirected), cap(initialCap < 1 ? 1 : initialCap), V(0), labels(nullptr), mat(nullptr) {\n        labels = new int[cap];\n        mat = new int*[cap];\n        for (int i = 0; i < cap; ++i) {\n            mat[i] = new int[cap];\n            for (int j = 0; j < cap; ++j) mat[i][j] = NO_EDGE;\n        }\n    }\n\n    ~AdjacencyMatrixGraph() {\n        freeStorage();\n    }\n\n    AdjacencyMatrixGraph(const AdjacencyMatrixGraph&) = delete;\n    AdjacencyMatrixGraph& operator=(const AdjacencyMatrixGraph&) = delete;\n\n    // --- Vertex CRUD (dynamically resizes V x V matrix) ---\n    bool addVertex(int label) {\n        if (indexOf(label) != -1) return false;\n        if (V == cap) allocateStorage(cap * 2);\n        labels[V] = label;\n        for (int i = 0; i <= V; ++i) {\n            mat[V][i] = NO_EDGE;\n            mat[i][V] = NO_EDGE;\n        }\n        ++V;\n        return true;\n    }\n\n    bool findVertex(int label) const {\n        return indexOf(label) != -1;\n    }\n\n    bool updateVertex(int oldLabel, int newLabel) {\n        int idx = indexOf(oldLabel);\n        if (idx == -1 || indexOf(newLabel) != -1) return false;\n        labels[idx] = newLabel;\n        return true;\n    }\n\n    bool deleteVertex(int label) {\n        int idx = indexOf(label);\n        if (idx == -1) return false;\n\n        // Shift rows up and columns left to remove row/col idx cleanly\n        for (int i = idx; i < V - 1; ++i) labels[i] = labels[i + 1];\n        for (int r = idx; r < V - 1; ++r) {\n            for (int c = 0; c < V; ++c) mat[r][c] = mat[r + 1][c];\n        }\n        for (int c = idx; c < V - 1; ++c) {\n            for (int r = 0; r < V - 1; ++r) mat[r][c] = mat[r][c + 1];\n        }\n        --V;\n        for (int i = 0; i <= V; ++i) {\n            mat[V][i] = NO_EDGE;\n            mat[i][V] = NO_EDGE;\n        }\n        return true;\n    }\n\n    // --- O(1) Matrix Edge CRUD (after locating indices) ---\n    bool addEdge(int u, int v, int weight = 1) {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1 || mat[ui][vi] != NO_EDGE) return false;\n        mat[ui][vi] = weight;\n        if (!directed) mat[vi][ui] = weight;\n        return true;\n    }\n\n    bool hasEdge(int u, int v) const {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1) return false;\n        return mat[ui][vi] != NO_EDGE;\n    }\n\n    bool updateEdgeWeight(int u, int v, int newWeight) {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1 || mat[ui][vi] == NO_EDGE) return false;\n        mat[ui][vi] = newWeight;\n        if (!directed) mat[vi][ui] = newWeight;\n        return true;\n    }\n\n    bool removeEdge(int u, int v) {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1 || mat[ui][vi] == NO_EDGE) return false;\n        mat[ui][vi] = NO_EDGE;\n        if (!directed) mat[vi][ui] = NO_EDGE;\n        return true;\n    }\n\n    // Direct O(1) indexed query when caller already knows internal indices\n    bool hasEdgeByIndex(int ui, int vi) const {\n        if (ui < 0 || ui >= V || vi < 0 || vi >= V) return false;\n        return mat[ui][vi] != NO_EDGE;\n    }\n\n    // --- Traversals (O(V^2) on Adjacency Matrix) ---\n    std::vector<int> bfs(int startLabel) const {\n        std::vector<int> order;\n        int start = indexOf(startLabel);\n        if (start == -1) return order;\n        std::vector<bool> vis(V, false);\n        std::queue<int> q;\n        vis[start] = true;\n        q.push(start);\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            order.push_back(labels[u]);\n            std::vector<int> nbrs = sortedNeighborIndices(u);\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                if (!vis[nbrs[i]]) {\n                    vis[nbrs[i]] = true;\n                    q.push(nbrs[i]);\n                }\n            }\n        }\n        return order;\n    }\n\n    std::vector<int> dfs(int startLabel) const {\n        std::vector<int> order;\n        int start = indexOf(startLabel);\n        if (start == -1) return order;\n        std::vector<bool> vis(V, false);\n        std::stack<int> st;\n        st.push(start);\n        while (!st.empty()) {\n            int u = st.top();\n            st.pop();\n            if (vis[u]) continue;\n            vis[u] = true;\n            order.push_back(labels[u]);\n            std::vector<int> nbrs = sortedNeighborIndices(u);\n            for (std::size_t i = nbrs.size(); i > 0; --i) {\n                if (!vis[nbrs[i - 1]]) st.push(nbrs[i - 1]);\n            }\n        }\n        return order;\n    }\n\n    void display() const {\n        std::cout << \"    \";\n        for (int c = 0; c < V; ++c) {\n            std::cout.width(4);\n            std::cout << labels[c];\n        }\n        std::cout << \"\\n\";\n        for (int r = 0; r < V; ++r) {\n            std::cout.width(4);\n            std::cout << labels[r];\n            for (int c = 0; c < V; ++c) {\n                std::cout.width(4);\n                if (mat[r][c] == NO_EDGE) std::cout << \".\";\n                else std::cout << mat[r][c];\n            }\n            std::cout << \"\\n\";\n        }\n    }\n};\n\nconst int AdjacencyMatrixGraph::NO_EDGE = std::numeric_limits<int>::max() / 4;\n\nvoid printVec(const std::string& label, const std::vector<int>& v) {\n    std::cout << label << \": \";\n    for (std::size_t i = 0; i < v.size(); ++i) {\n        if (i > 0) std::cout << \" \";\n        std::cout << v[i];\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    AdjacencyMatrixGraph g(false, 2); // starts small to demonstrate dynamic resize\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);\n\n    g.addEdge(10, 20, 4);\n    g.addEdge(10, 30, 2);\n    g.addEdge(20, 40, 5);\n    g.addEdge(30, 40, 1);\n    g.addEdge(30, 50, 7);\n\n    std::cout << \"Initial adjacency matrix:\\n\";\n    g.display();\n    std::cout << \"hasEdge(10, 30): \" << (g.hasEdge(10, 30) ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"hasEdge(10, 50): \" << (g.hasEdge(10, 50) ? \"true\" : \"false\") << \"\\n\";\n    printVec(\"BFS(10)\", g.bfs(10));\n    printVec(\"DFS(10)\", g.dfs(10));\n\n    g.updateVertex(30, 35);\n    g.updateEdgeWeight(10, 35, 9);\n    std::cout << \"\\nAfter updateVertex(30->35) & updateEdgeWeight(10,35->9):\\n\";\n    g.display();\n\n    g.deleteVertex(20);\n    std::cout << \"\\nAfter deleteVertex(20) (row/col 20 removed):\\n\";\n    g.display();\n    printVec(\"BFS(10)\", g.bfs(10));\n    return 0;\n}\n",
-    "scratchOutput": "Initial adjacency matrix:\n      10  20  30  40  50\n  10   .   4   2   .   .\n  20   4   .   .   5   .\n  30   2   .   .   1   7\n  40   .   5   1   .   .\n  50   .   .   7   .   .\nhasEdge(10, 30): true\nhasEdge(10, 50): false\nBFS(10): 10 20 30 40 50\nDFS(10): 10 20 40 30 50\n\nAfter updateVertex(30->35) & updateEdgeWeight(10,35->9):\n      10  20  35  40  50\n  10   .   4   9   .   .\n  20   4   .   .   5   .\n  35   9   .   .   1   7\n  40   .   5   1   .   .\n  50   .   .   7   .   .\n\nAfter deleteVertex(20) (row/col 20 removed):\n      10  35  40  50\n  10   .   9   .   .\n  35   9   .   1   7\n  40   .   1   .   .\n  50   .   7   .   .\nBFS(10): 10 35 40 50",
+    "scratchCode": "#include <iostream>\n#include <iomanip>\n#include <queue>\nusing namespace std;\n\nconst int MAX = 20;\nint n = 5;\nint mat[MAX][MAX];\nint label[MAX] = {10, 20, 30, 40, 50};\nbool active[MAX] = {true, true, true, true, true};\n\nvoid addEdge(int u, int v, int w) {\n    mat[u][v] = w;\n    mat[v][u] = w;\n}\n\nbool hasEdge(int u, int v) {\n    return active[u] && active[v] && mat[u][v] != 0;\n}\n\nvoid updateEdge(int u, int v, int w) {\n    if (hasEdge(u, v)) mat[u][v] = mat[v][u] = w;\n}\n\nvoid removeEdge(int u, int v) {\n    mat[u][v] = mat[v][u] = 0;\n}\n\nvoid removeVertex(int v) {\n    active[v] = false;\n    for (int i = 0; i < n; i++) mat[v][i] = mat[i][v] = 0;\n}\n\nvoid display() {\n    cout << \"    \";\n    for (int j = 0; j < n; j++) if (active[j]) cout << setw(4) << label[j];\n    cout << \"\\n\";\n    for (int i = 0; i < n; i++) {\n        if (!active[i]) continue;\n        cout << setw(4) << label[i];\n        for (int j = 0; j < n; j++) {\n            if (!active[j]) continue;\n            if (mat[i][j] == 0) cout << setw(4) << \".\";\n            else cout << setw(4) << mat[i][j];\n        }\n        cout << \"\\n\";\n    }\n}\n\nvoid bfs(int start) {\n    bool visited[MAX] = {false}; queue<int> q;\n    visited[start] = true; q.push(start);\n    cout << \"BFS(\" << label[start] << \"): \";\n    while (!q.empty()) {\n        int u = q.front(); q.pop(); cout << label[u] << \" \";\n        for (int v = 0; v < n; v++)\n            if (active[v] && mat[u][v] != 0 && !visited[v]) { visited[v] = true; q.push(v); }\n    }\n    cout << \"\\n\";\n}\n\nvoid dfsHelper(int u, bool visited[]) {\n    visited[u] = true; cout << label[u] << \" \";\n    for (int v = 0; v < n; v++)\n        if (active[v] && mat[u][v] != 0 && !visited[v]) dfsHelper(v, visited);\n}\n\nint main() {\n    addEdge(0, 1, 4); addEdge(0, 2, 2); addEdge(1, 3, 5);\n    addEdge(2, 3, 1); addEdge(2, 4, 7);\n    cout << \"Initial Adjacency Matrix:\\n\"; display();\n    cout << \"hasEdge(10, 30): \" << (hasEdge(0, 2) ? \"true\" : \"false\")\n         << \" | hasEdge(10, 50): \" << (hasEdge(0, 4) ? \"true\" : \"false\") << \"\\n\";\n    bfs(0);\n    bool vis[MAX] = {false};\n    cout << \"DFS(10): \"; dfsHelper(0, vis); cout << \"\\n\";\n    updateEdge(0, 2, 9); removeEdge(1, 3); removeVertex(3);\n    cout << \"\\nAfter update(10-30=9), removeEdge(20-40), removeVertex(40):\\n\";\n    display(); bfs(0);\n    return 0;\n}\n",
+    "scratchOutput": "Initial Adjacency Matrix:\n      10  20  30  40  50\n  10   .   4   2   .   .\n  20   4   .   .   5   .\n  30   2   .   .   1   7\n  40   .   5   1   .   .\n  50   .   .   7   .   .\nhasEdge(10, 30): true | hasEdge(10, 50): false\nBFS(10): 10 20 30 40 50 \nDFS(10): 10 20 40 30 50 \n\nAfter update(10-30=9), removeEdge(20-40), removeVertex(40):\n      10  20  30  50\n  10   .   4   9   .\n  20   4   .   .   .\n  30   9   .   .   7\n  50   .   .   7   .\nBFS(10): 10 20 30 50 \n",
     "codeSections": [
       {
-        "title": "Dynamic 2D Matrix & Capacity Doubling",
-        "explanation": "`allocateStorage(cap * 2)` builds a larger square matrix, copies the active `V × V` submatrix, fills remaining cells with `NO_EDGE`, and frees the old grid — avoiding leaks."
+        "title": "2D Grid Storage (mat[20][20])",
+        "explanation": "Cell `mat[u][v]` directly stores the edge weight between `u` and `v`, or `0` when no edge exists."
       },
       {
-        "title": "NO_EDGE Sentinel",
-        "explanation": "Using `INT_MAX / 4` cleanly distinguishes missing edges from genuine zero-weight or negative-weight edges."
+        "title": "O(1) Edge Operations",
+        "explanation": "`addEdge`, `hasEdge`, `updateEdge`, and `removeEdge` index straight into `mat[u][v]` and `mat[v][u]` in constant time."
       },
       {
-        "title": "Row/Column Compaction on deleteVertex",
-        "explanation": "Shifting rows up and columns left removes row `idx` and column `idx` completely, purging every incident edge in one sweep."
+        "title": "Formatted Matrix Print",
+        "explanation": "`display()` uses `setw(4)` to print a neat V×V grid with `.` for absent edges, skipping deleted vertices."
+      },
+      {
+        "title": "Row-Scanning BFS & DFS",
+        "explanation": "Finding neighbors of `u` scans row `u` from `0` to `n-1`, giving O(V²) traversal time."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::vector<std::vector<int>>",
-    "stlNote": "The idiomatic C++17 Adjacency Matrix combines `std::vector<std::vector<int>>` with an `unordered_map<int, int>` label-to-index map (omitting the map if vertices are already `0..N-1`).",
-    "stlCode": "#include <algorithm>\n#include <iostream>\n#include <limits>\n#include <queue>\n#include <stack>\n#include <unordered_map>\n#include <vector>\n\nclass STLAdjacencyMatrix {\n    static const int NO_EDGE;\n    bool directed;\n    std::vector<int> labels;\n    std::unordered_map<int, int> toIdx;\n    std::vector<std::vector<int> > mat;\n\n    std::vector<int> sortedNbrs(int u) const {\n        std::vector<int> res;\n        for (std::size_t v = 0; v < mat[u].size(); ++v) {\n            if (mat[u][v] != NO_EDGE) res.push_back(static_cast<int>(v));\n        }\n        std::sort(res.begin(), res.end(), [&](int a, int b) {\n            return labels[a] < labels[b];\n        });\n        return res;\n    }\n\npublic:\n    explicit STLAdjacencyMatrix(bool isDirected = false) : directed(isDirected) {}\n\n    bool addVertex(int label) {\n        if (toIdx.find(label) != toIdx.end()) return false;\n        int n = static_cast<int>(labels.size());\n        labels.push_back(label);\n        toIdx[label] = n;\n        for (int i = 0; i < n; ++i) mat[i].push_back(NO_EDGE);\n        mat.push_back(std::vector<int>(n + 1, NO_EDGE));\n        return true;\n    }\n\n    bool findVertex(int label) const {\n        return toIdx.find(label) != toIdx.end();\n    }\n\n    bool updateVertex(int oldLabel, int newLabel) {\n        if (!findVertex(oldLabel) || findVertex(newLabel)) return false;\n        int idx = toIdx[oldLabel];\n        toIdx.erase(oldLabel);\n        toIdx[newLabel] = idx;\n        labels[idx] = newLabel;\n        return true;\n    }\n\n    bool deleteVertex(int label) {\n        if (!findVertex(label)) return false;\n        int idx = toIdx[label];\n        toIdx.erase(label);\n        labels.erase(labels.begin() + idx);\n        mat.erase(mat.begin() + idx);\n        for (std::size_t r = 0; r < mat.size(); ++r) {\n            mat[r].erase(mat[r].begin() + idx);\n        }\n        for (std::size_t i = static_cast<std::size_t>(idx); i < labels.size(); ++i) {\n            toIdx[labels[i]] = static_cast<int>(i);\n        }\n        return true;\n    }\n\n    bool addEdge(int u, int v, int w = 1) {\n        if (!findVertex(u) || !findVertex(v)) return false;\n        int ui = toIdx[u], vi = toIdx[v];\n        if (mat[ui][vi] != NO_EDGE) return false;\n        mat[ui][vi] = w;\n        if (!directed) mat[vi][ui] = w;\n        return true;\n    }\n\n    bool hasEdge(int u, int v) const {\n        if (!findVertex(u) || !findVertex(v)) return false;\n        return mat[toIdx.at(u)][toIdx.at(v)] != NO_EDGE;\n    }\n\n    bool updateEdgeWeight(int u, int v, int newW) {\n        if (!hasEdge(u, v)) return false;\n        int ui = toIdx[u], vi = toIdx[v];\n        mat[ui][vi] = newW;\n        if (!directed) mat[vi][ui] = newW;\n        return true;\n    }\n\n    bool removeEdge(int u, int v) {\n        if (!hasEdge(u, v)) return false;\n        int ui = toIdx[u], vi = toIdx[v];\n        mat[ui][vi] = NO_EDGE;\n        if (!directed) mat[vi][ui] = NO_EDGE;\n        return true;\n    }\n\n    std::vector<int> bfs(int start) const {\n        std::vector<int> order;\n        if (!findVertex(start)) return order;\n        std::vector<bool> vis(labels.size(), false);\n        std::queue<int> q;\n        int s = toIdx.at(start);\n        vis[s] = true;\n        q.push(s);\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            order.push_back(labels[u]);\n            std::vector<int> nbrs = sortedNbrs(u);\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                if (!vis[nbrs[i]]) { vis[nbrs[i]] = true; q.push(nbrs[i]); }\n            }\n        }\n        return order;\n    }\n\n    std::vector<int> dfs(int start) const {\n        std::vector<int> order;\n        if (!findVertex(start)) return order;\n        std::vector<bool> vis(labels.size(), false);\n        std::stack<int> st;\n        st.push(toIdx.at(start));\n        while (!st.empty()) {\n            int u = st.top();\n            st.pop();\n            if (vis[u]) continue;\n            vis[u] = true;\n            order.push_back(labels[u]);\n            std::vector<int> nbrs = sortedNbrs(u);\n            for (std::size_t i = nbrs.size(); i > 0; --i) {\n                if (!vis[nbrs[i - 1]]) st.push(nbrs[i - 1]);\n            }\n        }\n        return order;\n    }\n\n    void display() const {\n        std::cout << \"    \";\n        for (std::size_t c = 0; c < labels.size(); ++c) {\n            std::cout.width(4);\n            std::cout << labels[c];\n        }\n        std::cout << \"\\n\";\n        for (std::size_t r = 0; r < labels.size(); ++r) {\n            std::cout.width(4);\n            std::cout << labels[r];\n            for (std::size_t c = 0; c < labels.size(); ++c) {\n                std::cout.width(4);\n                if (mat[r][c] == NO_EDGE) std::cout << \".\";\n                else std::cout << mat[r][c];\n            }\n            std::cout << \"\\n\";\n        }\n    }\n};\n\nconst int STLAdjacencyMatrix::NO_EDGE = std::numeric_limits<int>::max() / 4;\n\nint main() {\n    STLAdjacencyMatrix g(false);\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);\n    g.addEdge(10, 20, 4);\n    g.addEdge(10, 30, 2);\n    g.addEdge(20, 40, 5);\n    g.addEdge(30, 40, 1);\n    g.addEdge(30, 50, 7);\n\n    std::cout << \"Initial STL adjacency matrix:\\n\";\n    g.display();\n\n    g.updateVertex(30, 35);\n    g.updateEdgeWeight(10, 35, 9);\n    g.deleteVertex(20);\n    std::cout << \"\\nAfter update(30->35, w=9) & deleteVertex(20):\\n\";\n    g.display();\n\n    std::vector<int> b = g.bfs(10);\n    std::cout << \"BFS(10): \";\n    for (std::size_t i = 0; i < b.size(); ++i) {\n        if (i > 0) std::cout << \" \";\n        std::cout << b[i];\n    }\n    std::cout << \"\\n\";\n    return 0;\n}\n",
-    "stlOutput": "Initial STL adjacency matrix:\n      10  20  30  40  50\n  10   .   4   2   .   .\n  20   4   .   .   5   .\n  30   2   .   .   1   7\n  40   .   5   1   .   .\n  50   .   .   7   .   .\n\nAfter update(30->35, w=9) & deleteVertex(20):\n      10  35  40  50\n  10   .   9   .   .\n  35   9   .   1   7\n  40   .   1   .   .\n  50   .   7   .   .\nBFS(10): 10 35 40 50",
+    "stlNote": "`vector<vector<int>>(n, vector<int>(n, 0))` replaces fixed arrays with a clean runtime-sized 2D matrix with zero manual memory management.",
+    "stlCode": "#include <iostream>\n#include <vector>\n#include <queue>\n#include <iomanip>\nusing namespace std;\n\nint main() {\n    int n = 5;\n    vector<vector<int>> mat(n, vector<int>(n, 0));\n    mat[0][1] = mat[1][0] = 4;\n    mat[0][2] = mat[2][0] = 2;\n    mat[1][3] = mat[3][1] = 5;\n    mat[2][3] = mat[3][2] = 1;\n    mat[2][4] = mat[4][2] = 7;\n\n    cout << \"hasEdge(0,2): \" << (mat[0][2] != 0) << \"\\n\";\n    mat[0][2] = mat[2][0] = 9;\n    mat[1][3] = mat[3][1] = 0;\n\n    for (int i = 0; i < n; i++) {\n        for (int j = 0; j < n; j++) cout << setw(3) << mat[i][j];\n        cout << \"\\n\";\n    }\n    vector<bool> vis(n, false); queue<int> q;\n    vis[0] = true; q.push(0);\n    cout << \"BFS(0): \";\n    while (!q.empty()) {\n        int u = q.front(); q.pop(); cout << u << \" \";\n        for (int v = 0; v < n; v++) if (mat[u][v] && !vis[v]) { vis[v] = true; q.push(v); }\n    }\n    cout << \"\\n\";\n    return 0;\n}\n",
+    "stlOutput": "hasEdge(0,2): 1\n  0  4  9  0  0\n  4  0  0  0  0\n  9  0  0  1  7\n  0  0  1  0  0\n  0  0  7  0  0\nBFS(0): 0 1 2 3 4 \n",
     "stlHighlights": [
       {
-        "aspect": "RAII 2D Grid",
-        "detail": "`std::vector<std::vector<int>>` eliminates manual `new[]`/`delete[]` row management and double-free risks."
+        "aspect": "One-Line 2D Allocation",
+        "detail": "`vector<vector<int>> mat(n, vector<int>(n, 0))` creates a zero-filled `n × n` grid safely."
       },
       {
-        "aspect": "O(1) Indexed Edge Ops",
-        "detail": "With direct `0..V-1` indices, `mat[u][v]` reads, writes, and checks edges in a single CPU instruction."
+        "aspect": "True O(1) Access",
+        "detail": "`mat[u][v]` reads, checks, and updates edges in a single array lookup."
       },
       {
-        "aspect": "Row/Col Deletion",
-        "detail": "`mat.erase(mat.begin() + idx)` drops the row and erasing element `idx` from each remaining row drops the column — remember to refresh `toIdx` afterward."
+        "aspect": "Zero Memory Leaks",
+        "detail": "No `new[]`/`delete[]` required when resizing or exiting."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Represent a graph as a 2D adjacency matrix with formatted grid output, O(1) edge lookup, vertex deletion, BFS, and DFS.",
+      "approach": [
+        "Use global `int mat[20][20]` (0 = no edge, >0 = weight) with vertex labels in `label[]`.",
+        "Mark deleted vertices in `active[]` and clear their row & column.",
+        "Scan row `u` during BFS and DFS to discover connected vertices."
+      ],
+      "explanation": [
+        {
+          "line": "return active[u] && active[v] && mat[u][v] != 0;",
+          "note": "Checks edge existence in O(1) direct array indexing."
+        },
+        {
+          "line": "for (int i = 0; i < n; i++) mat[v][i] = mat[i][v] = 0;",
+          "note": "Clears row `v` and column `v` when removing vertex `v`."
+        },
+        {
+          "line": "if (mat[i][j] == 0) cout << setw(4) << \".\";",
+          "note": "Prints a dot for empty cells so the matrix stays readable."
+        },
+        {
+          "line": "for (int v = 0; v < n; v++) if (active[v] && mat[u][v] != 0 && !visited[v])",
+          "note": "Row scan checks every possible neighbor in O(V) per vertex."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Initial grid",
+          "detail": "5×5 symmetric matrix with diagonal `.` and weights 4, 2, 5, 1, 7."
+        },
+        {
+          "step": "Edge checks",
+          "detail": "`mat[0][2]` is 2 (true); `mat[0][4]` is 0 (false)."
+        },
+        {
+          "step": "After mutations",
+          "detail": "Row/col 40 disappears, 10-30 updates to 9, BFS(10) prints `10 20 30 50`."
+        }
+      ],
+      "timeComplexity": "Add/Check/Update/Remove edge: O(1) | Remove vertex: O(V) | Display/BFS/DFS: O(V²) | Space: O(V²)"
+    },
+    "stlGuide": {
+      "problem": "Create and traverse a dynamic V×V adjacency matrix using `std::vector<std::vector<int>>`.",
+      "approach": [
+        "Initialize `mat` with `n` rows of `n` zeros.",
+        "Set/update/clear `mat[u][v]` and `mat[v][u]` directly.",
+        "Run BFS by scanning row `u` inside a queue loop."
+      ],
+      "explanation": [
+        {
+          "line": "vector<vector<int>> mat(n, vector<int>(n, 0));",
+          "note": "Allocates an `n × n` matrix filled with 0 (no edge)."
+        },
+        {
+          "line": "mat[0][2] = mat[2][0] = 9;",
+          "note": "Updates edge weight in O(1)."
+        },
+        {
+          "line": "if (mat[u][v] && !vis[v])",
+          "note": "Treats any non-zero cell as an existing edge."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Check & mutate",
+          "detail": "`hasEdge(0,2)` prints 1; weight becomes 9; edge 1-3 resets to 0."
+        },
+        {
+          "step": "BFS(0)",
+          "detail": "Visits 0 -> 1, 2 -> 3, 4 and prints `0 1 2 3 4`."
+        }
+      ],
+      "timeComplexity": "Add/Check/Update/Remove edge: O(1) | Display/BFS: O(V²) | Space: O(V²)"
+    }
   },
   "complexity": {
     "rows": [

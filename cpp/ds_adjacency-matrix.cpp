@@ -1,268 +1,81 @@
-#include <algorithm>
 #include <iostream>
-#include <limits>
+#include <iomanip>
 #include <queue>
-#include <stack>
-#include <vector>
+using namespace std;
 
-class AdjacencyMatrixGraph {
-    static const int NO_EDGE;
-    bool directed;
-    int cap;
-    int V;
-    int* labels;
-    int** mat;
+const int MAX = 20;
+int n = 5;
+int mat[MAX][MAX];
+int label[MAX] = {10, 20, 30, 40, 50};
+bool active[MAX] = {true, true, true, true, true};
 
-    int indexOf(int label) const {
-        for (int i = 0; i < V; ++i) {
-            if (labels[i] == label) return i;
+void addEdge(int u, int v, int w) {
+    mat[u][v] = w;
+    mat[v][u] = w;
+}
+
+bool hasEdge(int u, int v) {
+    return active[u] && active[v] && mat[u][v] != 0;
+}
+
+void updateEdge(int u, int v, int w) {
+    if (hasEdge(u, v)) mat[u][v] = mat[v][u] = w;
+}
+
+void removeEdge(int u, int v) {
+    mat[u][v] = mat[v][u] = 0;
+}
+
+void removeVertex(int v) {
+    active[v] = false;
+    for (int i = 0; i < n; i++) mat[v][i] = mat[i][v] = 0;
+}
+
+void display() {
+    cout << "    ";
+    for (int j = 0; j < n; j++) if (active[j]) cout << setw(4) << label[j];
+    cout << "\n";
+    for (int i = 0; i < n; i++) {
+        if (!active[i]) continue;
+        cout << setw(4) << label[i];
+        for (int j = 0; j < n; j++) {
+            if (!active[j]) continue;
+            if (mat[i][j] == 0) cout << setw(4) << ".";
+            else cout << setw(4) << mat[i][j];
         }
-        return -1;
+        cout << "\n";
     }
+}
 
-    void allocateStorage(int newCap) {
-        int* newLabels = new int[newCap];
-        int** newMat = new int*[newCap];
-        for (int i = 0; i < newCap; ++i) {
-            newMat[i] = new int[newCap];
-            for (int j = 0; j < newCap; ++j) newMat[i][j] = NO_EDGE;
-        }
-        for (int i = 0; i < V; ++i) {
-            newLabels[i] = labels[i];
-            for (int j = 0; j < V; ++j) newMat[i][j] = mat[i][j];
-        }
-        freeStorage();
-        labels = newLabels;
-        mat = newMat;
-        cap = newCap;
+void bfs(int start) {
+    bool visited[MAX] = {false}; queue<int> q;
+    visited[start] = true; q.push(start);
+    cout << "BFS(" << label[start] << "): ";
+    while (!q.empty()) {
+        int u = q.front(); q.pop(); cout << label[u] << " ";
+        for (int v = 0; v < n; v++)
+            if (active[v] && mat[u][v] != 0 && !visited[v]) { visited[v] = true; q.push(v); }
     }
+    cout << "\n";
+}
 
-    void freeStorage() {
-        if (mat != nullptr) {
-            for (int i = 0; i < cap; ++i) delete[] mat[i];
-            delete[] mat;
-            mat = nullptr;
-        }
-        delete[] labels;
-        labels = nullptr;
-    }
-
-    std::vector<int> sortedNeighborIndices(int u) const {
-        std::vector<int> nbrs;
-        for (int v = 0; v < V; ++v) {
-            if (mat[u][v] != NO_EDGE) nbrs.push_back(v);
-        }
-        std::sort(nbrs.begin(), nbrs.end(), [&](int a, int b) {
-            return labels[a] < labels[b];
-        });
-        return nbrs;
-    }
-
-public:
-    explicit AdjacencyMatrixGraph(bool isDirected = false, int initialCap = 4)
-        : directed(isDirected), cap(initialCap < 1 ? 1 : initialCap), V(0), labels(nullptr), mat(nullptr) {
-        labels = new int[cap];
-        mat = new int*[cap];
-        for (int i = 0; i < cap; ++i) {
-            mat[i] = new int[cap];
-            for (int j = 0; j < cap; ++j) mat[i][j] = NO_EDGE;
-        }
-    }
-
-    ~AdjacencyMatrixGraph() {
-        freeStorage();
-    }
-
-    AdjacencyMatrixGraph(const AdjacencyMatrixGraph&) = delete;
-    AdjacencyMatrixGraph& operator=(const AdjacencyMatrixGraph&) = delete;
-
-    // --- Vertex CRUD (dynamically resizes V x V matrix) ---
-    bool addVertex(int label) {
-        if (indexOf(label) != -1) return false;
-        if (V == cap) allocateStorage(cap * 2);
-        labels[V] = label;
-        for (int i = 0; i <= V; ++i) {
-            mat[V][i] = NO_EDGE;
-            mat[i][V] = NO_EDGE;
-        }
-        ++V;
-        return true;
-    }
-
-    bool findVertex(int label) const {
-        return indexOf(label) != -1;
-    }
-
-    bool updateVertex(int oldLabel, int newLabel) {
-        int idx = indexOf(oldLabel);
-        if (idx == -1 || indexOf(newLabel) != -1) return false;
-        labels[idx] = newLabel;
-        return true;
-    }
-
-    bool deleteVertex(int label) {
-        int idx = indexOf(label);
-        if (idx == -1) return false;
-
-        // Shift rows up and columns left to remove row/col idx cleanly
-        for (int i = idx; i < V - 1; ++i) labels[i] = labels[i + 1];
-        for (int r = idx; r < V - 1; ++r) {
-            for (int c = 0; c < V; ++c) mat[r][c] = mat[r + 1][c];
-        }
-        for (int c = idx; c < V - 1; ++c) {
-            for (int r = 0; r < V - 1; ++r) mat[r][c] = mat[r][c + 1];
-        }
-        --V;
-        for (int i = 0; i <= V; ++i) {
-            mat[V][i] = NO_EDGE;
-            mat[i][V] = NO_EDGE;
-        }
-        return true;
-    }
-
-    // --- O(1) Matrix Edge CRUD (after locating indices) ---
-    bool addEdge(int u, int v, int weight = 1) {
-        int ui = indexOf(u);
-        int vi = indexOf(v);
-        if (ui == -1 || vi == -1 || mat[ui][vi] != NO_EDGE) return false;
-        mat[ui][vi] = weight;
-        if (!directed) mat[vi][ui] = weight;
-        return true;
-    }
-
-    bool hasEdge(int u, int v) const {
-        int ui = indexOf(u);
-        int vi = indexOf(v);
-        if (ui == -1 || vi == -1) return false;
-        return mat[ui][vi] != NO_EDGE;
-    }
-
-    bool updateEdgeWeight(int u, int v, int newWeight) {
-        int ui = indexOf(u);
-        int vi = indexOf(v);
-        if (ui == -1 || vi == -1 || mat[ui][vi] == NO_EDGE) return false;
-        mat[ui][vi] = newWeight;
-        if (!directed) mat[vi][ui] = newWeight;
-        return true;
-    }
-
-    bool removeEdge(int u, int v) {
-        int ui = indexOf(u);
-        int vi = indexOf(v);
-        if (ui == -1 || vi == -1 || mat[ui][vi] == NO_EDGE) return false;
-        mat[ui][vi] = NO_EDGE;
-        if (!directed) mat[vi][ui] = NO_EDGE;
-        return true;
-    }
-
-    // Direct O(1) indexed query when caller already knows internal indices
-    bool hasEdgeByIndex(int ui, int vi) const {
-        if (ui < 0 || ui >= V || vi < 0 || vi >= V) return false;
-        return mat[ui][vi] != NO_EDGE;
-    }
-
-    // --- Traversals (O(V^2) on Adjacency Matrix) ---
-    std::vector<int> bfs(int startLabel) const {
-        std::vector<int> order;
-        int start = indexOf(startLabel);
-        if (start == -1) return order;
-        std::vector<bool> vis(V, false);
-        std::queue<int> q;
-        vis[start] = true;
-        q.push(start);
-        while (!q.empty()) {
-            int u = q.front();
-            q.pop();
-            order.push_back(labels[u]);
-            std::vector<int> nbrs = sortedNeighborIndices(u);
-            for (std::size_t i = 0; i < nbrs.size(); ++i) {
-                if (!vis[nbrs[i]]) {
-                    vis[nbrs[i]] = true;
-                    q.push(nbrs[i]);
-                }
-            }
-        }
-        return order;
-    }
-
-    std::vector<int> dfs(int startLabel) const {
-        std::vector<int> order;
-        int start = indexOf(startLabel);
-        if (start == -1) return order;
-        std::vector<bool> vis(V, false);
-        std::stack<int> st;
-        st.push(start);
-        while (!st.empty()) {
-            int u = st.top();
-            st.pop();
-            if (vis[u]) continue;
-            vis[u] = true;
-            order.push_back(labels[u]);
-            std::vector<int> nbrs = sortedNeighborIndices(u);
-            for (std::size_t i = nbrs.size(); i > 0; --i) {
-                if (!vis[nbrs[i - 1]]) st.push(nbrs[i - 1]);
-            }
-        }
-        return order;
-    }
-
-    void display() const {
-        std::cout << "    ";
-        for (int c = 0; c < V; ++c) {
-            std::cout.width(4);
-            std::cout << labels[c];
-        }
-        std::cout << "\n";
-        for (int r = 0; r < V; ++r) {
-            std::cout.width(4);
-            std::cout << labels[r];
-            for (int c = 0; c < V; ++c) {
-                std::cout.width(4);
-                if (mat[r][c] == NO_EDGE) std::cout << ".";
-                else std::cout << mat[r][c];
-            }
-            std::cout << "\n";
-        }
-    }
-};
-
-const int AdjacencyMatrixGraph::NO_EDGE = std::numeric_limits<int>::max() / 4;
-
-void printVec(const std::string& label, const std::vector<int>& v) {
-    std::cout << label << ": ";
-    for (std::size_t i = 0; i < v.size(); ++i) {
-        if (i > 0) std::cout << " ";
-        std::cout << v[i];
-    }
-    std::cout << "\n";
+void dfsHelper(int u, bool visited[]) {
+    visited[u] = true; cout << label[u] << " ";
+    for (int v = 0; v < n; v++)
+        if (active[v] && mat[u][v] != 0 && !visited[v]) dfsHelper(v, visited);
 }
 
 int main() {
-    AdjacencyMatrixGraph g(false, 2); // starts small to demonstrate dynamic resize
-    int vals[] = {10, 20, 30, 40, 50};
-    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);
-
-    g.addEdge(10, 20, 4);
-    g.addEdge(10, 30, 2);
-    g.addEdge(20, 40, 5);
-    g.addEdge(30, 40, 1);
-    g.addEdge(30, 50, 7);
-
-    std::cout << "Initial adjacency matrix:\n";
-    g.display();
-    std::cout << "hasEdge(10, 30): " << (g.hasEdge(10, 30) ? "true" : "false") << "\n";
-    std::cout << "hasEdge(10, 50): " << (g.hasEdge(10, 50) ? "true" : "false") << "\n";
-    printVec("BFS(10)", g.bfs(10));
-    printVec("DFS(10)", g.dfs(10));
-
-    g.updateVertex(30, 35);
-    g.updateEdgeWeight(10, 35, 9);
-    std::cout << "\nAfter updateVertex(30->35) & updateEdgeWeight(10,35->9):\n";
-    g.display();
-
-    g.deleteVertex(20);
-    std::cout << "\nAfter deleteVertex(20) (row/col 20 removed):\n";
-    g.display();
-    printVec("BFS(10)", g.bfs(10));
+    addEdge(0, 1, 4); addEdge(0, 2, 2); addEdge(1, 3, 5);
+    addEdge(2, 3, 1); addEdge(2, 4, 7);
+    cout << "Initial Adjacency Matrix:\n"; display();
+    cout << "hasEdge(10, 30): " << (hasEdge(0, 2) ? "true" : "false")
+         << " | hasEdge(10, 50): " << (hasEdge(0, 4) ? "true" : "false") << "\n";
+    bfs(0);
+    bool vis[MAX] = {false};
+    cout << "DFS(10): "; dfsHelper(0, vis); cout << "\n";
+    updateEdge(0, 2, 9); removeEdge(1, 3); removeVertex(3);
+    cout << "\nAfter update(10-30=9), removeEdge(20-40), removeVertex(40):\n";
+    display(); bfs(0);
     return 0;
 }

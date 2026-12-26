@@ -135,31 +135,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <cmath>\n#include <cstdint>\n#include <iomanip>\n#include <iostream>\n#include <string>\n#include <vector>\n\nnamespace HashUtil {\n    // 64-bit FNV-1a hash\n    uint64_t fnv1a(const std::string& key) {\n        uint64_t h = 14695981039346656037ULL;\n        for (unsigned char c : key) {\n            h ^= static_cast<uint64_t>(c);\n            h *= 1099511628211ULL;\n        }\n        return h;\n    }\n\n    // MurmurHash3-style 64-bit avalanche mixer (independent second hash)\n    uint64_t splitmix64(const std::string& key) {\n        uint64_t h = 0x9e3779b97f4a7c15ULL ^ static_cast<uint64_t>(key.size());\n        for (unsigned char c : key) {\n            h += static_cast<uint64_t>(c) + 0x9e3779b97f4a7c15ULL;\n            uint64_t z = h;\n            z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;\n            z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;\n            h = z ^ (z >> 31);\n        }\n        return h;\n    }\n}\n\nclass BloomFilter {\nprivate:\n    size_t m;                // number of bits\n    size_t k;                // number of hash probes\n    size_t insertedCount;\n    std::vector<uint8_t> bits;\n\n    size_t probe(uint64_t h1, uint64_t h2, size_t i) const {\n        // Double hashing: h_i(x) = (h1 + i * h2) mod m\n        return static_cast<size_t>((h1 + i * (h2 | 1ULL)) % m);\n    }\n\npublic:\n    BloomFilter(size_t numBits = 64, size_t numHashes = 3)\n        : m(numBits < 8 ? 8 : numBits),\n          k(numHashes < 1 ? 1 : numHashes),\n          insertedCount(0),\n          bits(m, 0) {}\n\n    // CREATE / INSERT in O(k)\n    void insert(const std::string& key) {\n        uint64_t h1 = HashUtil::fnv1a(key);\n        uint64_t h2 = HashUtil::splitmix64(key);\n        for (size_t i = 0; i < k; ++i) {\n            bits[probe(h1, h2, i)] = 1;\n        }\n        ++insertedCount;\n    }\n\n    // READ: probabilistic membership test in O(k)\n    // false -> DEFINITELY NOT present\n    // true  -> PROBABLY present (false positives possible)\n    bool mayContain(const std::string& key) const {\n        uint64_t h1 = HashUtil::fnv1a(key);\n        uint64_t h2 = HashUtil::splitmix64(key);\n        for (size_t i = 0; i < k; ++i) {\n            if (bits[probe(h1, h2, i)] == 0) {\n                return false;\n            }\n        }\n        return true;\n    }\n\n    // DELETE is NOT supported in a standard Bloom filter (reset/rebuild instead)\n    void clear() {\n        bits.assign(m, 0);\n        insertedCount = 0;\n    }\n\n    size_t setBitCount() const {\n        size_t cnt = 0;\n        for (uint8_t b : bits) cnt += b;\n        return cnt;\n    }\n\n    double estimatedFPR() const {\n        double expTerm = std::exp(-static_cast<double>(k * insertedCount) / static_cast<double>(m));\n        return std::pow(1.0 - expTerm, static_cast<double>(k));\n    }\n\n    void displayStats() const {\n        std::cout << \"BloomFilter(m=\" << m << \", k=\" << k\n                  << \", n=\" << insertedCount\n                  << \", setBits=\" << setBitCount()\n                  << \", estFPR=\" << std::fixed << std::setprecision(4)\n                  << estimatedFPR() << \")\\n\";\n    }\n};\n\n// Counting Bloom Filter variant: replaces bits with counters to allow deletion\nclass CountingBloomFilter {\nprivate:\n    size_t m;\n    size_t k;\n    std::vector<uint8_t> counters; // saturating at 255\n\n    size_t probe(uint64_t h1, uint64_t h2, size_t i) const {\n        return static_cast<size_t>((h1 + i * (h2 | 1ULL)) % m);\n    }\n\npublic:\n    CountingBloomFilter(size_t numBuckets = 64, size_t numHashes = 3)\n        : m(numBuckets < 8 ? 8 : numBuckets),\n          k(numHashes < 1 ? 1 : numHashes),\n          counters(m, 0) {}\n\n    void insert(const std::string& key) {\n        uint64_t h1 = HashUtil::fnv1a(key);\n        uint64_t h2 = HashUtil::splitmix64(key);\n        for (size_t i = 0; i < k; ++i) {\n            size_t idx = probe(h1, h2, i);\n            if (counters[idx] < 255) ++counters[idx];\n        }\n    }\n\n    bool mayContain(const std::string& key) const {\n        uint64_t h1 = HashUtil::fnv1a(key);\n        uint64_t h2 = HashUtil::splitmix64(key);\n        for (size_t i = 0; i < k; ++i) {\n            if (counters[probe(h1, h2, i)] == 0) return false;\n        }\n        return true;\n    }\n\n    // DELETE: only safe if key was previously inserted!\n    bool remove(const std::string& key) {\n        if (!mayContain(key)) return false;\n        uint64_t h1 = HashUtil::fnv1a(key);\n        uint64_t h2 = HashUtil::splitmix64(key);\n        for (size_t i = 0; i < k; ++i) {\n            size_t idx = probe(h1, h2, i);\n            if (counters[idx] > 0) --counters[idx];\n        }\n        return true;\n    }\n};\n\nint main() {\n    BloomFilter bf(64, 3);\n    std::vector<std::string> items = {\"k10\", \"k20\", \"k30\", \"k40\", \"k50\"};\n    for (const std::string& s : items) {\n        bf.insert(s);\n    }\n    bf.displayStats();\n\n    std::cout << \"mayContain(k30): \" << (bf.mayContain(\"k30\") ? \"probably yes\" : \"definitely no\") << \"\\n\";\n    std::cout << \"mayContain(k99): \" << (bf.mayContain(\"k99\") ? \"probably yes\" : \"definitely no\") << \"\\n\";\n\n    // Rebuild without k20 (standard Bloom filter cannot delete a single bit safely)\n    bf.clear();\n    for (const std::string& s : {\"k10\", \"k30\", \"k40\", \"k50\"}) {\n        bf.insert(s);\n    }\n    std::cout << \"After rebuild without k20 -> mayContain(k20): \"\n              << (bf.mayContain(\"k20\") ? \"probably yes\" : \"definitely no\") << \"\\n\";\n\n    // Counting Bloom Filter supports deletion via counters\n    CountingBloomFilter cbf(64, 3);\n    cbf.insert(\"k10\");\n    cbf.insert(\"k20\");\n    cbf.insert(\"k30\");\n    std::cout << \"CBF before delete k20: \" << (cbf.mayContain(\"k20\") ? \"yes\" : \"no\") << \"\\n\";\n    cbf.remove(\"k20\");\n    std::cout << \"CBF after delete k20: \" << (cbf.mayContain(\"k20\") ? \"yes\" : \"no\") << \"\\n\";\n    std::cout << \"CBF still has k30: \" << (cbf.mayContain(\"k30\") ? \"yes\" : \"no\") << \"\\n\";\n\n    return 0;\n}\n",
-    "scratchOutput": "BloomFilter(m=64, k=3, n=5, setBits=14, estFPR=0.0091)\nmayContain(k30): probably yes\nmayContain(k99): definitely no\nAfter rebuild without k20 -> mayContain(k20): definitely no\nCBF before delete k20: yes\nCBF after delete k20: no\nCBF still has k30: yes",
+    "scratchCode": "#include <iostream>\n#include <string>\nusing namespace std;\n\nconst int M = 50;\nbool bits[M];  // standard Bloom Filter bit array\nint cnt[M];    // counting variant (supports delete)\n\n// Three simple independent hash functions\nint h1(string s) {\n    int h = 0;\n    for (char c : s) h = (h * 31 + c) % M;\n    return h;\n}\n\nint h2(string s) {\n    int h = 7;\n    for (char c : s) h = (h * 17 + c) % M;\n    return h;\n}\n\nint h3(string s) {\n    int h = 13;\n    for (char c : s) h = (h * 53 + c) % M;\n    return h;\n}\n\nvoid addItem(string s) {\n    int a = h1(s), b = h2(s), c = h3(s);\n    bits[a] = bits[b] = bits[c] = true;\n    cnt[a]++; cnt[b]++; cnt[c]++;\n}\n\nbool mayContain(string s) {\n    return bits[h1(s)] && bits[h2(s)] && bits[h3(s)];\n}\n\n// Only the counting filter supports genuine deletion\nvoid removeCounting(string s) {\n    int idx[3] = {h1(s), h2(s), h3(s)};\n    for (int i = 0; i < 3; i++)\n        if (cnt[idx[i]] > 0) cnt[idx[i]]--;\n}\n\nbool mayContainCounting(string s) {\n    return cnt[h1(s)] > 0 && cnt[h2(s)] > 0 && cnt[h3(s)] > 0;\n}\n\nint main() {\n    for (string w : {\"apple\", \"mango\", \"banana\", \"grape\"})\n        addItem(w);\n\n    cout << \"Standard Bloom Filter (m=\" << M << \", k=3):\\n\";\n    cout << \"apple?  \" << (mayContain(\"apple\") ? \"probably yes\" : \"definitely no\") << \"\\n\";\n    cout << \"cherry? \" << (mayContain(\"cherry\") ? \"probably yes\" : \"definitely no\") << \"\\n\";\n\n    // Standard Bloom Filter cannot delete; use Counting Bloom Filter instead\n    cout << \"\\nCounting variant before delete banana: \"\n         << (mayContainCounting(\"banana\") ? \"probably yes\" : \"definitely no\") << \"\\n\";\n    removeCounting(\"banana\");\n    cout << \"Counting variant after delete banana:  \"\n         << (mayContainCounting(\"banana\") ? \"probably yes\" : \"definitely no\") << \"\\n\";\n    return 0;\n}",
+    "scratchOutput": "Standard Bloom Filter (m=50, k=3):\napple?  probably yes\ncherry? definitely no\n\nCounting variant before delete banana: probably yes\nCounting variant after delete banana:  definitely no",
     "codeSections": [
       {
-        "title": "HashUtil::fnv1a & splitmix64",
-        "explanation": "Two independent 64-bit hashes enable Kirsch–Mitzenmacher double hashing (`h1 + i * h2`) for any number of probes `k`."
+        "title": "bits[50] & cnt[50]",
+        "explanation": "Stores a classic boolean bit array alongside a counting array so the optional counting variant supports deletion."
       },
       {
-        "title": "BloomFilter::insert & mayContain",
-        "explanation": "Classic bit-setting and short-circuit checking returning `false` on the very first zero bit."
+        "title": "h1, h2, h3",
+        "explanation": "Three simple polynomial rolling hashes modulo `M = 50` map each string to three bit positions."
       },
       {
-        "title": "estimatedFPR()",
-        "explanation": "Computes theoretical false-positive probability `(1 - e^(-kn/m))^k` directly from live state."
+        "title": "addItem & mayContain",
+        "explanation": "Sets all 3 bits on insert; returns `true` only if all 3 bits are set (zero false negatives)."
       },
       {
-        "title": "CountingBloomFilter",
-        "explanation": "Demonstrates honest deletion by replacing bits with saturating 8-bit counters."
+        "title": "removeCounting",
+        "explanation": "Standard Bloom Filters cannot delete safely; decrementing `cnt[]` shows how Counting Bloom Filters solve deletion."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::bitset + std::hash",
     "stlNote": "C++17 has no dedicated Bloom Filter container, but `std::bitset<M>` paired with `std::hash` builds a fixed-size stack-allocated Bloom Filter in ~20 lines.",
-    "stlCode": "#include <bitset>\n#include <functional>\n#include <iostream>\n#include <string>\n\ntemplate <size_t M = 64>\nclass BitsetBloomFilter {\nprivate:\n    std::bitset<M> bits;\n    std::hash<std::string> hasher;\n\n    size_t h1(const std::string& s) const { return hasher(s) % M; }\n    size_t h2(const std::string& s) const { return (hasher(\"seed#\" + s) * 2654435761ULL) % M; }\n    size_t h3(const std::string& s) const { return (hasher(s + \"#alt\") * 11400714819323198485ULL) % M; }\n\npublic:\n    void insert(const std::string& s) {\n        bits.set(h1(s));\n        bits.set(h2(s));\n        bits.set(h3(s));\n    }\n\n    bool mayContain(const std::string& s) const {\n        return bits.test(h1(s)) && bits.test(h2(s)) && bits.test(h3(s));\n    }\n\n    void clear() { bits.reset(); }\n    size_t countSetBits() const { return bits.count(); }\n};\n\nint main() {\n    BitsetBloomFilter<64> bf;\n    bf.insert(\"alpha\");\n    bf.insert(\"beta\");\n    bf.insert(\"gamma\");\n    std::cout << \"Set bits: \" << bf.countSetBits() << \"/64\\n\";\n    std::cout << \"mayContain(beta): \" << (bf.mayContain(\"beta\") ? \"probably yes\" : \"no\") << \"\\n\";\n    std::cout << \"mayContain(delta): \" << (bf.mayContain(\"delta\") ? \"probably yes\" : \"no\") << \"\\n\";\n    bf.clear();\n    std::cout << \"After clear, set bits: \" << bf.countSetBits() << \"\\n\";\n    return 0;\n}\n",
-    "stlOutput": "Set bits: 9/64\nmayContain(beta): probably yes\nmayContain(delta): no\nAfter clear, set bits: 0",
+    "stlCode": "#include <bitset>\n#include <functional>\n#include <iostream>\n#include <string>\nusing namespace std;\n\nconst int M = 50;\nbitset<M> bf;\nhash<string> hasher;\n\nint probe(string s, int salt) {\n    return (int)(hasher(s + to_string(salt)) % M);\n}\n\nvoid addItem(string s) {\n    for (int i = 0; i < 3; i++)\n        bf.set(probe(s, i));\n}\n\nbool mayContain(string s) {\n    for (int i = 0; i < 3; i++)\n        if (!bf.test(probe(s, i))) return false;\n    return true;\n}\n\nint main() {\n    addItem(\"apple\");\n    addItem(\"mango\");\n    addItem(\"banana\");\n\n    cout << \"Set bits: \" << bf.count() << \" / \" << M << \"\\n\";\n    cout << \"mango?  \" << (mayContain(\"mango\") ? \"probably yes\" : \"definitely no\") << \"\\n\";\n    cout << \"cherry? \" << (mayContain(\"cherry\") ? \"probably yes\" : \"definitely no\") << \"\\n\";\n    return 0;\n}",
+    "stlOutput": "Set bits: 9 / 50\nmango?  probably yes\ncherry? definitely no",
     "stlHighlights": [
       {
         "aspect": "Bit packing",
@@ -173,7 +173,86 @@ window.DSA_REGISTER_DS({
         "aspect": "Dynamic size",
         "detail": "If `m` is only known at runtime, use `std::vector<bool>` or `std::vector<uint8_t>` instead of `std::bitset`."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Test whether an item might be in a huge set using very little memory, accepting rare false positives while guaranteeing zero false negatives.",
+      "approach": [
+        "Use a fixed array `bool bits[50]` initialized to `false`.",
+        "Write 3 simple hash functions (`h1`, `h2`, `h3`) that map a string to an index in `[0..49]`.",
+        "On insert, set `bits[h1(s)]`, `bits[h2(s)]`, and `bits[h3(s)]` to `true`.",
+        "On lookup, if even one of the 3 bits is `false`, the item was definitely never inserted."
+      ],
+      "explanation": [
+        {
+          "line": "bits[a] = bits[b] = bits[c] = true;",
+          "note": "Marks 3 positions in the bitset; collisions are allowed."
+        },
+        {
+          "line": "return bits[h1(s)] && bits[h2(s)] && bits[h3(s)];",
+          "note": "Short-circuits to `false` on the first unset bit (definitely absent)."
+        },
+        {
+          "line": "if (cnt[idx[i]] > 0) cnt[idx[i]]--;",
+          "note": "Counting variant safely decrements counters instead of clearing shared bits."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "addItem(\"apple\"..\"grape\")",
+          "detail": "Each word sets 3 indices in `bits[]` and increments 3 counters in `cnt[]`."
+        },
+        {
+          "step": "mayContain(\"apple\")",
+          "detail": "All 3 bits are `true` -> `probably yes`."
+        },
+        {
+          "step": "mayContain(\"cherry\")",
+          "detail": "At least one bit is `false` -> `definitely no`."
+        },
+        {
+          "step": "removeCounting(\"banana\")",
+          "detail": "Decrements banana's 3 counters so `mayContainCounting(\"banana\")` becomes `definitely no`."
+        }
+      ],
+      "timeComplexity": "Insert / Query / Counting Delete: `O(k)` (`k = 3` hashes -> `O(1)`) | Space: `O(m)` bits (`O(m)` ints for counting variant)"
+    },
+    "stlGuide": {
+      "problem": "Build a compact, stack-allocated Bloom Filter using standard C++ containers without manually writing polynomial hash loops.",
+      "approach": [
+        "Use `bitset<50>` so C++ packs 1 bit per flag instead of 1 byte per `bool`.",
+        "Use `hash<string>` salted with `salt = 0, 1, 2` to generate 3 independent probe positions.",
+        "Call `bf.set(...)`, `bf.test(...)`, and `bf.count()` directly."
+      ],
+      "explanation": [
+        {
+          "line": "bitset<M> bf;",
+          "note": "Packs 50 bits compactly with built-in `set`, `test`, and `count` methods."
+        },
+        {
+          "line": "hasher(s + to_string(salt)) % M",
+          "note": "Reuses `std::hash<string>` with a small salt suffix to simulate 3 hash functions."
+        },
+        {
+          "line": "bf.count()",
+          "note": "Instantly reports how many bits are currently set."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "add 3 words",
+          "detail": "`apple`, `mango`, and `banana` set 9 distinct bits out of 50."
+        },
+        {
+          "step": "mayContain(\"mango\")",
+          "detail": "All 3 probes are `true` -> `probably yes`."
+        },
+        {
+          "step": "mayContain(\"cherry\")",
+          "detail": "Hits an unset bit -> `definitely no`."
+        }
+      ],
+      "timeComplexity": "Insert / Query: `O(k)` (`O(1)` for fixed `k = 3`) | Space: `M` bits"
+    }
   },
   "complexity": {
     "rows": [

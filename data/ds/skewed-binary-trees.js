@@ -136,24 +136,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <vector>\n\nclass SkewedBinaryTree {\nprivate:\n    struct Node {\n        int val;\n        Node* left;\n        Node* right;\n        explicit Node(int v) : val(v), left(nullptr), right(nullptr) {}\n    };\n\n    Node* root;\n    bool rightSkewed;\n\n    static void destroyRec(Node* node) {\n        if (!node) return;\n        destroyRec(node->left);\n        destroyRec(node->right);\n        delete node;\n    }\n\n    int heightRec(Node* node) const {\n        if (!node) return 0;\n        return 1 + std::max(heightRec(node->left), heightRec(node->right));\n    }\n\n    void inorderRec(Node* node, std::vector<int>& out) const {\n        if (!node) return;\n        inorderRec(node->left, out);\n        out.push_back(node->val);\n        inorderRec(node->right, out);\n    }\n\n    Node* buildBalancedRec(const std::vector<int>& sorted, int lo, int hi) const {\n        if (lo > hi) return nullptr;\n        int mid = lo + (hi - lo) / 2;\n        Node* node = new Node(sorted[mid]);\n        node->left = buildBalancedRec(sorted, lo, mid - 1);\n        node->right = buildBalancedRec(sorted, mid + 1, hi);\n        return node;\n    }\n\n    static int bstSearchComparisons(Node* node, int target) {\n        int steps = 0;\n        while (node) {\n            ++steps;\n            if (node->val == target) return steps;\n            node = (target < node->val) ? node->left : node->right;\n        }\n        return -1;\n    }\n\n    bool isSkewedRec(Node* node) const {\n        if (!node) return true;\n        if (node->left && node->right) return false;\n        return isSkewedRec(node->left ? node->left : node->right);\n    }\n\n    void printChain(Node* node) const {\n        if (!node) {\n            std::cout << \"[empty]\";\n            return;\n        }\n        bool first = true;\n        while (node) {\n            if (!first) std::cout << (rightSkewed ? \" ->(R) \" : \" ->(L) \");\n            first = false;\n            std::cout << node->val;\n            if (node->left && node->right) {\n                std::cout << \" [branched]\";\n                break;\n            }\n            node = node->right ? node->right : node->left;\n        }\n    }\n\npublic:\n    explicit SkewedBinaryTree(bool isRightSkew = true)\n        : root(nullptr), rightSkewed(isRightSkew) {}\n\n    SkewedBinaryTree(const SkewedBinaryTree&) = delete;\n    SkewedBinaryTree& operator=(const SkewedBinaryTree&) = delete;\n\n    ~SkewedBinaryTree() {\n        destroyRec(root);\n    }\n\n    void create(const std::vector<int>& values) {\n        destroyRec(root);\n        root = nullptr;\n        for (size_t i = 0; i < values.size(); ++i) {\n            insert(values[i]);\n        }\n    }\n\n    // Appends along the single skewed spine: O(n) worst-case\n    void insert(int val) {\n        Node* newNode = new Node(val);\n        if (!root) {\n            root = newNode;\n            return;\n        }\n        Node* curr = root;\n        while (rightSkewed ? (curr->right != nullptr) : (curr->left != nullptr)) {\n            curr = rightSkewed ? curr->right : curr->left;\n        }\n        if (rightSkewed) {\n            curr->right = newNode;\n        } else {\n            curr->left = newNode;\n        }\n    }\n\n    // Linear search along chain; returns comparisons made, or -1 if absent\n    int search(int target) const {\n        Node* curr = root;\n        int steps = 0;\n        while (curr) {\n            ++steps;\n            if (curr->val == target) return steps;\n            curr = rightSkewed ? curr->right : curr->left;\n        }\n        return -1;\n    }\n\n    bool update(int oldVal, int newVal) {\n        Node* curr = root;\n        while (curr) {\n            if (curr->val == oldVal) {\n                curr->val = newVal;\n                return true;\n            }\n            curr = rightSkewed ? curr->right : curr->left;\n        }\n        return false;\n    }\n\n    bool remove(int target) {\n        Node* prev = nullptr;\n        Node* curr = root;\n        while (curr) {\n            if (curr->val == target) {\n                Node* next = rightSkewed ? curr->right : curr->left;\n                if (!prev) {\n                    root = next;\n                } else if (rightSkewed) {\n                    prev->right = next;\n                } else {\n                    prev->left = next;\n                }\n                delete curr;\n                return true;\n            }\n            prev = curr;\n            curr = rightSkewed ? curr->right : curr->left;\n        }\n        return false;\n    }\n\n    int height() const {\n        return heightRec(root);\n    }\n\n    bool isSkewed() const {\n        return isSkewedRec(root);\n    }\n\n    void display() const {\n        std::cout << (rightSkewed ? \"Right-Skewed: \" : \"Left-Skewed: \");\n        printChain(root);\n        std::cout << \" | height=\" << height()\n                  << \" | skewed=\" << (isSkewed() ? \"true\" : \"false\") << \"\\n\";\n    }\n\n    // Convert this skewed tree into an optimal balanced BST and demonstrate speedup\n    void demonstrateRebalance(int target) const {\n        std::vector<int> vals;\n        inorderRec(root, vals);\n        std::sort(vals.begin(), vals.end());\n\n        Node* balancedRoot = buildBalancedRec(vals, 0, static_cast<int>(vals.size()) - 1);\n        int skewSteps = bstSearchComparisons(root, target);\n        int balSteps = bstSearchComparisons(balancedRoot, target);\n\n        std::cout << \"Before rebalance -> height=\" << height()\n                  << \", search(\" << target << \")=\" << skewSteps << \" checks\\n\";\n        std::cout << \"After rebalance  -> height=\" << heightRec(balancedRoot)\n                  << \", search(\" << target << \")=\" << balSteps << \" checks\\n\";\n        destroyRec(balancedRoot);\n    }\n};\n\nint main() {\n    std::cout << \"=== Right-Skewed Binary Tree ===\\n\";\n    SkewedBinaryTree rightTree(true);\n    rightTree.display();\n\n    rightTree.create({10, 20, 30, 40, 50});\n    rightTree.display();\n\n    std::cout << \"Search 50 comparisons (worst-case O(n)): \" << rightTree.search(50) << \"\\n\";\n    std::cout << \"Search 99: \" << rightTree.search(99) << \"\\n\";\n\n    std::cout << \"Update 30 -> 35: \" << (rightTree.update(30, 35) ? \"OK\" : \"Failed\") << \"\\n\";\n    rightTree.display();\n\n    std::cout << \"Delete 20: \" << (rightTree.remove(20) ? \"OK\" : \"Not Found\") << \"\\n\";\n    rightTree.display();\n\n    std::cout << \"\\n=== Left-Skewed Binary Tree ===\\n\";\n    SkewedBinaryTree leftTree(false);\n    leftTree.create({50, 40, 30, 20, 10});\n    leftTree.display();\n    std::cout << \"Search 10 comparisons: \" << leftTree.search(10) << \"\\n\";\n\n    std::cout << \"\\n=== Converting Skewed Tree to Balanced BST ===\\n\";\n    SkewedBinaryTree bigSkew(true);\n    std::vector<int> seq;\n    for (int i = 1; i <= 15; ++i) seq.push_back(i * 10);\n    bigSkew.create(seq);\n    bigSkew.demonstrateRebalance(150);\n    return 0;\n}\n",
-    "scratchOutput": "=== Right-Skewed Binary Tree ===\nRight-Skewed: [empty] | height=0 | skewed=true\nRight-Skewed: 10 ->(R) 20 ->(R) 30 ->(R) 40 ->(R) 50 | height=5 | skewed=true\nSearch 50 comparisons (worst-case O(n)): 5\nSearch 99: -1\nUpdate 30 -> 35: OK\nRight-Skewed: 10 ->(R) 20 ->(R) 35 ->(R) 40 ->(R) 50 | height=5 | skewed=true\nDelete 20: OK\nRight-Skewed: 10 ->(R) 35 ->(R) 40 ->(R) 50 | height=4 | skewed=true\n\n=== Left-Skewed Binary Tree ===\nLeft-Skewed: 50 ->(L) 40 ->(L) 30 ->(L) 20 ->(L) 10 | height=5 | skewed=true\nSearch 10 comparisons: 5\n\n=== Converting Skewed Tree to Balanced BST ===\nBefore rebalance -> height=15, search(150)=15 checks\nAfter rebalance  -> height=4, search(150)=4 checks",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nstruct Node {\n    int data;\n    Node* left;\n    Node* right;\n};\n\nNode* newNode(int val) {\n    Node* temp = new Node;\n    temp->data = val;\n    temp->left = nullptr;\n    temp->right = nullptr;\n    return temp;\n}\n\nNode* insertRightSkew(Node* root, int val) {\n    if (root == nullptr) return newNode(val);\n    Node* cur = root;\n    while (cur->right != nullptr) cur = cur->right;\n    cur->right = newNode(val);\n    return root;\n}\n\nint height(Node* root) {\n    if (root == nullptr) return 0;\n    int lh = height(root->left);\n    int rh = height(root->right);\n    return 1 + (lh > rh ? lh : rh);\n}\n\nbool search(Node* root, int val) {\n    if (root == nullptr) return false;\n    if (root->data == val) return true;\n    if (val < root->data) return search(root->left, val);\n    return search(root->right, val);\n}\n\nvoid storeInorder(Node* root, int arr[], int &idx) {\n    if (root == nullptr) return;\n    storeInorder(root->left, arr, idx);\n    arr[idx++] = root->data;\n    storeInorder(root->right, arr, idx);\n}\n\nvoid inorder(Node* root) {\n    if (root == nullptr) return;\n    inorder(root->left);\n    cout << root->data << \" \";\n    inorder(root->right);\n}\n\nNode* buildBalanced(int arr[], int start, int end) {\n    if (start > end) return nullptr;\n    int mid = (start + end) / 2;\n    Node* root = newNode(arr[mid]);\n    root->left = buildBalanced(arr, start, mid - 1);\n    root->right = buildBalanced(arr, mid + 1, end);\n    return root;\n}\n\nint main() {\n    int vals[] = {10, 20, 30, 40, 50};\n    int n = 5;\n\n    // 1. Build a right-skewed BST (height = n)\n    Node* skewed = nullptr;\n    for (int i = 0; i < n; i++) {\n        skewed = insertRightSkew(skewed, vals[i]);\n    }\n    cout << \"Skewed root: \" << skewed->data << \" | height: \" << height(skewed) << endl;\n    cout << \"Skewed inorder: \";\n    inorder(skewed);\n    cout << endl;\n    cout << \"Search 50 in skewed: \" << (search(skewed, 50) ? \"Found\" : \"Not Found\") << endl;\n\n    // 2. Convert skewed tree into a balanced BST\n    int arr[100];\n    int idx = 0;\n    storeInorder(skewed, arr, idx);\n    Node* balanced = buildBalanced(arr, 0, idx - 1);\n\n    cout << \"Balanced root: \" << balanced->data << \" | height: \" << height(balanced) << endl;\n    cout << \"Balanced inorder: \";\n    inorder(balanced);\n    cout << endl;\n    return 0;\n}\n",
+    "scratchOutput": "Skewed root: 10 | height: 5\nSkewed inorder: 10 20 30 40 50 \nSearch 50 in skewed: Found\nBalanced root: 30 | height: 3\nBalanced inorder: 10 20 30 40 50 \n",
     "codeSections": [
       {
-        "title": "Dual Left/Right Skew Support",
-        "explanation": "A single `rightSkewed` flag lets the class model both right-skewed and left-skewed chains cleanly."
+        "title": "Building a Right-Skewed Tree",
+        "explanation": "`insertRightSkew()` attaches every new sorted value to the rightmost leaf, creating a linked-list-like chain of height `n`."
       },
       {
-        "title": "Iterative Spine CRUD",
-        "explanation": "`insert`, `search`, `update`, and `remove` walk the active pointer direction iteratively, tracking comparison counts in `search()` to expose `O(n)` cost."
+        "title": "Height & Worst-Case Search",
+        "explanation": "`height()` confirms the skewed tree has height `5` for `5` nodes, so searching for `50` visits every node (`O(n)`)."
       },
       {
-        "title": "isSkewed() & height()",
-        "explanation": "`isSkewed()` rejects any node having both `left` and `right` children, while `height()` returns `n` for an `n`-node skewed tree."
+        "title": "Inorder Extraction",
+        "explanation": "`storeInorder()` copies the tree keys into `arr[]` in sorted ascending order."
       },
       {
-        "title": "demonstrateRebalance()",
-        "explanation": "Collects inorder elements, sorts them, builds a minimum-height BST via midpoint recursion, and compares height and lookup counts before vs after."
+        "title": "Conversion to Balanced BST",
+        "explanation": "`buildBalanced()` picks the middle element repeatedly, shrinking the height from `5` down to `3`."
       }
     ],
     "stlApplicable": false,
@@ -161,7 +161,53 @@ window.DSA_REGISTER_DS({
     "stlNote": "No STL container is intentionally a skewed binary tree—in fact, `std::set` and `std::map` exist specifically to *prevent* skewing via Red-Black balancing. If you want a linear chain with no unused pointer, use `std::forward_list` or `std::vector`.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Create a right-skewed binary tree from sorted numbers, show its worst-case height, and convert it into a balanced BST with minimal height.",
+      "approach": [
+        "Insert `{10, 20, 30, 40, 50}` only along `right` pointers to form a right-skewed chain.",
+        "Measure its height with `height()` and notice it equals `n` (degraded linked list).",
+        "Collect all node values in sorted order using `storeInorder()`.",
+        "Pass that sorted array to `buildBalanced(arr, 0, idx - 1)` to build a balanced BST."
+      ],
+      "explanation": [
+        {
+          "line": "while (cur->right != nullptr) cur = cur->right;",
+          "note": "Walks straight down the right chain, mimicking what happens when sorted keys enter a plain BST."
+        },
+        {
+          "line": "return 1 + (lh > rh ? lh : rh);",
+          "note": "Tree height is 1 plus the taller of the left and right subtrees."
+        },
+        {
+          "line": "storeInorder(skewed, arr, idx);",
+          "note": "Saves the keys in sorted order into `arr[]` and tracks total count in `idx`."
+        },
+        {
+          "line": "int mid = (start + end) / 2;",
+          "note": "Places the median at the root so both subtrees have almost equal size."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert 10..50 right-skewed",
+          "detail": "Chain is `10 -> 20 -> 30 -> 40 -> 50`. Root = `10`, height = `5`."
+        },
+        {
+          "step": "Search 50",
+          "detail": "Walks all 5 nodes from `10` to `50` -> `Found`."
+        },
+        {
+          "step": "storeInorder",
+          "detail": "Fills `arr = {10, 20, 30, 40, 50}`, `idx = 5`."
+        },
+        {
+          "step": "buildBalanced",
+          "detail": "Root becomes `30`; left subtree has `10,20`, right has `40,50`. Height drops from `5` to `3`."
+        }
+      ],
+      "timeComplexity": "Building the right-skewed tree takes **O(n^2)** (walking to the end each time), `search` on a skewed tree is **O(n)**, and converting via `storeInorder` + `buildBalanced` takes **O(n)** time. Searching the balanced BST improves to **O(log n)**."
+    }
   },
   "complexity": {
     "rows": [

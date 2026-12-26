@@ -139,31 +139,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <cstddef>\n#include <iostream>\n#include <stdexcept>\n#include <utility>\n\n// Generic templated Vector<T> with Rule-of-Five move semantics and iterators.\ntemplate <typename T>\nclass Vector {\nprivate:\n    T* buf;\n    std::size_t sz;\n    std::size_t cap;\n\n    void reallocate(std::size_t newCap) {\n        T* next = (newCap > 0) ? new T[newCap]() : nullptr;\n        for (std::size_t i = 0; i < sz; ++i) {\n            next[i] = std::move(buf[i]);\n        }\n        delete[] buf;\n        buf = next;\n        cap = newCap;\n    }\n\npublic:\n    Vector() : buf(nullptr), sz(0), cap(0) {}\n\n    explicit Vector(std::size_t count, const T& value = T())\n        : buf(count > 0 ? new T[count]() : nullptr), sz(count), cap(count) {\n        for (std::size_t i = 0; i < sz; ++i) {\n            buf[i] = value;\n        }\n    }\n\n    // Rule of Five: Copy constructor\n    Vector(const Vector& other)\n        : buf(other.cap > 0 ? new T[other.cap]() : nullptr),\n          sz(other.sz),\n          cap(other.cap) {\n        for (std::size_t i = 0; i < sz; ++i) {\n            buf[i] = other.buf[i];\n        }\n    }\n\n    // Rule of Five: Copy assignment\n    Vector& operator=(const Vector& other) {\n        if (this == &other) {\n            return *this;\n        }\n        T* next = (other.cap > 0) ? new T[other.cap]() : nullptr;\n        for (std::size_t i = 0; i < other.sz; ++i) {\n            next[i] = other.buf[i];\n        }\n        delete[] buf;\n        buf = next;\n        sz = other.sz;\n        cap = other.cap;\n        return *this;\n    }\n\n    // Rule of Five: Move constructor (O(1) ownership transfer)\n    Vector(Vector&& other) noexcept\n        : buf(other.buf), sz(other.sz), cap(other.cap) {\n        other.buf = nullptr;\n        other.sz = 0;\n        other.cap = 0;\n    }\n\n    // Rule of Five: Move assignment\n    Vector& operator=(Vector&& other) noexcept {\n        if (this == &other) {\n            return *this;\n        }\n        delete[] buf;\n        buf = other.buf;\n        sz = other.sz;\n        cap = other.cap;\n        other.buf = nullptr;\n        other.sz = 0;\n        other.cap = 0;\n        return *this;\n    }\n\n    ~Vector() {\n        delete[] buf;\n    }\n\n    // Capacity management\n    void reserve(std::size_t newCap) {\n        if (newCap > cap) {\n            reallocate(newCap);\n        }\n    }\n\n    void shrinkToFit() {\n        if (cap > sz) {\n            reallocate(sz);\n        }\n    }\n\n    // CREATE / append element (amortized O(1))\n    void insert(const T& value) {\n        if (sz == cap) {\n            reallocate(cap == 0 ? 1 : cap * 2);\n        }\n        buf[sz++] = value;\n    }\n\n    // READ with bounds checking\n    const T& read(std::size_t index) const {\n        if (index >= sz) {\n            throw std::out_of_range(\"Vector::read index out of bounds\");\n        }\n        return buf[index];\n    }\n\n    T& operator[](std::size_t index) { return buf[index]; }\n    const T& operator[](std::size_t index) const { return buf[index]; }\n\n    // SEARCH value linearly\n    int search(const T& target) const {\n        for (std::size_t i = 0; i < sz; ++i) {\n            if (buf[i] == target) {\n                return static_cast<int>(i);\n            }\n        }\n        return -1;\n    }\n\n    // UPDATE by index\n    void update(std::size_t index, const T& newValue) {\n        if (index >= sz) {\n            throw std::out_of_range(\"Vector::update index out of bounds\");\n        }\n        buf[index] = newValue;\n    }\n\n    // UPDATE first matching value\n    bool updateValue(const T& oldValue, const T& newValue) {\n        int idx = search(oldValue);\n        if (idx == -1) {\n            return false;\n        }\n        buf[idx] = newValue;\n        return true;\n    }\n\n    // DELETE first occurrence by shifting left\n    bool deleteElement(const T& target) {\n        int idx = search(target);\n        if (idx == -1) {\n            return false;\n        }\n        for (std::size_t i = static_cast<std::size_t>(idx); i + 1 < sz; ++i) {\n            buf[i] = std::move(buf[i + 1]);\n        }\n        --sz;\n        return true;\n    }\n\n    // Raw pointer iterators enable range-based for loops\n    T* begin() { return buf; }\n    T* end() { return buf + sz; }\n    const T* begin() const { return buf; }\n    const T* end() const { return buf + sz; }\n\n    std::size_t size() const { return sz; }\n    std::size_t capacity() const { return cap; }\n    bool empty() const { return sz == 0; }\n\n    void display(const char* label = \"Vector\") const {\n        std::cout << label << \" [\";\n        for (std::size_t i = 0; i < sz; ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << buf[i];\n        }\n        std::cout << \"] (size=\" << sz << \", cap=\" << cap << \")\\n\";\n    }\n};\n\nint main() {\n    Vector<int> v;\n    v.reserve(4);\n    v.display(\"Initial\");\n\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int x : vals) {\n        v.insert(x);\n    }\n    v.display(\"After Insert\");\n\n    std::cout << \"Read index 2: \" << v.read(2) << \"\\n\";\n    std::cout << \"Search 40: index \" << v.search(40) << \"\\n\";\n\n    v.updateValue(30, 35);\n    v.display(\"After Update 30->35\");\n\n    v.deleteElement(20);\n    v.display(\"After Delete 20\");\n\n    v.shrinkToFit();\n    v.display(\"After shrinkToFit\");\n\n    // Demonstrate O(1) move ownership transfer\n    Vector<int> moved = std::move(v);\n    std::cout << \"Moved-from size: \" << v.size() << \"\\n\";\n    moved.display(\"Final (moved)\");\n    return 0;\n}\n",
-    "scratchOutput": "Initial [] (size=0, cap=4)\nAfter Insert [10, 20, 30, 40, 50] (size=5, cap=8)\nRead index 2: 30\nSearch 40: index 3\nAfter Update 30->35 [10, 20, 35, 40, 50] (size=5, cap=8)\nAfter Delete 20 [10, 35, 40, 50] (size=4, cap=8)\nAfter shrinkToFit [10, 35, 40, 50] (size=4, cap=4)\nMoved-from size: 0\nFinal (moved) [10, 35, 40, 50] (size=4, cap=4)",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nstruct Vector {\n    int *data;\n    int sz;\n    int cap;\n};\n\nvoid init(Vector &v, int startCap) {\n    v.data = new int[startCap];\n    v.sz = 0;\n    v.cap = startCap;\n}\n\nvoid reserve(Vector &v, int newCap) {\n    if (newCap <= v.cap) return;\n    int *temp = new int[newCap];\n    for (int i = 0; i < v.sz; i++) temp[i] = v.data[i];\n    delete[] v.data;\n    v.data = temp;\n    v.cap = newCap;\n}\n\nvoid pushBack(Vector &v, int val) {\n    if (v.sz == v.cap) reserve(v, v.cap * 2);\n    v.data[v.sz++] = val;\n}\n\nvoid popBack(Vector &v) {\n    if (v.sz == 0) return;\n    v.sz--;\n}\n\nint search(Vector &v, int key) {\n    for (int i = 0; i < v.sz; i++) {\n        if (v.data[i] == key) return i;\n    }\n    return -1;\n}\n\nvoid update(Vector &v, int pos, int val) {\n    if (pos < 0 || pos >= v.sz) {\n        cout << \"Invalid index\\n\";\n        return;\n    }\n    v.data[pos] = val;\n}\n\nvoid eraseAt(Vector &v, int pos) {\n    if (pos < 0 || pos >= v.sz) {\n        cout << \"Invalid index\\n\";\n        return;\n    }\n    for (int i = pos; i < v.sz - 1; i++) v.data[i] = v.data[i + 1];\n    v.sz--;\n}\n\nvoid display(Vector &v) {\n    cout << \"[ \";\n    for (int i = 0; i < v.sz; i++) cout << v.data[i] << \" \";\n    cout << \"] (sz=\" << v.sz << \", cap=\" << v.cap << \")\\n\";\n}\n\nvoid freeVec(Vector &v) {\n    delete[] v.data;\n    v.data = nullptr;\n    v.sz = 0;\n    v.cap = 0;\n}\n\nint main() {\n    Vector v;\n    init(v, 2);\n\n    for (int x = 10; x <= 50; x += 10) pushBack(v, x);\n    cout << \"Initial: \";\n    display(v);\n    cout << \"front=\" << v.data[0] << \", back=\" << v.data[v.sz - 1] << \"\\n\";\n\n    cout << \"Search 30 -> index \" << search(v, 30) << \"\\n\";\n\n    update(v, 2, 35);\n    cout << \"After update index 2 to 35: \";\n    display(v);\n\n    eraseAt(v, 1);\n    cout << \"After erase index 1: \";\n    display(v);\n\n    popBack(v);\n    cout << \"After popBack: \";\n    display(v);\n\n    freeVec(v);\n    return 0;\n}",
+    "scratchOutput": "Initial: [ 10 20 30 40 50 ] (sz=5, cap=8)\nfront=10, back=50\nSearch 30 -> index 2\nAfter update index 2 to 35: [ 10 20 35 40 50 ] (sz=5, cap=8)\nAfter erase index 1: [ 10 35 40 50 ] (sz=4, cap=8)\nAfter popBack: [ 10 35 40 ] (sz=3, cap=8)",
     "codeSections": [
       {
-        "title": "Generic Template & Rule of Five",
-        "explanation": "`Vector<T>` works for arbitrary default-constructible types and implements copy + `noexcept` move constructors and assignments for `O(1)` transfers."
+        "title": "Vector Struct & Init",
+        "explanation": "`struct Vector` bundles the heap pointer `data`, active count `sz`, and capacity `cap`. `init()` allocates the starting buffer and `freeVec()` releases it."
       },
       {
-        "title": "Explicit Capacity API",
-        "explanation": "`reserve(n)` eliminates intermediate reallocations when size is known; `shrinkToFit()` reallocates down to exact `sz` to reclaim memory."
+        "title": "reserve(), pushBack() & popBack()",
+        "explanation": "`reserve()` grows capacity by allocating a bigger block and copying elements. `pushBack()` doubles capacity when full; `popBack()` decrements `sz` in O(1)."
       },
       {
-        "title": "Raw-Pointer Iterators",
-        "explanation": "Exposing `begin()` and `end()` enables standard range-based `for` loops and `<algorithm>` compatibility with zero overhead."
+        "title": "Search, Update & Erase",
+        "explanation": "`search()` performs a linear scan, `update()` writes at a valid index in O(1), and `eraseAt()` shifts remaining items left."
       },
       {
-        "title": "Move-Aware Reallocation & Deletion",
-        "explanation": "`reallocate()` and `deleteElement()` move elements with `std::move` rather than copying unnecessarily."
+        "title": "Inspection & Cleanup",
+        "explanation": "`display()` prints elements alongside `sz` and `cap`, and `freeVec()` frees heap memory and resets fields safely."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::vector<T>",
     "stlNote": "`std::vector<T>` (in `<vector>`) uses placement new and raw allocator memory (`operator new` / `std::allocator`) so it does **not** require `T` to be default-constructible when reserving capacity.",
-    "stlCode": "#include <algorithm>\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> v;\n    v.reserve(4);\n\n    // Insert 10, 20, 30, 40, 50 (emplace_back constructs in place)\n    v.emplace_back(10);\n    v.emplace_back(20);\n    v.emplace_back(30);\n    v.emplace_back(40);\n    v.emplace_back(50);\n\n    auto display = [&](const char* label) {\n        std::cout << label << \" [\";\n        for (std::size_t i = 0; i < v.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << v[i];\n        }\n        std::cout << \"] (size=\" << v.size() << \", cap=\" << v.capacity() << \")\\n\";\n    };\n\n    display(\"After Insert\");\n\n    // Read & Search\n    std::cout << \"Read index 2: \" << v.at(2) << \" (front=\" << v.front() << \", back=\" << v.back() << \")\\n\";\n    auto it = std::find(v.begin(), v.end(), 40);\n    if (it != v.end()) {\n        std::cout << \"Search 40: index \" << (it - v.begin()) << \"\\n\";\n    }\n\n    // Update 30 -> 35\n    std::replace(v.begin(), v.end(), 30, 35);\n    display(\"After Update 30->35\");\n\n    // Delete 20 via Erase-Remove idiom\n    v.erase(std::remove(v.begin(), v.end(), 20), v.end());\n    v.shrink_to_fit();\n    display(\"Final\");\n\n    return 0;\n}\n",
-    "stlOutput": "After Insert [10, 20, 30, 40, 50] (size=5, cap=8)\nRead index 2: 30 (front=10, back=50)\nSearch 40: index 3\nAfter Update 30->35 [10, 20, 35, 40, 50] (size=5, cap=8)\nFinal [10, 35, 40, 50] (size=4, cap=4)",
+    "stlCode": "#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> v = {10, 20, 30, 40, 50};\n    cout << \"front=\" << v.front() << \", back=\" << v.back()\n         << \", size=\" << v.size() << \", cap=\" << v.capacity() << \"\\n\";\n\n    v.push_back(60);\n    v.pop_back();\n\n    replace(v.begin(), v.end(), 30, 35);\n    cout << \"After replace 30->35: \";\n    for (int x : v) cout << x << \" \";\n    cout << \"\\n\";\n\n    v.erase(remove(v.begin(), v.end(), 20), v.end());\n    cout << \"After remove 20: \";\n    for (int x : v) cout << x << \" \";\n    cout << \"\\n\";\n\n    return 0;\n}",
+    "stlOutput": "front=10, back=50, size=5, cap=5\nAfter replace 30->35: 10 20 35 40 50 \nAfter remove 20: 10 35 40 50 ",
     "stlHighlights": [
       {
         "aspect": "Declaration",
@@ -185,7 +185,105 @@ window.DSA_REGISTER_DS({
         "aspect": "Iterator Category",
         "detail": "Contiguous / random-access iterator (`it + k` is `O(1)`)."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a simple C++ `Vector` struct with automatic resizing, push/pop, search, update, and erase operations.",
+      "approach": [
+        "Group `data`, `sz`, and `cap` inside `struct Vector`.",
+        "Use `reserve()` to grow the heap buffer whenever `sz == cap` during `pushBack()`.",
+        "Support `popBack`, `search`, `update`, `eraseAt`, and clean up with `freeVec()`."
+      ],
+      "explanation": [
+        {
+          "line": "struct Vector { int *data; int sz; int cap; };",
+          "note": "Mirrors the three core fields stored inside `std::vector`."
+        },
+        {
+          "line": "if (newCap <= v.cap) return;",
+          "note": "`reserve()` only allocates when the requested capacity is larger."
+        },
+        {
+          "line": "if (v.sz == v.cap) reserve(v, v.cap * 2);",
+          "note": "Doubles capacity for amortized O(1) appends."
+        },
+        {
+          "line": "void popBack(Vector &v) { if (v.sz == 0) return; v.sz--; }",
+          "note": "Logical removal from the end takes O(1) without freeing memory."
+        },
+        {
+          "line": "delete[] v.data; v.data = nullptr;",
+          "note": "Frees heap buffer and prevents dangling pointer bugs."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Init & Push",
+          "detail": "cap starts at 2, grows 2 -> 4 -> 8 while pushing 10,20,30,40,50."
+        },
+        {
+          "step": "2. Endpoints & Search",
+          "detail": "front = 10, back = 50; 30 found at index 2."
+        },
+        {
+          "step": "3. Update(2, 35)",
+          "detail": "Vector becomes [10, 20, 35, 40, 50]."
+        },
+        {
+          "step": "4. Erase(1)",
+          "detail": "Removes 20 -> [10, 35, 40, 50], sz = 4."
+        },
+        {
+          "step": "5. popBack()",
+          "detail": "Removes 50 -> [10, 35, 40], sz = 3, cap = 8."
+        }
+      ],
+      "timeComplexity": "`pushBack` is amortized O(1); `popBack` and `update` are O(1); `reserve`, `search`, and `eraseAt` are O(n). Space is O(n)."
+    },
+    "stlGuide": {
+      "problem": "Demonstrate `std::vector` endpoints, capacity, bulk value replacement, and erase-remove deletion.",
+      "approach": [
+        "Initialize `vector<int> v = {10, 20, 30, 40, 50}` and print `front`, `back`, `size`, and `capacity`.",
+        "Add/remove at the tail with `push_back()` and `pop_back()`.",
+        "Use `std::replace` to update matching values and the erase-remove idiom to delete values."
+      ],
+      "explanation": [
+        {
+          "line": "v.front(), v.back()",
+          "note": "Access first and last elements directly in O(1)."
+        },
+        {
+          "line": "v.push_back(60); v.pop_back();",
+          "note": "Appends and pops from the back in (amortized) O(1)."
+        },
+        {
+          "line": "replace(v.begin(), v.end(), 30, 35);",
+          "note": "Replaces every occurrence of 30 with 35."
+        },
+        {
+          "line": "v.erase(remove(v.begin(), v.end(), 20), v.end());",
+          "note": "Removes all 20s in a single O(n) pass."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Init",
+          "detail": "v = [10,20,30,40,50], front=10, back=50, size=5."
+        },
+        {
+          "step": "2. Push & Pop",
+          "detail": "Pushes 60 then pops 60 -> [10,20,30,40,50]."
+        },
+        {
+          "step": "3. Replace",
+          "detail": "30 becomes 35 -> [10,20,35,40,50]."
+        },
+        {
+          "step": "4. Erase-Remove",
+          "detail": "Deletes 20 -> [10,35,40,50]."
+        }
+      ],
+      "timeComplexity": "`front`, `back`, and `pop_back` are O(1); `push_back` is amortized O(1); `replace` and erase-remove are O(n). Space is O(n)."
+    }
   },
   "complexity": {
     "rows": [

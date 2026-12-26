@@ -133,28 +133,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <stdexcept>\n#include <vector>\n\nclass SegmentTree {\nprivate:\n    int n;\n    std::vector<long long> tree;\n    std::vector<long long> lazy;\n\n    void buildRec(const std::vector<int>& arr, int node, int start, int end) {\n        if (start == end) {\n            tree[node] = arr[start];\n            return;\n        }\n        int mid = start + (end - start) / 2;\n        buildRec(arr, 2 * node, start, mid);\n        buildRec(arr, 2 * node + 1, mid + 1, end);\n        tree[node] = tree[2 * node] + tree[2 * node + 1];\n    }\n\n    void push(int node, int start, int end) {\n        if (lazy[node] != 0 && start != end) {\n            int mid = start + (end - start) / 2;\n            long long val = lazy[node];\n            tree[2 * node] += val * (mid - start + 1);\n            lazy[2 * node] += val;\n            tree[2 * node + 1] += val * (end - mid);\n            lazy[2 * node + 1] += val;\n            lazy[node] = 0;\n        }\n    }\n\n    long long queryRec(int node, int start, int end, int l, int r) {\n        if (r < start || end < l) return 0; // Identity for sum\n        if (l <= start && end <= r) return tree[node];\n        push(node, start, end);\n        int mid = start + (end - start) / 2;\n        return queryRec(2 * node, start, mid, l, r)\n             + queryRec(2 * node + 1, mid + 1, end, l, r);\n    }\n\n    void pointUpdateRec(int node, int start, int end, int idx, int newVal) {\n        if (start == end) {\n            tree[node] = newVal;\n            lazy[node] = 0;\n            return;\n        }\n        push(node, start, end);\n        int mid = start + (end - start) / 2;\n        if (idx <= mid) {\n            pointUpdateRec(2 * node, start, mid, idx, newVal);\n        } else {\n            pointUpdateRec(2 * node + 1, mid + 1, end, idx, newVal);\n        }\n        tree[node] = tree[2 * node] + tree[2 * node + 1];\n    }\n\n    void rangeAddRec(int node, int start, int end, int l, int r, long long delta) {\n        if (r < start || end < l) return;\n        if (l <= start && end <= r) {\n            tree[node] += delta * (end - start + 1);\n            lazy[node] += delta;\n            return;\n        }\n        push(node, start, end);\n        int mid = start + (end - start) / 2;\n        rangeAddRec(2 * node, start, mid, l, r, delta);\n        rangeAddRec(2 * node + 1, mid + 1, end, l, r, delta);\n        tree[node] = tree[2 * node] + tree[2 * node + 1];\n    }\n\n    void collectLeaves(int node, int start, int end, std::vector<long long>& out) {\n        if (start == end) {\n            out[start] = tree[node];\n            return;\n        }\n        push(node, start, end);\n        int mid = start + (end - start) / 2;\n        collectLeaves(2 * node, start, mid, out);\n        collectLeaves(2 * node + 1, mid + 1, end, out);\n    }\n\npublic:\n    SegmentTree() : n(0) {}\n\n    explicit SegmentTree(const std::vector<int>& arr) : n(0) {\n        build(arr);\n    }\n\n    // O(n) creation / rebuild\n    void build(const std::vector<int>& arr) {\n        n = static_cast<int>(arr.size());\n        if (n == 0) {\n            tree.clear();\n            lazy.clear();\n            return;\n        }\n        tree.assign(4 * n, 0);\n        lazy.assign(4 * n, 0);\n        buildRec(arr, 1, 0, n - 1);\n    }\n\n    int size() const { return n; }\n    bool empty() const { return n == 0; }\n\n    // O(log n) inclusive range sum query [l, r]\n    long long rangeSum(int l, int r) {\n        if (n == 0 || l < 0 || r >= n || l > r) {\n            throw std::out_of_range(\"Invalid range for rangeSum\");\n        }\n        return queryRec(1, 0, n - 1, l, r);\n    }\n\n    // O(log n) point update: arr[idx] = newVal\n    void pointUpdate(int idx, int newVal) {\n        if (idx < 0 || idx >= n) {\n            throw std::out_of_range(\"Index out of range for pointUpdate\");\n        }\n        pointUpdateRec(1, 0, n - 1, idx, newVal);\n    }\n\n    // O(log n) range add with lazy propagation: arr[i] += delta for i in [l, r]\n    void rangeAdd(int l, int r, long long delta) {\n        if (n == 0 || l < 0 || r >= n || l > r) {\n            throw std::out_of_range(\"Invalid range for rangeAdd\");\n        }\n        rangeAddRec(1, 0, n - 1, l, r, delta);\n    }\n\n    // Append element via rebuild: O(n)\n    void appendElement(int val) {\n        std::vector<int> vals(n + 1);\n        if (n > 0) {\n            std::vector<long long> current(n);\n            collectLeaves(1, 0, n - 1, current);\n            for (int i = 0; i < n; ++i) vals[i] = static_cast<int>(current[i]);\n        }\n        vals[n] = val;\n        build(vals);\n    }\n\n    // Logical delete: reset arr[idx] to sum identity (0) in O(log n)\n    void logicalDelete(int idx) {\n        pointUpdate(idx, 0);\n    }\n\n    // Physical delete: remove index and rebuild in O(n)\n    void physicalDelete(int idx) {\n        if (idx < 0 || idx >= n) {\n            throw std::out_of_range(\"Index out of range for physicalDelete\");\n        }\n        std::vector<long long> current(n);\n        collectLeaves(1, 0, n - 1, current);\n        std::vector<int> rebuilt;\n        for (int i = 0; i < n; ++i) {\n            if (i != idx) rebuilt.push_back(static_cast<int>(current[i]));\n        }\n        build(rebuilt);\n    }\n\n    void display(const char* label) {\n        std::cout << label << \": \";\n        if (n == 0) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        std::vector<long long> leaves(n);\n        collectLeaves(1, 0, n - 1, leaves);\n        std::cout << \"[\";\n        for (int i = 0; i < n; ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << leaves[i];\n        }\n        std::cout << \"] | totalSum=\" << tree[1] << \"\\n\";\n    }\n};\n\nint main() {\n    SegmentTree st;\n    st.display(\"1. Empty\");\n\n    st.build({10, 20, 30, 40, 50});\n    st.display(\"2. Built from {10,20,30,40,50}\");\n\n    std::cout << \"3. rangeSum(1, 3) = \" << st.rangeSum(1, 3)\n              << \" | rangeSum(0, 4) = \" << st.rangeSum(0, 4) << \"\\n\";\n\n    st.pointUpdate(2, 35);\n    st.display(\"4. After pointUpdate(idx=2, 30->35)\");\n    std::cout << \"   rangeSum(1, 3) = \" << st.rangeSum(1, 3) << \"\\n\";\n\n    st.rangeAdd(0, 2, 5);\n    st.display(\"5. After lazy rangeAdd(0..2, +5)\");\n    std::cout << \"   rangeSum(0, 2) = \" << st.rangeSum(0, 2) << \"\\n\";\n\n    st.logicalDelete(1);\n    st.display(\"6. After logicalDelete(idx=1 -> 0)\");\n\n    st.appendElement(60);\n    st.display(\"7. After appendElement(60) [rebuild]\");\n\n    st.physicalDelete(1);\n    st.display(\"8. After physicalDelete(idx=1) [rebuild]\");\n    return 0;\n}\n",
-    "scratchOutput": "1. Empty: [empty]\n2. Built from {10,20,30,40,50}: [10, 20, 30, 40, 50] | totalSum=150\n3. rangeSum(1, 3) = 90 | rangeSum(0, 4) = 150\n4. After pointUpdate(idx=2, 30->35): [10, 20, 35, 40, 50] | totalSum=155\n   rangeSum(1, 3) = 95\n5. After lazy rangeAdd(0..2, +5): [15, 25, 40, 40, 50] | totalSum=170\n   rangeSum(0, 2) = 80\n6. After logicalDelete(idx=1 -> 0): [15, 0, 40, 40, 50] | totalSum=145\n7. After appendElement(60) [rebuild]: [15, 0, 40, 40, 50, 60] | totalSum=205\n8. After physicalDelete(idx=1) [rebuild]: [15, 40, 40, 50, 60] | totalSum=205",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nint arr[100];\nint seg[400];\nint n;\n\nvoid build(int idx, int l, int r) {\n    if (l == r) {\n        seg[idx] = arr[l];\n        return;\n    }\n    int mid = (l + r) / 2;\n    build(2 * idx, l, mid);\n    build(2 * idx + 1, mid + 1, r);\n    seg[idx] = seg[2 * idx] + seg[2 * idx + 1];\n}\n\nint query(int idx, int l, int r, int ql, int qr) {\n    if (qr < l || r < ql) return 0;        // No overlap\n    if (ql <= l && r <= qr) return seg[idx]; // Complete overlap\n    int mid = (l + r) / 2;\n    return query(2 * idx, l, mid, ql, qr)\n         + query(2 * idx + 1, mid + 1, r, ql, qr);\n}\n\nvoid update(int idx, int l, int r, int pos, int val) {\n    if (l == r) {\n        arr[pos] = val;\n        seg[idx] = val;\n        return;\n    }\n    int mid = (l + r) / 2;\n    if (pos <= mid) update(2 * idx, l, mid, pos, val);\n    else update(2 * idx + 1, mid + 1, r, pos, val);\n    seg[idx] = seg[2 * idx] + seg[2 * idx + 1];\n}\n\nvoid removeVal(int pos) {\n    // Logical delete: set element to 0 so sums skip it\n    update(1, 0, n - 1, pos, 0);\n}\n\nvoid printArr() {\n    for (int i = 0; i < n; i++) cout << arr[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    int vals[] = {2, 4, 6, 8, 10, 12};\n    n = 6;\n    for (int i = 0; i < n; i++) arr[i] = vals[i];\n\n    build(1, 0, n - 1);\n    cout << \"Array: \"; printArr();\n    cout << \"Sum [1..4]: \" << query(1, 0, n - 1, 1, 4) << endl;\n\n    update(1, 0, n - 1, 2, 10);\n    cout << \"After update arr[2]=10, Sum [1..4]: \" << query(1, 0, n - 1, 1, 4) << endl;\n\n    removeVal(3);\n    cout << \"After logical delete idx 3: \"; printArr();\n    cout << \"Sum [1..4]: \" << query(1, 0, n - 1, 1, 4) << endl;\n    return 0;\n}\n",
+    "scratchOutput": "Array: 2 4 6 8 10 12 \nSum [1..4]: 28\nAfter update arr[2]=10, Sum [1..4]: 32\nAfter logical delete idx 3: 2 4 10 0 10 12 \nSum [1..4]: 24\n",
     "codeSections": [
       {
-        "title": "1-Indexed 4n Storage",
-        "explanation": "`tree` and `lazy` use `long long` sized to `4 * n` to guarantee safe recursive child addressing and prevent sum overflow."
+        "title": "1-Indexed Array Storage",
+        "explanation": "`seg[400]` holds up to `4 * n` nodes (safe for `n <= 100`), with children at `2 * idx` and `2 * idx + 1`."
       },
       {
-        "title": "buildRec()",
-        "explanation": "Splits `[start, end]` at `mid` down to leaf assignments, then pulls sums upward in `O(n)` total time."
+        "title": "build()",
+        "explanation": "Stores single elements at leaf nodes (`l == r`) and sums both children on the way back up."
       },
       {
-        "title": "push() Lazy Propagation",
-        "explanation": "Transfers a parent's pending `lazy[node]` delta to both children, multiplying by each child's segment length."
+        "title": "Range Sum query()",
+        "explanation": "Handles 3 textbook cases: no overlap (return `0`), full overlap (return `seg[idx]`), or partial overlap (split and add)."
       },
       {
-        "title": "queryRec(), pointUpdateRec(), rangeAddRec()",
-        "explanation": "All three execute in `O(log n)` and interoperate seamlessly because every partial descent flushes pending lazy tags first."
-      },
-      {
-        "title": "appendElement() & logical/physical Delete",
-        "explanation": "Supports `O(log n)` logical deletion (replace with sum identity `0`) plus `O(n)` append/physical removal via `collectLeaves()` and rebuild."
+        "title": "update() & Logical Delete",
+        "explanation": "`update()` changes one leaf and refreshes its ancestors; `removeVal()` sets an element to `0` so range sums exclude it."
       }
     ],
     "stlApplicable": false,
@@ -162,7 +158,57 @@ window.DSA_REGISTER_DS({
     "stlNote": "C++17 STL has no built-in Segment Tree. `std::partial_sum` builds a static prefix-sum array in `O(n)` for `O(1)` range sums, but cannot perform `O(log n)` updates. Dynamic range queries in C++ are always written from scratch or via library templates.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Build a Segment Tree for fast range sum queries, point updates, and logical deletion of array elements.",
+      "approach": [
+        "Store the input in `arr[100]` and tree nodes in `seg[400]` using 1-based node indexing.",
+        "Write `build(idx, l, r)` to split `[l, r]` in half until `l == r` and sum children upward.",
+        "Write `query(idx, l, r, ql, qr)` handling no overlap, complete overlap, and partial overlap.",
+        "Write `update(idx, l, r, pos, val)` to update one leaf and recompute parent sums; implement `removeVal(pos)` as setting `pos` to `0`."
+      ],
+      "explanation": [
+        {
+          "line": "int seg[400];",
+          "note": "A segment tree over `n` elements needs at most `4 * n` array slots."
+        },
+        {
+          "line": "if (qr < l || r < ql) return 0;",
+          "note": "No overlap: contributes `0` to the range sum."
+        },
+        {
+          "line": "if (ql <= l && r <= qr) return seg[idx];",
+          "note": "Complete overlap: reuse the precomputed sum without going deeper."
+        },
+        {
+          "line": "seg[idx] = seg[2 * idx] + seg[2 * idx + 1];",
+          "note": "Merges left and right child sums after building or updating."
+        },
+        {
+          "line": "update(1, 0, n - 1, pos, 0);",
+          "note": "Logical deletion replaces the value with `0` (the identity for sum) in `O(log n)` time."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "build(1, 0, 5)",
+          "detail": "Array `{2,4,6,8,10,12}`; root `seg[1] = 42`."
+        },
+        {
+          "step": "query [1..4]",
+          "detail": "Adds `arr[1]+arr[2]+arr[3]+arr[4]` = `4+6+8+10 = 28`."
+        },
+        {
+          "step": "update arr[2]=10",
+          "detail": "Updates leaf for index `2` and ancestor sums; `Sum [1..4]` becomes `4+10+8+10 = 32`."
+        },
+        {
+          "step": "removeVal(3)",
+          "detail": "Sets `arr[3] = 0`; array becomes `2 4 10 0 10 12` and `Sum [1..4]` becomes `24`."
+        }
+      ],
+      "timeComplexity": "`build` takes **O(n)** time. `query`, `update`, and `removeVal` each take **O(log n)** time. Space complexity is **O(n)** (`4n` slots)."
+    }
   },
   "complexity": {
     "rows": [

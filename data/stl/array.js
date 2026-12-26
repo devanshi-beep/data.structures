@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **random-access iterators** (`begin()`, `end()`, `cbegin()`, `cend()`, `rbegin()`, `rend()`, `crbegin()`, `crend()`). Since storage never reallocates, iterators, pointers, and references remain valid for the entire lifetime of the `std::array` (until the object itself is destroyed or overwritten during `swap`—after `swap`, iterators still point to the same array slots whose contents changed).",
   "traversal": "Supports index-based `for (std::size_t i = 0; i < a.size(); ++i)`, range-based `for (int x : a)` / `for (const auto& x : a)`, forward iterators `for (auto it = a.begin(); it != a.end(); ++it)`, reverse iterators `for (auto rit = a.rbegin(); rit != a.rend(); ++rit)`, and raw pointer loops using `a.data()`.",
-  "code": "#include <iostream>\n#include <array>\n#include <algorithm>\n\nvoid printArray(const std::array<int, 5>& arr, const char* label) {\n    std::cout << label << \": [\";\n    for (std::size_t i = 0; i < arr.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << arr[i];\n    }\n    std::cout << \"]\\n\";\n}\n\nint main() {\n    // Declaration and initialization patterns\n    std::array<int, 5> arr = {10, 20, 30, 40, 50};\n    std::array<int, 5> partial = {1, 2}; // remaining elements are 0\n    std::array<int, 5> filled{};\n    filled.fill(7);\n\n    printArray(arr, \"Init arr\");\n    printArray(partial, \"Partial init\");\n    printArray(filled, \"Filled with 7\");\n\n    // CREATE / overwrite from another array of same type & size\n    std::array<int, 5> copyArr = arr;\n    std::cout << \"copyArr == arr: \" << (copyArr == arr ? \"true\" : \"false\") << \"\\n\";\n\n    // READ\n    std::cout << \"front=\" << arr.front() << \", back=\" << arr.back()\n              << \", at(2)=\" << arr.at(2) << \", size=\" << arr.size()\n              << \", empty=\" << (arr.empty() ? \"true\" : \"false\") << \"\\n\";\n\n    // Raw pointer access (C API interop)\n    const int* raw = arr.data();\n    std::cout << \"data()[3]=\" << raw[3] << \"\\n\";\n\n    // SEARCH (linear)\n    auto it = std::find(arr.begin(), arr.end(), 30);\n    if (it != arr.end()) {\n        std::cout << \"Found 30 at index \" << (it - arr.begin()) << \"\\n\";\n    }\n\n    // UPDATE\n    arr[1] = 25;\n    arr.at(3) = 45;\n    printArray(arr, \"After update\");\n\n    // Sort & binary search\n    std::array<int, 5> unsorted = {50, 10, 40, 20, 30};\n    std::sort(unsorted.begin(), unsorted.end());\n    printArray(unsorted, \"Sorted unsorted\");\n    std::cout << \"binary_search(40): \"\n              << (std::binary_search(unsorted.begin(), unsorted.end(), 40) ? \"found\" : \"no\") << \"\\n\";\n\n    // DELETE (logical deletion via sentinel & shift)\n    int logicalSize = static_cast<int>(arr.size());\n    int delIdx = 2; // remove 30\n    for (int i = delIdx; i < logicalSize - 1; ++i) {\n        arr[i] = arr[i + 1];\n    }\n    arr[logicalSize - 1] = 0;\n    --logicalSize;\n    std::cout << \"After logical delete at idx 2 (logicalSize=\" << logicalSize << \"): [\";\n    for (int i = 0; i < logicalSize; ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << arr[i];\n    }\n    std::cout << \"]\\n\";\n\n    // Swap two std::array instances\n    std::array<int, 5> other = {9, 8, 7, 6, 5};\n    copyArr.swap(other);\n    printArray(copyArr, \"After swap (copyArr)\");\n\n    // TRAVERSAL: range-based for, reverse iterator\n    std::cout << \"Reverse traversal: \";\n    for (auto rit = copyArr.rbegin(); rit != copyArr.rend(); ++rit) {\n        std::cout << *rit << \" \";\n    }\n    std::cout << \"\\n\";\n\n    // Bounds-checked exception handling\n    try {\n        std::cout << arr.at(10) << \"\\n\";\n    } catch (const std::out_of_range& e) {\n        std::cout << \"Caught out_of_range as expected\\n\";\n    }\n\n    return 0;\n}\n",
-  "output": "Init arr: [10, 20, 30, 40, 50]\nPartial init: [1, 2, 0, 0, 0]\nFilled with 7: [7, 7, 7, 7, 7]\ncopyArr == arr: true\nfront=10, back=50, at(2)=30, size=5, empty=false\ndata()[3]=40\nFound 30 at index 2\nAfter update: [10, 25, 30, 45, 50]\nSorted unsorted: [10, 20, 30, 40, 50]\nbinary_search(40): found\nAfter logical delete at idx 2 (logicalSize=4): [10, 25, 45, 50]\nAfter swap (copyArr): [9, 8, 7, 6, 5]\nReverse traversal: 5 6 7 8 9 \nCaught out_of_range as expected",
+  "code": "#include <iostream>\n#include <array>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    // 1. Declare a fixed-size array of 5 ints\n    array<int, 5> a = {30, 10, 50, 20, 40};\n\n    // 2. Read basic properties\n    cout << \"Front: \" << a.front() << \", Back: \" << a.back() << \"\\n\";\n    cout << \"At index 2: \" << a.at(2) << \", Size: \" << a.size() << \"\\n\";\n\n    // 3. Search for value 20\n    auto it = find(a.begin(), a.end(), 20);\n    if (it != a.end()) {\n        cout << \"Found 20 at index: \" << (it - a.begin()) << \"\\n\";\n    }\n\n    // 4. Update element at index 1\n    a[1] = 25;\n\n    // 5. \"Delete\" (size is fixed, so reset slot to 0)\n    a[0] = 0;\n\n    // 6. Sort and traverse with range-for\n    sort(a.begin(), a.end());\n    cout << \"Sorted: \";\n    for (int x : a) {\n        cout << x << \" \";\n    }\n    cout << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "Front: 30, Back: 40\nAt index 2: 50, Size: 5\nFound 20 at index: 3\nSorted: 0 20 25 40 50 ",
+  "codeGuide": {
+    "problem": "Demonstrate declaring, reading, searching, updating, resetting, sorting, and traversing a fixed-size `std::array`.",
+    "approach": [
+      "Create a 5-element `array<int, 5>` with unsorted integers.",
+      "Read boundary elements and search for `20` using `find`.",
+      "Update index `1`, simulate deletion by setting index `0` to `0`, then sort and print all values."
+    ],
+    "explanation": [
+      {
+        "line": "array<int, 5> a = {30, 10, 50, 20, 40};",
+        "note": "Declares a fixed-size array of 5 integers stored on the stack."
+      },
+      {
+        "line": "a.front(), a.back(), a.at(2), a.size()",
+        "note": "Reads the first element, last element, bounds-checked element at index 2, and total size."
+      },
+      {
+        "line": "auto it = find(a.begin(), a.end(), 20);",
+        "note": "Searches linearly for `20`; `it - a.begin()` converts the iterator to its index."
+      },
+      {
+        "line": "a[1] = 25; a[0] = 0;",
+        "note": "Updates index `1` and resets index `0` to `0` because `std::array` cannot shrink."
+      },
+      {
+        "line": "sort(a.begin(), a.end());",
+        "note": "Sorts the array in ascending order before printing with range-for."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`a = [30, 10, 50, 20, 40]`, size is `5`."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`front=30`, `back=40`, `at(2)=50`, `20` is found at index `3`."
+      },
+      {
+        "step": "3. Update & Reset",
+        "detail": "`a` becomes `[0, 25, 50, 20, 40]`."
+      },
+      {
+        "step": "4. Sort & Print",
+        "detail": "Sorted output is `0 20 25 40 50`."
+      }
+    ],
+    "timeComplexity": "Access, update, and `size()` are **O(1)**. Linear search with `find` is **O(N)**, and `sort` takes **O(N log N)**."
+  },
   "methods": [
     {
       "name": "operator[](i)",

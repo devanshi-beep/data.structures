@@ -1,144 +1,84 @@
 #include <iostream>
-#include <stdexcept>
-#include <vector>
+using namespace std;
 
-class CompleteBinaryTree {
-private:
-    int* data;
-    std::size_t sz;
-    std::size_t cap;
+int arr[100];
+int n = 0;
 
-    void grow() {
-        std::size_t newCap = (cap == 0) ? 4 : cap * 2;
-        int* next = new int[newCap];
-        for (std::size_t i = 0; i < sz; ++i) {
-            next[i] = data[i];
-        }
-        delete[] data;
-        data = next;
-        cap = newCap;
+void insert(int val) {
+    if (n >= 100) return;
+    arr[n++] = val;
+}
+
+int search(int key) {
+    for (int i = 0; i < n; i++) {
+        if (arr[i] == key) return i;
     }
+    return -1;
+}
 
-    static std::size_t parentIdx(std::size_t i) { return (i - 1) / 2; }
-    static std::size_t leftIdx(std::size_t i) { return 2 * i + 1; }
-    static std::size_t rightIdx(std::size_t i) { return 2 * i + 2; }
+bool update(int oldVal, int newVal) {
+    int idx = search(oldVal);
+    if (idx == -1) return false;
+    arr[idx] = newVal;
+    return true;
+}
 
-    void inorderHelper(std::size_t i, std::vector<int>& out) const {
-        if (i >= sz) return;
-        inorderHelper(leftIdx(i), out);
-        out.push_back(data[i]);
-        inorderHelper(rightIdx(i), out);
+bool deleteNode(int key) {
+    int idx = search(key);
+    if (idx == -1) return false;
+    arr[idx] = arr[n - 1]; // replace with last element
+    n--;
+    return true;
+}
+
+void levelOrder() {
+    for (int i = 0; i < n; i++) cout << arr[i] << " ";
+    cout << "\n";
+}
+
+void inorder(int i) {
+    if (i >= n) return;
+    inorder(2 * i + 1);
+    cout << arr[i] << " ";
+    inorder(2 * i + 2);
+}
+
+bool isComplete() {
+    for (int i = 0; i < n; i++) {
+        if (2 * i + 2 < n && 2 * i + 1 >= n) return false;
     }
+    return true;
+}
 
-public:
-    CompleteBinaryTree() : data(nullptr), sz(0), cap(0) {}
-    CompleteBinaryTree(const CompleteBinaryTree&) = delete;
-    CompleteBinaryTree& operator=(const CompleteBinaryTree&) = delete;
-    ~CompleteBinaryTree() { delete[] data; }
-
-    std::size_t size() const { return sz; }
-    bool empty() const { return sz == 0; }
-
-    void clear() {
-        sz = 0;
-    }
-
-    void create(const std::vector<int>& values) {
-        clear();
-        for (std::size_t i = 0; i < values.size(); ++i) {
-            insert(values[i]);
-        }
-    }
-
-    // Appending at index sz automatically fills the next left-to-right level slot!
-    void insert(int val) {
-        if (sz == cap) grow();
-        data[sz++] = val;
-    }
-
-    int search(int target) const {
-        for (std::size_t i = 0; i < sz; ++i) {
-            if (data[i] == target) return static_cast<int>(i);
-        }
-        return -1;
-    }
-
-    int getAt(std::size_t idx) const {
-        if (idx >= sz) throw std::out_of_range("Index out of range");
-        return data[idx];
-    }
-
-    // Update by value (first match)
-    bool update(int oldVal, int newVal) {
-        int idx = search(oldVal);
-        if (idx == -1) return false;
-        data[idx] = newVal;
-        return true;
-    }
-
-    // Deleting replaces target with the LAST element and shrinks size by 1
-    // -> completeness is strictly preserved in O(1) after locating the node!
-    bool deleteElement(int key) {
-        int idx = search(key);
-        if (idx == -1) return false;
-        data[idx] = data[sz - 1];
-        --sz;
-        return true;
-    }
-
-    // Verifies every node index < sz has no gaps (guaranteed by array representation)
-    bool isComplete() const {
-        for (std::size_t i = 0; i < sz; ++i) {
-            std::size_t r = rightIdx(i);
-            std::size_t l = leftIdx(i);
-            if (r < sz && l >= sz) return false;
-        }
-        return true;
-    }
-
-    void displayRelations(std::size_t idx) const {
-        if (idx >= sz) return;
-        std::cout << "  Node[" << idx << "]=" << data[idx];
-        if (idx > 0) std::cout << ", parent=" << data[parentIdx(idx)];
-        else std::cout << ", parent=NONE (root)";
-        if (leftIdx(idx) < sz) std::cout << ", left=" << data[leftIdx(idx)];
-        if (rightIdx(idx) < sz) std::cout << ", right=" << data[rightIdx(idx)];
-        std::cout << "\n";
-    }
-
-    void display(const char* label) const {
-        std::vector<int> in;
-        inorderHelper(0, in);
-        std::cout << label << "\n  Array (level-order): [";
-        for (std::size_t i = 0; i < sz; ++i) {
-            if (i > 0) std::cout << ", ";
-            std::cout << data[i];
-        }
-        std::cout << "]\n  Inorder            : [";
-        for (std::size_t i = 0; i < in.size(); ++i) {
-            if (i > 0) std::cout << ", ";
-            std::cout << in[i];
-        }
-        std::cout << "]\n  Size=" << sz << ", Complete? " << (isComplete() ? "Yes" : "No") << "\n";
-    }
-};
+void printRelations(int i) {
+    if (i < 0 || i >= n) return;
+    cout << "Node[" << i << "]=" << arr[i];
+    if (i == 0) cout << ", parent=NONE";
+    else cout << ", parent=" << arr[(i - 1) / 2];
+    if (2 * i + 1 < n) cout << ", left=" << arr[2 * i + 1];
+    if (2 * i + 2 < n) cout << ", right=" << arr[2 * i + 2];
+    cout << "\n";
+}
 
 int main() {
-    CompleteBinaryTree cbt;
-    cbt.create({10, 20, 30, 40, 50});
-    cbt.display("After create {10, 20, 30, 40, 50}:");
-    cbt.displayRelations(0);
-    cbt.displayRelations(1);
-    cbt.displayRelations(4);
+    int vals[] = {10, 20, 30, 40, 50};
+    for (int i = 0; i < 5; i++) insert(vals[i]);
 
-    std::cout << "\nSearch 30 -> index " << cbt.search(30) << "\n";
+    cout << "Level-order: "; levelOrder();
+    cout << "Inorder    : "; inorder(0); cout << "\n";
+    cout << "Size=" << n << ", Complete? " << (isComplete() ? "Yes" : "No") << "\n";
+    printRelations(0);
+    printRelations(1);
+    printRelations(4);
 
-    std::cout << "\nUpdate 30 -> 35:\n";
-    cbt.update(30, 35);
-    cbt.display("After update 30 -> 35:");
+    cout << "Search 30 -> index " << search(30) << "\n";
 
-    std::cout << "\nDelete 20 (swapped with last element 50):\n";
-    cbt.deleteElement(20);
-    cbt.display("Final Complete Binary Tree:");
+    update(30, 35);
+    cout << "After update 30 -> 35: "; levelOrder();
+
+    deleteNode(20);
+    cout << "After delete 20      : "; levelOrder();
+    cout << "Inorder              : "; inorder(0); cout << "\n";
+    cout << "Size=" << n << ", Complete? " << (isComplete() ? "Yes" : "No") << "\n";
     return 0;
 }

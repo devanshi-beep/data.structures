@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **random-access iterators** (`begin`/`end`, `cbegin`/`cend`, `rbegin`/`rend`). **Invalidation rules:** if `push_back`/`emplace_back`/`insert` causes reallocation (`size > capacity`), **all** iterators, pointers, and references are invalidated. Without reallocation, insertion/erasure invalidates iterators at and after the modified point (while `pop_back` only invalidates `end()` and the popped element's iterator).",
   "traversal": "Supports index loop `for (std::size_t i = 0; i < v.size(); ++i)`, range-based `for (int x : v)` / `for (auto& x : v)`, forward iterators `for (auto it = v.begin(); it != v.end(); ++it)`, and reverse iterators `for (auto rit = v.rbegin(); rit != v.rend(); ++rit)`.",
-  "code": "#include <iostream>\n#include <vector>\n#include <algorithm>\n#include <numeric>\n\nvoid printVec(const std::vector<int>& v, const char* label) {\n    std::cout << label << \" (size=\" << v.size() << \"): [\";\n    for (std::size_t i = 0; i < v.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << v[i];\n    }\n    std::cout << \"]\\n\";\n}\n\nint main() {\n    // Declaration and initialization\n    std::vector<int> v = {10, 20, 30};\n    std::vector<int> filled(4, 7);\n    printVec(filled, \"Filled\");\n\n    // Reserve avoids repeated reallocations\n    v.reserve(10);\n\n    // CREATE\n    v.push_back(40);\n    v.emplace_back(50);\n    v.insert(v.begin() + 2, 25); // insert 25 at index 2\n    printVec(v, \"After create\");\n\n    // READ\n    std::cout << \"front=\" << v.front() << \", back=\" << v.back()\n              << \", at(2)=\" << v.at(2) << \", empty=\" << (v.empty() ? \"true\" : \"false\")\n              << \", cap>=10: \" << (v.capacity() >= 10 ? \"yes\" : \"no\") << \"\\n\";\n\n    // SEARCH (linear)\n    auto it = std::find(v.begin(), v.end(), 30);\n    if (it != v.end()) {\n        std::cout << \"Found 30 at index \" << (it - v.begin()) << \"\\n\";\n    }\n\n    // UPDATE\n    v[0] = 15;\n    v.at(1) = 22;\n    printVec(v, \"After update\");\n\n    // DELETE: pop_back, erase, erase-remove idiom\n    v.pop_back(); // removes 50\n    v.erase(v.begin() + 2); // removes 25\n    v.push_back(22);\n    v.erase(std::remove(v.begin(), v.end(), 22), v.end()); // removes all 22s\n    printVec(v, \"After delete\");\n\n    // Sort, binary search, accumulate\n    std::vector<int> nums = {40, 10, 30, 20, 30};\n    std::sort(nums.begin(), nums.end());\n    auto lb = std::lower_bound(nums.begin(), nums.end(), 30);\n    std::cout << \"lower_bound(30) index=\" << (lb - nums.begin())\n              << \", sum=\" << std::accumulate(nums.begin(), nums.end(), 0) << \"\\n\";\n\n    // Remove duplicates from sorted vector\n    nums.erase(std::unique(nums.begin(), nums.end()), nums.end());\n    printVec(nums, \"Unique sorted\");\n\n    // TRAVERSAL: reverse iterator\n    std::cout << \"Reverse: \";\n    for (auto rit = nums.rbegin(); rit != nums.rend(); ++rit) {\n        std::cout << *rit << \" \";\n    }\n    std::cout << \"\\n\";\n\n    // Resize and clear\n    nums.resize(6, 99);\n    printVec(nums, \"Resized to 6\");\n    nums.clear();\n    std::cout << \"After clear, size=\" << nums.size() << \"\\n\";\n\n    // 2D vector initialization\n    std::vector<std::vector<int>> grid(2, std::vector<int>(3, 1));\n    std::cout << \"2D grid dims: \" << grid.size() << \"x\" << grid[0].size()\n              << \", grid[1][2]=\" << grid[1][2] << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "Filled (size=4): [7, 7, 7, 7]\nAfter create (size=6): [10, 20, 25, 30, 40, 50]\nfront=10, back=50, at(2)=25, empty=false, cap>=10: yes\nFound 30 at index 3\nAfter update (size=6): [15, 22, 25, 30, 40, 50]\nAfter delete (size=3): [15, 30, 40]\nlower_bound(30) index=2, sum=130\nUnique sorted (size=4): [10, 20, 30, 40]\nReverse: 40 30 20 10 \nResized to 6 (size=6): [10, 20, 30, 40, 99, 99]\nAfter clear, size=0\n2D grid dims: 2x3, grid[1][2]=1",
+  "code": "#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    // 1. Declare and initialize\n    vector<int> v = {10, 20, 30};\n\n    // 2. Create (insert elements)\n    v.push_back(40);\n    v.insert(v.begin() + 1, 15); // insert 15 at index 1\n\n    // 3. Read and search\n    cout << \"Front: \" << v.front() << \", Back: \" << v.back() << \"\\n\";\n    cout << \"At index 2: \" << v.at(2) << \", Size: \" << v.size() << \"\\n\";\n    auto it = find(v.begin(), v.end(), 30);\n    if (it != v.end()) {\n        cout << \"Found 30 at index: \" << (it - v.begin()) << \"\\n\";\n    }\n\n    // 4. Update element at index 0\n    v[0] = 5;\n\n    // 5. Delete elements\n    v.pop_back();                // remove 40\n    v.erase(v.begin() + 1);      // remove 15\n\n    // 6. Traverse with range-for\n    cout << \"Vector: \";\n    for (int x : v) {\n        cout << x << \" \";\n    }\n    cout << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "Front: 10, Back: 40\nAt index 2: 20, Size: 5\nFound 30 at index: 3\nVector: 5 20 30 ",
+  "codeGuide": {
+    "problem": "Demonstrate basic dynamic array operations—create, read, search, update, delete, and traverse—with `std::vector`.",
+    "approach": [
+      "Initialize a `vector<int>` and add elements at the end and at index `1`.",
+      "Read elements with `front()`, `back()`, `at()`, and locate `30` using `find`.",
+      "Update index `0`, remove elements with `pop_back()` and `erase()`, and print with range-for."
+    ],
+    "explanation": [
+      {
+        "line": "vector<int> v = {10, 20, 30};",
+        "note": "Creates a resizable dynamic array with three integers."
+      },
+      {
+        "line": "v.push_back(40); v.insert(v.begin() + 1, 15);",
+        "note": "Appends `40` at the end and inserts `15` at index `1`."
+      },
+      {
+        "line": "auto it = find(v.begin(), v.end(), 30);",
+        "note": "Finds `30` linearly and computes its index with `it - v.begin()`."
+      },
+      {
+        "line": "v[0] = 5;",
+        "note": "Directly overwrites the first element in O(1) time."
+      },
+      {
+        "line": "v.pop_back(); v.erase(v.begin() + 1);",
+        "note": "Deletes the last element (`40`) and the element at index `1` (`15`)."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`[10, 20, 30]` -> `[10, 15, 20, 30, 40]`."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`front=10`, `back=40`, `at(2)=20`, `30` found at index `3`."
+      },
+      {
+        "step": "3. Update",
+        "detail": "`v[0] = 5` -> `[5, 15, 20, 30, 40]`."
+      },
+      {
+        "step": "4. Delete & Print",
+        "detail": "After `pop_back()` and `erase`, output is `5 20 30`."
+      }
+    ],
+    "timeComplexity": "Access, update, and `push_back`/`pop_back` are **(amortized) O(1)**. Middle `insert`, `erase`, and `find` take **O(N)**."
+  },
   "methods": [
     {
       "name": "push_back(x) / emplace_back(args...)",

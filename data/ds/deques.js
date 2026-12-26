@@ -139,27 +139,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <stdexcept>\n\nclass Deque {\nprivate:\n    int* buf;\n    int cap;\n    int head;    // index of current front\n    int count;\n\n    void grow() {\n        int newCap = cap * 2;\n        int* next = new int[newCap];\n        for (int i = 0; i < count; ++i) {\n            next[i] = buf[(head + i) % cap]; // linearize from index 0\n        }\n        delete[] buf;\n        buf = next;\n        cap = newCap;\n        head = 0;\n    }\n\npublic:\n    explicit Deque(int initialCap = 4)\n        : buf(nullptr), cap(initialCap > 0 ? initialCap : 4), head(0), count(0) {\n        buf = new int[cap];\n    }\n\n    Deque(const Deque&) = delete;\n    Deque& operator=(const Deque&) = delete;\n\n    ~Deque() {\n        delete[] buf;\n    }\n\n    bool empty() const { return count == 0; }\n    int size() const { return count; }\n    int capacity() const { return cap; }\n\n    // CREATE: Push to front - O(1) amortized\n    void pushFront(int val) {\n        if (count == cap) grow();\n        head = (head - 1 + cap) % cap; // safe negative wrap-around\n        buf[head] = val;\n        ++count;\n    }\n\n    // CREATE: Push to back - O(1) amortized\n    void pushBack(int val) {\n        if (count == cap) grow();\n        int tailIdx = (head + count) % cap;\n        buf[tailIdx] = val;\n        ++count;\n    }\n\n    // READ: Front / Back / Random access - O(1)\n    int front() const {\n        if (empty()) throw std::underflow_error(\"front(): deque is empty\");\n        return buf[head];\n    }\n\n    int back() const {\n        if (empty()) throw std::underflow_error(\"back(): deque is empty\");\n        return buf[(head + count - 1) % cap];\n    }\n\n    int at(int idx) const {\n        if (idx < 0 || idx >= count) {\n            throw std::out_of_range(\"at(): index out of range\");\n        }\n        return buf[(head + idx) % cap];\n    }\n\n    // READ: Search first occurrence - O(n)\n    int search(int target) const {\n        for (int i = 0; i < count; ++i) {\n            if (buf[(head + i) % cap] == target) return i;\n        }\n        return -1;\n    }\n\n    // UPDATE: Update by index - O(1)\n    void updateAt(int idx, int newVal) {\n        if (idx < 0 || idx >= count) {\n            throw std::out_of_range(\"updateAt(): index out of range\");\n        }\n        buf[(head + idx) % cap] = newVal;\n    }\n\n    // UPDATE: Update first matching value - O(n)\n    bool updateValue(int oldVal, int newVal) {\n        int idx = search(oldVal);\n        if (idx == -1) return false;\n        buf[(head + idx) % cap] = newVal;\n        return true;\n    }\n\n    // DELETE: Pop from front - O(1)\n    int popFront() {\n        if (empty()) throw std::underflow_error(\"popFront(): deque is empty\");\n        int val = buf[head];\n        head = (head + 1) % cap;\n        --count;\n        return val;\n    }\n\n    // DELETE: Pop from back - O(1)\n    int popBack() {\n        if (empty()) throw std::underflow_error(\"popBack(): deque is empty\");\n        int idx = (head + count - 1) % cap;\n        int val = buf[idx];\n        --count;\n        return val;\n    }\n\n    // DELETE: Delete first matching value - O(n)\n    bool deleteValue(int target) {\n        int idx = search(target);\n        if (idx == -1) return false;\n        for (int i = idx; i < count - 1; ++i) {\n            buf[(head + i) % cap] = buf[(head + i + 1) % cap];\n        }\n        --count;\n        return true;\n    }\n\n    void display() const {\n        if (empty()) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        std::cout << \"[front] \";\n        for (int i = 0; i < count; ++i) {\n            std::cout << buf[(head + i) % cap];\n            if (i + 1 < count) std::cout << \" <-> \";\n        }\n        std::cout << \" [back] (size=\" << count << \", cap=\" << cap << \")\\n\";\n    }\n};\n\nint main() {\n    Deque dq;\n\n    std::cout << \"Initial: \";\n    dq.display();\n\n    // CREATE: 10..50 (mix pushBack to populate 10..50, trigger resize 4->8)\n    for (int x : {10, 20, 30, 40, 50}) {\n        dq.pushBack(x);\n    }\n    std::cout << \"After pushBack(10..50): \";\n    dq.display();\n\n    // Demonstrate pushFront wrapping around head\n    dq.pushFront(5);\n    std::cout << \"After pushFront(5): \";\n    dq.display();\n\n    // READ: O(1) ends + O(1) random access + O(n) search\n    std::cout << \"front() -> \" << dq.front() << \", back() -> \" << dq.back()\n              << \", at(3) -> \" << dq.at(3) << \"\\n\";\n    std::cout << \"search(30) -> index \" << dq.search(30) << \"\\n\";\n\n    // UPDATE\n    dq.updateValue(30, 35);\n    std::cout << \"After updateValue(30, 35): \";\n    dq.display();\n\n    // DELETE (middle, front, back)\n    dq.deleteValue(20);\n    std::cout << \"After deleteValue(20): \";\n    dq.display();\n\n    std::cout << \"popFront() -> \" << dq.popFront() << \"\\n\";\n    std::cout << \"popBack() -> \" << dq.popBack() << \"\\n\";\n    std::cout << \"Final: \";\n    dq.display();\n\n    return 0;\n}\n",
-    "scratchOutput": "Initial: [empty]\nAfter pushBack(10..50): [front] 10 <-> 20 <-> 30 <-> 40 <-> 50 [back] (size=5, cap=8)\nAfter pushFront(5): [front] 5 <-> 10 <-> 20 <-> 30 <-> 40 <-> 50 [back] (size=6, cap=8)\nfront() -> 5, back() -> 50, at(3) -> 30\nsearch(30) -> index 3\nAfter updateValue(30, 35): [front] 5 <-> 10 <-> 20 <-> 35 <-> 40 <-> 50 [back] (size=6, cap=8)\nAfter deleteValue(20): [front] 5 <-> 10 <-> 35 <-> 40 <-> 50 [back] (size=5, cap=8)\npopFront() -> 5\npopBack() -> 50\nFinal: [front] 10 <-> 35 <-> 40 [back] (size=3, cap=8)",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int MAX = 5;\nint arr[MAX];\nint front = -1, rear = -1;\n\nbool isFull() {\n    return (rear + 1) % MAX == front;\n}\n\nbool isEmpty() {\n    return front == -1;\n}\n\nvoid insertFront(int x) {\n    if (isFull()) {\n        cout << \"Deque is Full! Cannot insert \" << x << endl;\n        return;\n    }\n    if (isEmpty()) front = rear = 0;\n    else front = (front - 1 + MAX) % MAX;\n    arr[front] = x;\n    cout << \"Inserted front: \" << x << endl;\n}\n\nvoid insertRear(int x) {\n    if (isFull()) {\n        cout << \"Deque is Full! Cannot insert \" << x << endl;\n        return;\n    }\n    if (isEmpty()) front = rear = 0;\n    else rear = (rear + 1) % MAX;\n    arr[rear] = x;\n    cout << \"Inserted rear: \" << x << endl;\n}\n\nvoid deleteFront() {\n    if (isEmpty()) {\n        cout << \"Deque is Empty!\" << endl;\n        return;\n    }\n    cout << \"Deleted front: \" << arr[front] << endl;\n    if (front == rear) front = rear = -1;\n    else front = (front + 1) % MAX;\n}\n\nvoid deleteRear() {\n    if (isEmpty()) {\n        cout << \"Deque is Empty!\" << endl;\n        return;\n    }\n    cout << \"Deleted rear: \" << arr[rear] << endl;\n    if (front == rear) front = rear = -1;\n    else rear = (rear - 1 + MAX) % MAX;\n}\n\nvoid display() {\n    if (isEmpty()) {\n        cout << \"Deque is Empty!\" << endl;\n        return;\n    }\n    cout << \"Deque: \";\n    int i = front;\n    while (true) {\n        cout << arr[i] << \" \";\n        if (i == rear) break;\n        i = (i + 1) % MAX;\n    }\n    cout << endl;\n}\n\nint main() {\n    insertRear(10);\n    insertRear(20);\n    insertFront(5);\n    insertRear(30);\n    insertFront(1);\n    insertRear(99);\n    display();\n    deleteFront();\n    deleteRear();\n    display();\n    deleteFront();\n    deleteFront();\n    deleteFront();\n    deleteRear();\n    display();\n    return 0;\n}",
+    "scratchOutput": "Inserted rear: 10\nInserted rear: 20\nInserted front: 5\nInserted rear: 30\nInserted front: 1\nDeque is Full! Cannot insert 99\nDeque: 1 5 10 20 30 \nDeleted front: 1\nDeleted rear: 30\nDeque: 5 10 20 \nDeleted front: 5\nDeleted front: 10\nDeleted front: 20\nDeque is Empty!\nDeque is Empty!",
     "codeSections": [
       {
-        "title": "Circular Dynamic Buffer with grow()",
-        "explanation": "When `count == cap`, `grow()` doubles capacity and copies logical elements starting at index `0`, resetting `head = 0` so modular math remains trivial."
+        "title": "Circular Buffer Helpers",
+        "explanation": "`isFull()` checks `(rear + 1) % MAX == front` and `isEmpty()` checks `front == -1`, reused cleanly by all four end operations."
       },
       {
-        "title": "Safe Negative Wrap-Around",
-        "explanation": "`pushFront` uses `(head - 1 + cap) % cap` so stepping left from index `0` lands cleanly at `cap - 1`."
+        "title": "Safe Backward Wrap-Around",
+        "explanation": "`insertFront()` and `deleteRear()` use `(index - 1 + MAX) % MAX` so stepping left from index `0` wraps safely to `MAX - 1` instead of becoming `-1`."
       },
       {
-        "title": "Unified Stack + Queue + Indexing API",
-        "explanation": "Demonstrates `pushFront`, `pushBack`, `popFront`, `popBack`, `at(i)`, `search`, `updateValue`, and `deleteValue` all in one clean class."
+        "title": "Insert & Delete at Both Ends",
+        "explanation": "All four operations (`insertFront`, `insertRear`, `deleteFront`, `deleteRear`) run in `O(1)` time and reset `front = rear = -1` when emptying."
+      },
+      {
+        "title": "display()",
+        "explanation": "Walks from `front` to `rear` with `% MAX` so elements always appear in logical front-to-rear order."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::deque<T>",
     "stlNote": "Defined in `<deque>`, `std::deque<T>` is the default backing container for both `std::stack` and `std::queue`. It exposes random-access iterators, `push_front`/`push_back`, `pop_front`/`pop_back`, `[]`/`at()`, `insert()`, and `erase()`.",
-    "stlCode": "#include <iostream>\n#include <deque>\n#include <algorithm>\n\nvoid printDeque(const std::deque<int>& dq) {\n    if (dq.empty()) {\n        std::cout << \"[empty]\\n\";\n        return;\n    }\n    std::cout << \"[front] \";\n    for (std::size_t i = 0; i < dq.size(); ++i) {\n        std::cout << dq[i];\n        if (i + 1 < dq.size()) std::cout << \" <-> \";\n    }\n    std::cout << \" [back] (size=\" << dq.size() << \")\\n\";\n}\n\nint main() {\n    std::deque<int> dq;\n\n    // CREATE\n    for (int x : {10, 20, 30, 40, 50}) {\n        dq.push_back(x);\n    }\n    std::cout << \"After push_back(10..50): \";\n    printDeque(dq);\n\n    dq.push_front(5);\n    std::cout << \"After push_front(5): \";\n    printDeque(dq);\n\n    // READ: O(1) random access & ends + O(n) find\n    std::cout << \"front() -> \" << dq.front() << \", back() -> \" << dq.back()\n              << \", dq[3] -> \" << dq[3] << \"\\n\";\n    auto it = std::find(dq.begin(), dq.end(), 30);\n    if (it != dq.end()) {\n        std::cout << \"find(30) -> index \" << (it - dq.begin()) << \"\\n\";\n    }\n\n    // UPDATE: O(1) at iterator/index\n    if (it != dq.end()) *it = 35;\n    std::cout << \"After update(30 -> 35): \";\n    printDeque(dq);\n\n    // DELETE: middle O(n), ends O(1)\n    auto delIt = std::find(dq.begin(), dq.end(), 20);\n    if (delIt != dq.end()) dq.erase(delIt);\n    std::cout << \"After erase(20): \";\n    printDeque(dq);\n\n    dq.pop_front();\n    dq.pop_back();\n    std::cout << \"After pop_front() & pop_back(): \";\n    printDeque(dq);\n\n    return 0;\n}\n",
-    "stlOutput": "After push_back(10..50): [front] 10 <-> 20 <-> 30 <-> 40 <-> 50 [back] (size=5)\nAfter push_front(5): [front] 5 <-> 10 <-> 20 <-> 30 <-> 40 <-> 50 [back] (size=6)\nfront() -> 5, back() -> 50, dq[3] -> 30\nfind(30) -> index 3\nAfter update(30 -> 35): [front] 5 <-> 10 <-> 20 <-> 35 <-> 40 <-> 50 [back] (size=6)\nAfter erase(20): [front] 5 <-> 10 <-> 35 <-> 40 <-> 50 [back] (size=5)\nAfter pop_front() & pop_back(): [front] 10 <-> 35 <-> 40 [back] (size=3)",
+    "stlCode": "#include <iostream>\n#include <deque>\nusing namespace std;\n\nint main() {\n    deque<int> dq;\n    dq.push_back(10);\n    dq.push_back(20);\n    dq.push_front(5);\n    dq.push_front(1);\n\n    cout << \"Deque: \";\n    for (int i = 0; i < (int)dq.size(); i++)\n        cout << dq[i] << \" \";\n    cout << endl;\n\n    cout << \"Front: \" << dq.front() << \", Back: \" << dq.back() << endl;\n\n    dq.pop_front();\n    dq.pop_back();\n    cout << \"After pops: \";\n    for (int x : dq)\n        cout << x << \" \";\n    cout << endl;\n    return 0;\n}",
+    "stlOutput": "Deque: 1 5 10 20 \nFront: 1, Back: 20\nAfter pops: 5 10 ",
     "stlHighlights": [
       {
         "aspect": "Header & Architecture",
@@ -177,7 +181,90 @@ window.DSA_REGISTER_DS({
         "aspect": "Reference Stability",
         "detail": "Pushing at either end keeps existing element pointers/references valid (unlike `std::vector`), though iterators are invalidated."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a Double-Ended Queue (Deque) using a circular array supporting O(1) insertion and deletion at both front and rear.",
+      "approach": [
+        "Use `int arr[MAX]` with `front = rear = -1` and circular wrap-around.",
+        "Move forward with `(idx + 1) % MAX` for `insertRear` and `deleteFront`.",
+        "Move backward with `(idx - 1 + MAX) % MAX` for `insertFront` and `deleteRear`.",
+        "Handle empty/full checks and single-element reset (`front == rear`)."
+      ],
+      "explanation": [
+        {
+          "line": "return (rear + 1) % MAX == front;",
+          "note": "Circular buffer full check shared by both insert functions."
+        },
+        {
+          "line": "front = (front - 1 + MAX) % MAX;",
+          "note": "Adding `MAX` before `% MAX` keeps the index non-negative when `front == 0`."
+        },
+        {
+          "line": "rear = (rear - 1 + MAX) % MAX;",
+          "note": "Steps `rear` backward safely for `deleteRear()`."
+        },
+        {
+          "line": "if (front == rear) front = rear = -1;",
+          "note": "Resets both indices when the last remaining element is removed."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "insertRear 10, 20; insertFront 5; insertRear 30; insertFront 1",
+          "detail": "Wraps `front` backward; logical deque is `1 5 10 20 30`."
+        },
+        {
+          "step": "insertRear 99",
+          "detail": "`isFull()` is true, so `99` is rejected."
+        },
+        {
+          "step": "deleteFront & deleteRear",
+          "detail": "Removes `1` from front and `30` from rear; deque becomes `5 10 20`."
+        },
+        {
+          "step": "Delete remaining + 1 extra",
+          "detail": "Clears `5, 10, 20`, resets to empty, then `deleteRear()` prints `Deque is Empty!`."
+        }
+      ],
+      "timeComplexity": "Insert/Delete at front or rear: O(1), Display: O(n), Space: O(MAX)"
+    },
+    "stlGuide": {
+      "problem": "Demonstrate inserting, deleting, and indexing elements at both ends using C++ STL `std::deque`.",
+      "approach": [
+        "Include `<deque>` and declare `deque<int> dq;`.",
+        "Use `push_front`/`push_back` to insert at either end and `pop_front`/`pop_back` to remove.",
+        "Access elements directly with `front()`, `back()`, or `dq[i]`."
+      ],
+      "explanation": [
+        {
+          "line": "dq.push_front(5); dq.push_back(20);",
+          "note": "Both ends support O(1) amortized insertion."
+        },
+        {
+          "line": "dq[i]",
+          "note": "Unlike `std::queue`, `std::deque` supports random access indexing."
+        },
+        {
+          "line": "dq.pop_front(); dq.pop_back();",
+          "note": "Removes elements from both ends in O(1) time."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Push 10, 20 back and 5, 1 front",
+          "detail": "Deque contents: `1 5 10 20`."
+        },
+        {
+          "step": "Check front and back",
+          "detail": "`front() = 1`, `back() = 20`."
+        },
+        {
+          "step": "pop_front and pop_back",
+          "detail": "Removes `1` and `20`, leaving `5 10`."
+        }
+      ],
+      "timeComplexity": "push/pop at both ends & operator[]: O(1), Traversal: O(n)"
+    }
   },
   "complexity": {
     "rows": [

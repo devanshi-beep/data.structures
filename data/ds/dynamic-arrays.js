@@ -140,31 +140,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <cstddef>\n#include <iostream>\n#include <stdexcept>\n\n// Resizable contiguous array using 2x geometric growth and 1/4 hysteresis shrink.\nclass DynamicArray {\nprivate:\n    int* data;\n    std::size_t sz;\n    std::size_t cap;\n\n    void resize(std::size_t newCap) {\n        if (newCap < sz) {\n            newCap = sz;\n        }\n        int* newData = (newCap > 0) ? new int[newCap]() : nullptr;\n        for (std::size_t i = 0; i < sz; ++i) {\n            newData[i] = data[i];\n        }\n        delete[] data;\n        data = newData;\n        cap = newCap;\n    }\n\npublic:\n    explicit DynamicArray(std::size_t initialCap = 2)\n        : data(nullptr), sz(0), cap(initialCap) {\n        if (cap > 0) {\n            data = new int[cap]();\n        }\n    }\n\n    DynamicArray(const DynamicArray& other)\n        : data(other.cap > 0 ? new int[other.cap]() : nullptr),\n          sz(other.sz),\n          cap(other.cap) {\n        for (std::size_t i = 0; i < sz; ++i) {\n            data[i] = other.data[i];\n        }\n    }\n\n    DynamicArray& operator=(const DynamicArray& other) {\n        if (this == &other) {\n            return *this;\n        }\n        int* newData = (other.cap > 0) ? new int[other.cap]() : nullptr;\n        for (std::size_t i = 0; i < other.sz; ++i) {\n            newData[i] = other.data[i];\n        }\n        delete[] data;\n        data = newData;\n        sz = other.sz;\n        cap = other.cap;\n        return *this;\n    }\n\n    ~DynamicArray() {\n        delete[] data;\n    }\n\n    // CREATE / populate from array\n    void create(const int* values, std::size_t count) {\n        if (count > cap) {\n            resize(count);\n        }\n        for (std::size_t i = 0; i < count; ++i) {\n            data[i] = values[i];\n        }\n        sz = count;\n    }\n\n    // INSERT at end (amortized O(1))\n    void insert(int value) {\n        if (sz == cap) {\n            std::size_t newCap = (cap == 0) ? 1 : cap * 2;\n            std::cout << \"  [grow] capacity \" << cap << \" -> \" << newCap << \"\\n\";\n            resize(newCap);\n        }\n        data[sz++] = value;\n    }\n\n    // INSERT at arbitrary index [0..sz]\n    void insertAt(std::size_t index, int value) {\n        if (index > sz) {\n            throw std::out_of_range(\"Insert index out of bounds\");\n        }\n        if (sz == cap) {\n            resize((cap == 0) ? 1 : cap * 2);\n        }\n        for (std::size_t i = sz; i > index; --i) {\n            data[i] = data[i - 1];\n        }\n        data[index] = value;\n        ++sz;\n    }\n\n    // READ element at index\n    int read(std::size_t index) const {\n        if (index >= sz) {\n            throw std::out_of_range(\"Read index out of bounds\");\n        }\n        return data[index];\n    }\n\n    // SEARCH first occurrence\n    int search(int target) const {\n        for (std::size_t i = 0; i < sz; ++i) {\n            if (data[i] == target) {\n                return static_cast<int>(i);\n            }\n        }\n        return -1;\n    }\n\n    // UPDATE by index\n    void update(std::size_t index, int newValue) {\n        if (index >= sz) {\n            throw std::out_of_range(\"Update index out of bounds\");\n        }\n        data[index] = newValue;\n    }\n\n    // UPDATE first occurrence of oldValue\n    bool updateValue(int oldValue, int newValue) {\n        int idx = search(oldValue);\n        if (idx == -1) {\n            return false;\n        }\n        data[idx] = newValue;\n        return true;\n    }\n\n    // DELETE first occurrence with optional shrink hysteresis\n    bool deleteElement(int target) {\n        int idx = search(target);\n        if (idx == -1) {\n            return false;\n        }\n        for (std::size_t i = static_cast<std::size_t>(idx); i + 1 < sz; ++i) {\n            data[i] = data[i + 1];\n        }\n        --sz;\n        if (cap > 4 && sz * 4 <= cap) {\n            resize(cap / 2);\n        }\n        return true;\n    }\n\n    std::size_t size() const { return sz; }\n    std::size_t capacity() const { return cap; }\n\n    void display(const char* label = \"DynamicArray\") const {\n        std::cout << label << \" [\";\n        for (std::size_t i = 0; i < sz; ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << data[i];\n        }\n        std::cout << \"] (size=\" << sz << \", cap=\" << cap << \")\\n\";\n    }\n};\n\nint main() {\n    DynamicArray arr(2);\n    arr.display(\"Initial\");\n\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int v : vals) {\n        arr.insert(v);\n    }\n    arr.display(\"After Insert\");\n\n    std::cout << \"Read index 2: \" << arr.read(2) << \"\\n\";\n    std::cout << \"Search 40: index \" << arr.search(40) << \"\\n\";\n\n    arr.updateValue(30, 35);\n    arr.display(\"After Update 30->35\");\n\n    arr.deleteElement(20);\n    arr.display(\"After Delete 20\");\n\n    arr.display(\"Final\");\n    return 0;\n}\n",
-    "scratchOutput": "Initial [] (size=0, cap=2)\n  [grow] capacity 2 -> 4\n  [grow] capacity 4 -> 8\nAfter Insert [10, 20, 30, 40, 50] (size=5, cap=8)\nRead index 2: 30\nSearch 40: index 3\nAfter Update 30->35 [10, 20, 35, 40, 50] (size=5, cap=8)\nAfter Delete 20 [10, 35, 40, 50] (size=4, cap=8)\nFinal [10, 35, 40, 50] (size=4, cap=8)",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nvoid display(int arr[], int n, int cap) {\n    cout << \"[ \";\n    for (int i = 0; i < n; i++) cout << arr[i] << \" \";\n    cout << \"] (size=\" << n << \", cap=\" << cap << \")\\n\";\n}\n\nvoid grow(int* &arr, int n, int &cap) {\n    int newCap = cap * 2;\n    int *temp = new int[newCap];\n    for (int i = 0; i < n; i++) temp[i] = arr[i];\n    delete[] arr;\n    arr = temp;\n    cap = newCap;\n}\n\nvoid pushBack(int* &arr, int &n, int &cap, int val) {\n    if (n == cap) grow(arr, n, cap);\n    arr[n++] = val;\n}\n\nvoid insertAt(int* &arr, int &n, int &cap, int pos, int val) {\n    if (pos < 0 || pos > n) {\n        cout << \"Invalid insert position\\n\";\n        return;\n    }\n    if (n == cap) grow(arr, n, cap);\n    for (int i = n; i > pos; i--) arr[i] = arr[i - 1];\n    arr[pos] = val;\n    n++;\n}\n\nint search(int arr[], int n, int key) {\n    for (int i = 0; i < n; i++) {\n        if (arr[i] == key) return i;\n    }\n    return -1;\n}\n\nvoid updateAt(int arr[], int n, int pos, int val) {\n    if (pos < 0 || pos >= n) {\n        cout << \"Invalid update position\\n\";\n        return;\n    }\n    arr[pos] = val;\n}\n\nvoid deleteAt(int arr[], int &n, int pos) {\n    if (n == 0 || pos < 0 || pos >= n) {\n        cout << \"Invalid delete position\\n\";\n        return;\n    }\n    for (int i = pos; i < n - 1; i++) arr[i] = arr[i + 1];\n    n--;\n}\n\nint main() {\n    int cap = 2, n = 0;\n    int *arr = new int[cap];\n\n    for (int val = 10; val <= 50; val += 10) {\n        pushBack(arr, n, cap, val);\n    }\n    cout << \"After pushBack 10..50: \";\n    display(arr, n, cap);\n\n    insertAt(arr, n, cap, 2, 25);\n    cout << \"After insert 25 at 2: \";\n    display(arr, n, cap);\n\n    cout << \"Search 40 -> index \" << search(arr, n, 40) << \"\\n\";\n\n    updateAt(arr, n, 0, 15);\n    cout << \"After update index 0 to 15: \";\n    display(arr, n, cap);\n\n    deleteAt(arr, n, 3);\n    cout << \"After delete index 3: \";\n    display(arr, n, cap);\n\n    delete[] arr;\n    return 0;\n}",
+    "scratchOutput": "After pushBack 10..50: [ 10 20 30 40 50 ] (size=5, cap=8)\nAfter insert 25 at 2: [ 10 20 25 30 40 50 ] (size=6, cap=8)\nSearch 40 -> index 4\nAfter update index 0 to 15: [ 15 20 25 30 40 50 ] (size=6, cap=8)\nAfter delete index 3: [ 15 20 25 40 50 ] (size=5, cap=8)",
     "codeSections": [
       {
-        "title": "resize() Helper",
-        "explanation": "Allocates a fresh buffer, copies `[0..sz-1]`, frees the old block, and swaps the pointer. Allocates before freeing for exception safety."
+        "title": "Heap Growth with grow()",
+        "explanation": "When `size` hits `cap`, `grow()` allocates a new array of size `2 * cap`, copies elements over, frees the old block with `delete[]`, and updates `arr`."
       },
       {
-        "title": "Geometric Growth in insert()",
-        "explanation": "Doubles `cap` whenever `sz == cap` (`2 -> 4 -> 8`). Across `n` appends, total element copies remain `< 2n`, proving amortized `O(1)` append."
+        "title": "Append & Insert",
+        "explanation": "`pushBack()` appends at the end, resizing only when full. `insertAt()` validates `pos`, grows if needed, and shifts trailing elements right."
       },
       {
-        "title": "Rule of Three Ownership",
-        "explanation": "Handles empty (`cap == 0`) arrays cleanly during copy construction, self-assignment-safe copy assignment, and destruction."
+        "title": "Search, Update & Delete",
+        "explanation": "`search()` scans linearly, `updateAt()` modifies an element in O(1), and `deleteAt()` shifts elements left to remove an item."
       },
       {
-        "title": "Hysteresis Shrink on Delete",
-        "explanation": "Shifts trailing elements left and halves capacity only when `cap > 4 && sz * 4 <= cap` (25% full), preventing grow/shrink thrashing."
+        "title": "Memory Cleanup",
+        "explanation": "Because the array lives on the heap (`new int[cap]`), `main()` calls `delete[] arr;` before exiting to avoid a memory leak."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::vector<T>",
     "stlNote": "`std::vector<T>` (in `<vector>`) is the standard C++17 dynamic array implementation. It automatically manages heap growth (commonly `1.5x` on MSVC or `2x` on GCC/libstdc++), exception-safe moves, and RAII cleanup.",
-    "stlCode": "#include <algorithm>\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> vec;\n    vec.reserve(2); // start with capacity 2 to observe growth\n\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int v : vals) {\n        vec.push_back(v);\n    }\n\n    auto display = [&](const char* label) {\n        std::cout << label << \" [\";\n        for (std::size_t i = 0; i < vec.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << vec[i];\n        }\n        std::cout << \"] (size=\" << vec.size() << \", cap=\" << vec.capacity() << \")\\n\";\n    };\n\n    display(\"After Insert\");\n\n    std::cout << \"Read index 2: \" << vec.at(2) << \"\\n\";\n    auto it = std::find(vec.begin(), vec.end(), 40);\n    if (it != vec.end()) {\n        std::cout << \"Search 40: index \" << (it - vec.begin()) << \"\\n\";\n    }\n\n    // Update 30 -> 35\n    auto upd = std::find(vec.begin(), vec.end(), 30);\n    if (upd != vec.end()) {\n        *upd = 35;\n    }\n    display(\"After Update 30->35\");\n\n    // Delete 20\n    auto del = std::find(vec.begin(), vec.end(), 20);\n    if (del != vec.end()) {\n        vec.erase(del);\n    }\n    display(\"Final\");\n\n    return 0;\n}\n",
-    "stlOutput": "After Insert [10, 20, 30, 40, 50] (size=5, cap=8)\nRead index 2: 30\nSearch 40: index 3\nAfter Update 30->35 [10, 20, 35, 40, 50] (size=5, cap=8)\nFinal [10, 35, 40, 50] (size=4, cap=8)",
+    "stlCode": "#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> arr;\n    for (int val = 10; val <= 50; val += 10) {\n        arr.push_back(val);\n    }\n    cout << \"Initial: \";\n    for (int x : arr) cout << x << \" \";\n    cout << \"(size=\" << arr.size() << \", cap=\" << arr.capacity() << \")\\n\";\n\n    arr.insert(arr.begin() + 2, 25);\n    auto it = find(arr.begin(), arr.end(), 40);\n    if (it != arr.end()) {\n        cout << \"Found 40 at index \" << (it - arr.begin()) << \"\\n\";\n    }\n\n    arr[0] = 15;\n    arr.erase(arr.begin() + 3);\n    cout << \"After edits: \";\n    for (int x : arr) cout << x << \" \";\n    cout << \"\\n\";\n\n    arr.pop_back();\n    cout << \"After pop_back: \";\n    for (int x : arr) cout << x << \" \";\n    cout << \"\\n\";\n\n    return 0;\n}",
+    "stlOutput": "Initial: 10 20 30 40 50 (size=5, cap=8)\nFound 40 at index 4\nAfter edits: 15 20 25 40 50 \nAfter pop_back: 15 20 25 40 ",
     "stlHighlights": [
       {
         "aspect": "Declaration",
@@ -186,7 +186,113 @@ window.DSA_REGISTER_DS({
         "aspect": "Erase-Remove Idiom",
         "detail": "`vec.erase(std::remove(vec.begin(), vec.end(), val), vec.end())` deletes all matching values in one `O(n)` pass."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Build a resizable dynamic array on the heap that doubles its capacity automatically when full.",
+      "approach": [
+        "Track pointer `arr`, current count `n`, and allocated capacity `cap` (starting at 2).",
+        "Double `cap` in `grow()` whenever `n == cap` by allocating a bigger array, copying, and freeing the old one.",
+        "Provide pushBack, insertAt, search, updateAt, deleteAt, and free the heap array with `delete[]`."
+      ],
+      "explanation": [
+        {
+          "line": "int *temp = new int[newCap];",
+          "note": "Allocates a new heap block twice as large."
+        },
+        {
+          "line": "delete[] arr; arr = temp;",
+          "note": "Frees the old memory and redirects arr to the new block."
+        },
+        {
+          "line": "if (n == cap) grow(arr, n, cap);",
+          "note": "Triggers automatic resizing only when the buffer is full."
+        },
+        {
+          "line": "arr[n++] = val;",
+          "note": "Appends at the end and increments size in one step."
+        },
+        {
+          "line": "for (int i = pos; i < n - 1; i++) arr[i] = arr[i + 1];",
+          "note": "Shifts elements left after deletion."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Init",
+          "detail": "cap = 2, n = 0."
+        },
+        {
+          "step": "2. Push 10, 20, 30, 40, 50",
+          "detail": "Grows 2 -> 4 when pushing 30, and 4 -> 8 when pushing 50. Result: [10,20,30,40,50], cap = 8."
+        },
+        {
+          "step": "3. Insert(2, 25)",
+          "detail": "Result: [10,20,25,30,40,50], n = 6, cap = 8."
+        },
+        {
+          "step": "4. Search(40)",
+          "detail": "Finds 40 at index 4."
+        },
+        {
+          "step": "5. Update(0, 15) & Delete(3)",
+          "detail": "Replaces 10 with 15, then removes 30 -> [15,20,25,40,50], n = 5."
+        }
+      ],
+      "timeComplexity": "Amortized `pushBack` is O(1) because doubling happens rarely; a single resize copy is O(n). Random read/update is O(1), and insert/delete/search take O(n). Space is O(n)."
+    },
+    "stlGuide": {
+      "problem": "Use `std::vector` to manage a dynamic array automatically without manual `new[]` or `delete[]`.",
+      "approach": [
+        "Append elements `10..50` with `push_back()` and inspect `size()` and `capacity()`.",
+        "Insert at index 2 with `insert()`, search with `find()`, and update directly with `[]`.",
+        "Remove elements using `erase()` and `pop_back()`."
+      ],
+      "explanation": [
+        {
+          "line": "arr.push_back(val);",
+          "note": "Appends to the end and grows capacity automatically."
+        },
+        {
+          "line": "arr.size(), arr.capacity()",
+          "note": "Shows active count vs. currently reserved memory slots."
+        },
+        {
+          "line": "arr.insert(arr.begin() + 2, 25);",
+          "note": "Inserts 25 at index 2, shifting later items right."
+        },
+        {
+          "line": "arr.erase(arr.begin() + 3);",
+          "note": "Deletes index 3, shifting later items left."
+        },
+        {
+          "line": "arr.pop_back();",
+          "note": "Removes the last element in O(1)."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Push 10..50",
+          "detail": "arr = [10, 20, 30, 40, 50], size = 5."
+        },
+        {
+          "step": "2. Insert(2, 25)",
+          "detail": "arr = [10, 20, 25, 30, 40, 50]."
+        },
+        {
+          "step": "3. Find(40)",
+          "detail": "Located at index 4."
+        },
+        {
+          "step": "4. Update & Erase",
+          "detail": "arr[0] = 15, erase index 3 (30) -> [15, 20, 25, 40, 50]."
+        },
+        {
+          "step": "5. pop_back()",
+          "detail": "Removes 50 -> [15, 20, 25, 40]."
+        }
+      ],
+      "timeComplexity": "`push_back` is amortized O(1) and `pop_back`/index access are O(1). `insert`, `erase`, and `find` take O(n). Space is O(n)."
+    }
   },
   "complexity": {
     "rows": [

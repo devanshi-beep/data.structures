@@ -135,20 +135,20 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <vector>\n\nclass SparseTable {\nprivate:\n    int n;\n    std::vector<int> arr;\n    std::vector<int> logs;\n    std::vector<std::vector<int>> st; // st[k][i] = min on [i, i + 2^k - 1]\n\n    void buildInternal() {\n        n = static_cast<int>(arr.size());\n        logs.assign(n + 1, 0);\n        for (int i = 2; i <= n; ++i) {\n            logs[i] = logs[i / 2] + 1;\n        }\n        st.clear();\n        if (n == 0) return;\n\n        int maxK = logs[n] + 1;\n        st.assign(maxK, std::vector<int>(n, 0));\n        for (int i = 0; i < n; ++i) {\n            st[0][i] = arr[i];\n        }\n        for (int k = 1; k < maxK; ++k) {\n            int half = 1 << (k - 1);\n            int limit = n - (1 << k) + 1;\n            for (int i = 0; i < limit; ++i) {\n                st[k][i] = std::min(st[k - 1][i], st[k - 1][i + half]);\n            }\n        }\n    }\n\npublic:\n    SparseTable() : n(0) {}\n\n    explicit SparseTable(const std::vector<int>& values) {\n        build(values);\n    }\n\n    // CREATE / BUILD in O(n log n)\n    void build(const std::vector<int>& values) {\n        arr = values;\n        buildInternal();\n    }\n\n    int size() const { return n; }\n    bool empty() const { return n == 0; }\n\n    // READ: Range Minimum Query on [l, r] (0-based, inclusive) in O(1)\n    bool queryMin(int l, int r, int& result) const {\n        if (n == 0 || l < 0 || r >= n || l > r) return false;\n        int k = logs[r - l + 1];\n        int rightStart = r - (1 << k) + 1;\n        result = std::min(st[k][l], st[k][rightStart]);\n        return true;\n    }\n\n    // READ: direct access O(1)\n    bool get(int idx, int& value) const {\n        if (idx < 0 || idx >= n) return false;\n        value = arr[idx];\n        return true;\n    }\n\n    // READ: linear search returning 0-based index or -1\n    int search(int target) const {\n        for (int i = 0; i < n; ++i) {\n            if (arr[i] == target) return i;\n        }\n        return -1;\n    }\n\n    // INSERT: Sparse Table is immutable -> rebuild in O(n log n)\n    void insertAt(int idx, int value) {\n        if (idx < 0) idx = 0;\n        if (idx > n) idx = n;\n        arr.insert(arr.begin() + idx, value);\n        buildInternal();\n    }\n\n    // UPDATE: Sparse Table is immutable -> rebuild in O(n log n)\n    bool updateAt(int idx, int newValue) {\n        if (idx < 0 || idx >= n) return false;\n        arr[idx] = newValue;\n        buildInternal();\n        return true;\n    }\n\n    // DELETE: Sparse Table is immutable -> rebuild in O(n log n)\n    bool deleteAt(int idx) {\n        if (idx < 0 || idx >= n) return false;\n        arr.erase(arr.begin() + idx);\n        buildInternal();\n        return true;\n    }\n\n    bool deleteByValue(int target) {\n        int idx = search(target);\n        if (idx == -1) return false;\n        return deleteAt(idx);\n    }\n\n    void display() const {\n        std::cout << \"arr: [\";\n        for (int i = 0; i < n; ++i) {\n            std::cout << arr[i] << (i + 1 < n ? \", \" : \"\");\n        }\n        std::cout << \"] (levels=\" << st.size() << \")\\n\";\n    }\n};\n\nint main() {\n    SparseTable table;\n    std::cout << \"Empty table? \" << (table.empty() ? \"yes\" : \"no\") << \"\\n\";\n\n    // Build with 30, 10, 50, 20, 40\n    table.build({30, 10, 50, 20, 40});\n    std::cout << \"After build: \";\n    table.display();\n\n    int ans = 0;\n    if (table.queryMin(0, 4, ans)) std::cout << \"queryMin(0, 4) = \" << ans << \"\\n\";\n    if (table.queryMin(2, 4, ans)) std::cout << \"queryMin(2, 4) = \" << ans << \"\\n\";\n    if (table.queryMin(0, 0, ans)) std::cout << \"queryMin(0, 0) = \" << ans << \"\\n\";\n    std::cout << \"search(20) index = \" << table.search(20) << \"\\n\";\n\n    // Update 30 -> 35 (triggers O(n log n) rebuild)\n    table.updateAt(0, 35);\n    std::cout << \"After updateAt(0, 35): \";\n    table.display();\n    if (table.queryMin(0, 0, ans)) std::cout << \"queryMin(0, 0) = \" << ans << \"\\n\";\n\n    // Delete value 20 (triggers O(n log n) rebuild)\n    table.deleteByValue(20);\n    std::cout << \"After deleteByValue(20): \";\n    table.display();\n    if (table.queryMin(2, 3, ans)) std::cout << \"queryMin(2, 3) = \" << ans << \"\\n\";\n\n    // Insert 5 at index 2 (triggers O(n log n) rebuild)\n    table.insertAt(2, 5);\n    std::cout << \"After insertAt(2, 5): \";\n    table.display();\n    if (table.queryMin(0, 4, ans)) std::cout << \"queryMin(0, 4) = \" << ans << \"\\n\";\n\n    return 0;\n}\n",
-    "scratchOutput": "Empty table? yes\nAfter build: arr: [30, 10, 50, 20, 40] (levels=3)\nqueryMin(0, 4) = 10\nqueryMin(2, 4) = 20\nqueryMin(0, 0) = 30\nsearch(20) index = 3\nAfter updateAt(0, 35): arr: [35, 10, 50, 20, 40] (levels=3)\nqueryMin(0, 0) = 35\nAfter deleteByValue(20): arr: [35, 10, 50, 40] (levels=3)\nqueryMin(2, 3) = 40\nAfter insertAt(2, 5): arr: [35, 10, 5, 50, 40] (levels=3)\nqueryMin(0, 4) = 5",
+    "scratchCode": "#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nconst int MAXN = 100;\nconst int MAXL = 10;\n\nint arr[MAXN];\nint st[MAXL][MAXN];  // st[k][i] = min on arr[i .. i + 2^k - 1]\nint lg[MAXN];        // precomputed floor(log2(len))\nint n = 0;\n\nvoid build(vector<int> vals) {\n    n = (int)vals.size();\n    lg[1] = 0;\n    for (int i = 2; i <= n; i++)\n        lg[i] = lg[i / 2] + 1;\n\n    for (int i = 0; i < n; i++) {\n        arr[i] = vals[i];\n        st[0][i] = vals[i];\n    }\n\n    for (int k = 1; (1 << k) <= n; k++) {\n        for (int i = 0; i + (1 << k) <= n; i++) {\n            st[k][i] = min(st[k - 1][i], st[k - 1][i + (1 << (k - 1))]);\n        }\n    }\n}\n\n// O(1) Range Minimum Query (overlap is safe for min)\nint queryMin(int l, int r) {\n    int k = lg[r - l + 1];\n    return min(st[k][l], st[k][r - (1 << k) + 1]);\n}\n\nint search(int target) {\n    for (int i = 0; i < n; i++)\n        if (arr[i] == target) return i;\n    return -1;\n}\n\n// Sparse Table is static, so updates rebuild the table in O(n log n)\nvoid updateAt(int idx, int newVal) {\n    vector<int> vals(arr, arr + n);\n    vals[idx] = newVal;\n    build(vals);\n}\n\nvoid removeAt(int idx) {\n    vector<int> vals;\n    for (int i = 0; i < n; i++)\n        if (i != idx) vals.push_back(arr[i]);\n    build(vals);\n}\n\nvoid printArray() {\n    cout << \"arr: [\";\n    for (int i = 0; i < n; i++) {\n        cout << arr[i];\n        if (i + 1 < n) cout << \", \";\n    }\n    cout << \"]\\n\";\n}\n\nint main() {\n    build({30, 10, 50, 20, 40});\n    printArray();\n    cout << \"queryMin(0, 4) = \" << queryMin(0, 4) << \"\\n\";\n    cout << \"queryMin(2, 4) = \" << queryMin(2, 4) << \"\\n\";\n    cout << \"queryMin(0, 0) = \" << queryMin(0, 0) << \"\\n\";\n    cout << \"search(20) index = \" << search(20) << \"\\n\";\n\n    updateAt(1, 35);\n    cout << \"\\nAfter updateAt(1, 35) (rebuilt):\\n\";\n    printArray();\n    cout << \"queryMin(0, 4) = \" << queryMin(0, 4) << \"\\n\";\n\n    removeAt(3);\n    cout << \"\\nAfter removeAt(3) (rebuilt):\\n\";\n    printArray();\n    cout << \"queryMin(0, 3) = \" << queryMin(0, 3) << \"\\n\";\n    return 0;\n}",
+    "scratchOutput": "arr: [30, 10, 50, 20, 40]\nqueryMin(0, 4) = 10\nqueryMin(2, 4) = 20\nqueryMin(0, 0) = 30\nsearch(20) index = 3\n\nAfter updateAt(1, 35) (rebuilt):\narr: [30, 35, 50, 20, 40]\nqueryMin(0, 4) = 20\n\nAfter removeAt(3) (rebuilt):\narr: [30, 35, 50, 40]\nqueryMin(0, 3) = 30",
     "codeSections": [
       {
-        "title": "buildInternal()",
-        "explanation": "Precomputes integer base-2 logarithms and builds each row `k` by combining two halves of size `2^(k-1)`."
+        "title": "build(vals)",
+        "explanation": "Precomputes `st[k][i]` = minimum on `arr[i .. i + 2^k - 1]` and `lg[i] = floor(log2(i))`."
       },
       {
         "title": "queryMin(l, r)",
-        "explanation": "Validates bounds and merges the left prefix block and right suffix block of length `2^k` in constant time."
+        "explanation": "Covers `[l..r]` with two overlapping power-of-two blocks of length `2^k` in `O(1)`."
       },
       {
-        "title": "insertAt / updateAt / deleteAt",
-        "explanation": "Honest handling of immutability: mutates the backing `arr` and calls `buildInternal()` in `O(n log n)`."
+        "title": "updateAt & removeAt",
+        "explanation": "Sparse Table is a static structure, so edits copy `arr[]` and rebuild the whole table in `O(n log n)`."
       }
     ],
     "stlApplicable": false,
@@ -156,7 +156,57 @@ window.DSA_REGISTER_DS({
     "stlNote": "C++17 STL does not include a Sparse Table. `std::min_element(v.begin()+l, v.begin()+r+1)` works without preprocessing but takes `O(r - l)` per query.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Answer Range Minimum Queries (`min(l..r)`) in `O(1)` time on a mostly static array.",
+      "approach": [
+        "Precompute minimums for every subarray whose length is a power of 2: `1, 2, 4, 8, ...`.",
+        "Fill row `k` from row `k - 1` by taking the min of the left half and right half.",
+        "For a query `[l..r]`, let `k = floor(log2(r - l + 1))`.",
+        "Take the min of `[l .. l + 2^k - 1]` and `[r - 2^k + 1 .. r]`. Overlap does not affect `min`."
+      ],
+      "explanation": [
+        {
+          "line": "lg[i] = lg[i / 2] + 1;",
+          "note": "Precomputes integer `log2` so queries avoid calling floating-point `log2()`."
+        },
+        {
+          "line": "min(st[k-1][i], st[k-1][i + (1 << (k-1))])",
+          "note": "Combines two adjacent blocks of size `2^(k-1)` into one block of size `2^k`."
+        },
+        {
+          "line": "min(st[k][l], st[k][r - (1 << k) + 1])",
+          "note": "Two possibly overlapping ranges of size `2^k` cover `[l..r]` completely in `O(1)`."
+        },
+        {
+          "line": "updateAt / removeAt",
+          "note": "Because entries depend on each other statically, updates rebuild the table."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "build({30,10,50,20,40})",
+          "detail": "Row `k=0` is `[30,10,50,20,40]`; row `k=1` is `[10,10,20,20]`; row `k=2` is `[10,10]`."
+        },
+        {
+          "step": "queryMin(0, 4)",
+          "detail": "Length = 5, `k = 2`. `min(st[2][0], st[2][1]) = min(10, 10) = 10`."
+        },
+        {
+          "step": "queryMin(2, 4)",
+          "detail": "Length = 3, `k = 1`. `min(st[1][2], st[1][3]) = min(20, 20) = 20`."
+        },
+        {
+          "step": "updateAt(1, 35)",
+          "detail": "Rebuilds table on `[30,35,50,20,40]`, so `queryMin(0, 4) = 20`."
+        },
+        {
+          "step": "removeAt(3)",
+          "detail": "Rebuilds on `[30,35,50,40]`, so `queryMin(0, 3) = 30`."
+        }
+      ],
+      "timeComplexity": "Build / Update / Remove (rebuild): `O(n log n)` | Range Min Query: `O(1)` | Search: `O(n)` | Space: `O(n log n)`"
+    }
   },
   "complexity": {
     "rows": [

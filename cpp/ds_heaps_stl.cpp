@@ -1,38 +1,35 @@
-#include <algorithm>
-#include <functional>
 #include <iostream>
 #include <vector>
+#include <algorithm>
+#include <functional>
+using namespace std;
 
-void printVec(const char* label, const std::vector<int>& v) {
-    std::cout << label << ": ";
-    for (size_t i = 0; i < v.size(); ++i) {
-        if (i > 0) std::cout << " ";
-        std::cout << v[i];
-    }
-    std::cout << "\n";
+void printVec(string label, vector<int> v) {
+    cout << label << ": ";
+    for (int i = 0; i < (int)v.size(); i++) cout << v[i] << " ";
+    cout << endl;
 }
 
 int main() {
-    std::vector<int> v = {10, 20, 30, 40, 50};
-    // Default comparator makes a Max-Heap in O(n)
-    std::make_heap(v.begin(), v.end());
-    printVec("Max-heap after make_heap", v);
+    vector<int> v = {10, 20, 30, 40, 50};
 
-    // Insert 60
+    // Max-heap by default
+    make_heap(v.begin(), v.end());
+    printVec("Max-heap", v);
+
     v.push_back(60);
-    std::push_heap(v.begin(), v.end());
-    printVec("After push_heap(60)", v);
+    push_heap(v.begin(), v.end());
+    printVec("After push 60", v);
 
-    // Extract max
-    std::pop_heap(v.begin(), v.end());
+    pop_heap(v.begin(), v.end());
     int mx = v.back();
     v.pop_back();
-    std::cout << "Popped max: " << mx << "\n";
-    printVec("After pop_heap", v);
+    cout << "Popped max: " << mx << endl;
+    printVec("After pop", v);
 
-    // Min-heap mode with std::greater<int>()
-    std::make_heap(v.begin(), v.end(), std::greater<int>());
-    printVec("Min-heap after make_heap", v);
-    std::cout << "Min top: " << v.front() << "\n";
+    // Min-heap using greater<int>()
+    make_heap(v.begin(), v.end(), greater<int>());
+    printVec("Min-heap", v);
+    cout << "Min top: " << v.front() << endl;
     return 0;
 }

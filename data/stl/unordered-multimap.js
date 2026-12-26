@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **forward iterators** only (`begin`/`end`). Rehash invalidates iterators (not references/pointers to nodes); erasing invalidates only the erased element's iterator.",
   "traversal": "Supports range-based `for (const auto& kv : umm)`, forward iterators, and key-group iteration via `equal_range(k)`. Sort a temporary vector of pairs if deterministic output is required.",
-  "code": "#include <iostream>\n#include <unordered_map>\n#include <string>\n#include <vector>\n#include <algorithm>\n\nvoid printSorted(const std::unordered_multimap<std::string, int>& umm, const char* label) {\n    std::vector<std::pair<std::string, int>> items(umm.begin(), umm.end());\n    std::sort(items.begin(), items.end());\n    std::cout << label << \" (size=\" << items.size() << \"): {\";\n    for (std::size_t i = 0; i < items.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << items[i].first << \"->\" << items[i].second;\n    }\n    std::cout << \"}\\n\";\n}\n\nint main() {\n    // Declaration and initialization (duplicate keys allowed, unordered)\n    std::unordered_multimap<std::string, int> events = {\n        {\"login\", 10},\n        {\"click\", 12},\n        {\"login\", 25}\n    };\n    printSorted(events, \"Init (sorted display)\");\n\n    // CREATE (no [] or at(); insert returns iterator)\n    events.emplace(\"click\", 30);\n    auto itLogout = events.insert(std::make_pair(\"logout\", 40));\n    events.insert(std::make_pair(\"login\", 50));\n    printSorted(events, \"After create\");\n\n    // READ all values for 'login' using equal_range (sort for deterministic display)\n    auto range = events.equal_range(\"login\");\n    std::vector<int> loginTimes;\n    for (auto it = range.first; it != range.second; ++it) {\n        loginTimes.push_back(it->second);\n    }\n    std::sort(loginTimes.begin(), loginTimes.end());\n    std::cout << \"count(login)=\" << events.count(\"login\") << \", times: \";\n    for (int t : loginTimes) std::cout << t << \" \";\n    std::cout << \"\\n\";\n\n    // UPDATE value through iterator\n    itLogout->second = 42;\n    std::cout << \"Updated logout -> \" << itLogout->second << \"\\n\";\n\n    // DELETE ONE specific (key, value) pair: click->12\n    auto cRange = events.equal_range(\"click\");\n    for (auto it = cRange.first; it != cRange.second; ++it) {\n        if (it->second == 12) {\n            events.erase(it);\n            break;\n        }\n    }\n    printSorted(events, \"After deleting click->12\");\n\n    // DELETE ALL entries for 'login'\n    std::size_t removed = events.erase(\"login\");\n    std::cout << \"erase('login') removed \" << removed << \" entries\\n\";\n    printSorted(events, \"After erase('login')\");\n\n    return 0;\n}\n",
-  "output": "Init (sorted display) (size=3): {click->12, login->10, login->25}\nAfter create (size=6): {click->12, click->30, login->10, login->25, login->50, logout->40}\ncount(login)=3, times: 10 25 50 \nUpdated logout -> 42\nAfter deleting click->12 (size=5): {click->30, login->10, login->25, login->50, logout->42}\nerase('login') removed 3 entries\nAfter erase('login') (size=2): {click->30, logout->42}",
+  "code": "#include <iostream>\n#include <unordered_map>\n#include <string>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    // 1. Declare a hash multimap (duplicate keys allowed)\n    unordered_multimap<string, int> umm;\n\n    // 2. Create (insert duplicate keys)\n    umm.insert(make_pair(\"a\", 1));\n    umm.insert(make_pair(\"b\", 2));\n    umm.insert(make_pair(\"a\", 3));\n\n    // 3. Read and search\n    cout << \"count(a): \" << umm.count(\"a\") << \", Size: \" << umm.size() << \"\\n\";\n    auto it = umm.find(\"b\");\n    if (it != umm.end()) cout << \"Found b -> \" << it->second << \"\\n\";\n\n    // 4. Update value via iterator (no [] operator)\n    if (it != umm.end()) it->second = 20;\n\n    // 5. Delete ALL entries for \"a\" (erase(it) removes one)\n    umm.erase(\"a\");\n\n    // 6. Traverse (sort pairs for deterministic output)\n    vector<pair<string, int>> items(umm.begin(), umm.end());\n    sort(items.begin(), items.end());\n    cout << \"Unordered multimap (sorted): \";\n    for (auto p : items) cout << p.first << \":\" << p.second << \" \";\n    cout << \"\\n\";\n    return 0;\n}\n",
+  "output": "count(a): 2, Size: 3\nFound b -> 2\nUnordered multimap (sorted): b:20 ",
+  "codeGuide": {
+    "problem": "Demonstrate duplicate-key hash mapping, search, iterator update, key deletion, and deterministic printing with `std::unordered_multimap`.",
+    "approach": [
+      "Insert two `\"a\"` pairs and one `\"b\"` pair into `umm`.",
+      "Check `count(\"a\")`, `size()`, and find `\"b\"` to update its value to `20`.",
+      "Erase all `\"a\"` entries with `umm.erase(\"a\")`, then sort and print remaining pairs."
+    ],
+    "explanation": [
+      {
+        "line": "umm.insert(make_pair(\"a\", 1));",
+        "note": "Inserts a key-value pair; `unordered_multimap` has no `[]` operator."
+      },
+      {
+        "line": "umm.count(\"a\")",
+        "note": "Counts how many entries share key `\"a\"` (`2`)."
+      },
+      {
+        "line": "it->second = 20;",
+        "note": "Updates the mapped value in place using the iterator returned by `find`."
+      },
+      {
+        "line": "umm.erase(\"a\");",
+        "note": "Deletes **all** entries for key `\"a\"` (pass an iterator to delete only one)."
+      },
+      {
+        "line": "vector<pair<string, int>> items(umm.begin(), umm.end());",
+        "note": "Sorts a copy for consistent output order."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "Stores `(\"a\", 1)`, `(\"b\", 2)`, `(\"a\", 3)` (`size=3`)."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`count(a)=2`, `b` found with value `2`."
+      },
+      {
+        "step": "3. Update & Delete",
+        "detail": "`b` becomes `20`; both `\"a\"` entries are deleted."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "Sorted output is `b:20`."
+      }
+    ],
+    "timeComplexity": "`insert`, `find`, and iterator `erase` are **average O(1)**. `count(k)` and `erase(k)` take **average O(m)** for `m` matching entries."
+  },
   "methods": [
     {
       "name": "insert({k, v}) / emplace(k, v)",

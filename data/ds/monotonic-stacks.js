@@ -139,27 +139,27 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <stdexcept>\n#include <vector>\n\n// Monotonic Stack built from scratch over a dynamic buffer.\n// Supports both INCREASING (bottom <= ... <= top) and DECREASING (bottom >= ... >= top).\nclass MonotonicStack {\nprivate:\n    std::vector<int> data;\n    bool increasing;\n\n    bool violates(int topVal, int incoming) const {\n        if (increasing) return topVal >= incoming; // strict increasing bottom->top\n        return topVal <= incoming;                 // strict decreasing bottom->top\n    }\n\npublic:\n    explicit MonotonicStack(bool isIncreasing = true) : increasing(isIncreasing) {}\n\n    bool empty() const { return data.empty(); }\n    std::size_t size() const { return data.size(); }\n\n    // CREATE: push value while popping any elements that violate monotonicity\n    int push(int val) {\n        int popped = 0;\n        while (!data.empty() && violates(data.back(), val)) {\n            data.pop_back();\n            ++popped;\n        }\n        data.push_back(val);\n        return popped;\n    }\n\n    // READ: peek top element\n    int top() const {\n        if (data.empty()) throw std::underflow_error(\"MonotonicStack is empty\");\n        return data.back();\n    }\n\n    // READ: search for a value (O(n) linear scan, or binary search because sorted!)\n    int search(int val) const {\n        if (increasing) {\n            std::vector<int>::const_iterator it = std::lower_bound(data.begin(), data.end(), val);\n            if (it != data.end() && *it == val) return static_cast<int>(it - data.begin());\n        } else {\n            for (std::size_t i = 0; i < data.size(); ++i) {\n                if (data[i] == val) return static_cast<int>(i);\n            }\n        }\n        return -1;\n    }\n\n    // UPDATE: replace oldVal with newVal and restore monotonic invariant by rebuilding\n    bool update(int oldVal, int newVal) {\n        int idx = search(oldVal);\n        if (idx == -1) return false;\n        std::vector<int> snapshot = data;\n        snapshot[idx] = newVal;\n        data.clear();\n        for (std::size_t i = 0; i < snapshot.size(); ++i) {\n            push(snapshot[i]);\n        }\n        return true;\n    }\n\n    // DELETE: pop top element\n    bool pop() {\n        if (data.empty()) return false;\n        data.pop_back();\n        return true;\n    }\n\n    // DELETE (workaround): remove arbitrary value by keeping remaining monotonic order\n    bool deleteValue(int val) {\n        int idx = search(val);\n        if (idx == -1) return false;\n        data.erase(data.begin() + idx);\n        return true; // Removing an element never breaks sorted monotonicity!\n    }\n\n    void display(const char* label) const {\n        std::cout << \"  \" << label << \" [bottom -> top]: {\";\n        for (std::size_t i = 0; i < data.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << data[i];\n        }\n        std::cout << \"}\\n\";\n    }\n};\n\n// Classic application: Next Greater Element to the right in O(n) using a Decreasing Stack\nstd::vector<int> nextGreaterElement(const std::vector<int>& arr) {\n    std::vector<int> ans(arr.size(), -1);\n    std::vector<int> idxStack; // stores indices with strictly decreasing values\n    for (std::size_t i = 0; i < arr.size(); ++i) {\n        while (!idxStack.empty() && arr[idxStack.back()] < arr[i]) {\n            ans[idxStack.back()] = arr[i];\n            idxStack.pop_back();\n        }\n        idxStack.push_back(static_cast<int>(i));\n    }\n    return ans;\n}\n\nint main() {\n    MonotonicStack ms(true); // Strictly increasing bottom -> top\n    std::cout << \"=== Monotonic Stack CRUD Demo ===\\n\";\n    std::cout << \"Step 1 (Empty): empty=\" << (ms.empty() ? \"true\" : \"false\") << \"\\n\";\n\n    // Step 2: Insert 10, 20, 30, 40, 50\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) ms.push(vals[i]);\n    std::cout << \"\\nStep 2 (After pushing 10..50 into Increasing Stack):\\n\";\n    ms.display(\"Stack\");\n\n    // Step 3: Read / Top / Binary Search\n    std::cout << \"\\nStep 3 (Read/Search):\\n\";\n    std::cout << \"  top(): \" << ms.top() << \"\\n\";\n    std::cout << \"  search(30): index \" << ms.search(30) << \"\\n\";\n\n    // Step 4: Update 30 -> 35 (preserves strict increasing order)\n    ms.update(30, 35);\n    std::cout << \"\\nStep 4 (After Update 30 -> 35):\\n\";\n    ms.display(\"Stack\");\n\n    // Step 5: Delete 20\n    ms.deleteValue(20);\n    std::cout << \"\\nStep 5 (After Delete 20):\\n\";\n    ms.display(\"Stack\");\n\n    // Step 6: Push 25 (triggers pops of 50, 40, 35 to maintain monotonicity!)\n    int popped = ms.push(25);\n    std::cout << \"\\nStep 6 (Push 25 -> popped \" << popped << \" elements to keep invariant):\\n\";\n    ms.display(\"Stack\");\n\n    // Classic NGE Demo\n    std::vector<int> nums = {4, 5, 2, 10, 8};\n    std::vector<int> nge = nextGreaterElement(nums);\n    std::cout << \"\\nClassic Next Greater Element Demo:\\n  Input: \";\n    for (std::size_t i = 0; i < nums.size(); ++i) std::cout << nums[i] << \" \";\n    std::cout << \"\\n  NGE:   \";\n    for (std::size_t i = 0; i < nge.size(); ++i) std::cout << nge[i] << \" \";\n    std::cout << \"\\n\";\n    return 0;\n}\n",
-    "scratchOutput": "=== Monotonic Stack CRUD Demo ===\nStep 1 (Empty): empty=true\n\nStep 2 (After pushing 10..50 into Increasing Stack):\n  Stack [bottom -> top]: {10, 20, 30, 40, 50}\n\nStep 3 (Read/Search):\n  top(): 50\n  search(30): index 2\n\nStep 4 (After Update 30 -> 35):\n  Stack [bottom -> top]: {10, 20, 35, 40, 50}\n\nStep 5 (After Delete 20):\n  Stack [bottom -> top]: {10, 35, 40, 50}\n\nStep 6 (Push 25 -> popped 3 elements to keep invariant):\n  Stack [bottom -> top]: {10, 25}\n\nClassic Next Greater Element Demo:\n  Input: 4 5 2 10 8 \n  NGE:   5 10 10 -1 -1",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int MAXN = 100;\nint st[MAXN];\nint topIdx = -1;\n\nbool isEmpty() {\n    return topIdx == -1;\n}\n\nvoid pushVal(int x) {\n    st[++topIdx] = x;\n}\n\nint popVal() {\n    return st[topIdx--];\n}\n\nint peekVal() {\n    return st[topIdx];\n}\n\nvoid pushIncreasing(int x) {\n    while (!isEmpty() && peekVal() >= x) {\n        popVal();\n    }\n    pushVal(x);\n}\n\nvoid nextGreaterElement(int arr[], int n, int nge[]) {\n    int idxSt[MAXN];\n    int top = -1;\n\n    for (int i = 0; i < n; i++) nge[i] = -1;\n\n    for (int i = 0; i < n; i++) {\n        while (top != -1 && arr[idxSt[top]] < arr[i]) {\n            nge[idxSt[top]] = arr[i];\n            top--;\n        }\n        idxSt[++top] = i;\n    }\n}\n\nint main() {\n    int seq[] = {10, 20, 30, 40, 25};\n    for (int i = 0; i < 5; i++) pushIncreasing(seq[i]);\n\n    cout << \"Increasing Monotonic Stack: \";\n    for (int i = 0; i <= topIdx; i++) cout << st[i] << \" \";\n    cout << endl;\n\n    int arr[] = {4, 5, 2, 10, 8};\n    int n = 5;\n    int nge[MAXN];\n    nextGreaterElement(arr, n, nge);\n\n    cout << \"Array: \";\n    for (int i = 0; i < n; i++) cout << arr[i] << \" \";\n    cout << \"\\nNGE  : \";\n    for (int i = 0; i < n; i++) cout << nge[i] << \" \";\n    cout << endl;\n    return 0;\n}",
+    "scratchOutput": "Increasing Monotonic Stack: 10 20 25 \nArray: 4 5 2 10 8 \nNGE  : 5 10 10 -1 -1 ",
     "codeSections": [
       {
-        "title": "push(val) & violates()",
-        "explanation": "Maintains strict increasing (`top >= val`) or strict decreasing (`top <= val`) order by popping violating tops before inserting `val`."
+        "title": "Array Stack Helpers",
+        "explanation": "Simple fixed-array stack (`st[]`, `topIdx`) with `isEmpty`, `pushVal`, `popVal`, and `peekVal`."
       },
       {
-        "title": "search / update / deleteValue",
-        "explanation": "Uses binary search on increasing stacks, replays pushes on `update` to preserve the invariant, and erases cleanly on `deleteValue`."
+        "title": "pushIncreasing(x)",
+        "explanation": "Pops all elements `>= x` before pushing so the stack stays strictly increasing from bottom to top."
       },
       {
-        "title": "nextGreaterElement(arr)",
-        "explanation": "Stores **indices** in a decreasing monotonic stack; when `arr[i]` exceeds `arr[top]`, `arr[i]` is the exact Next Greater Element for `top`."
+        "title": "nextGreaterElement(arr, n, nge)",
+        "explanation": "Stores indices in a decreasing stack; whenever `arr[i]` is larger than the top index's value, it records `arr[i]` as the NGE."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::stack<int>",
     "stlNote": "C++17 STL does not ship a dedicated monotonic stack class, so engineers pair `std::stack<int>` with a 2-line `while` loop right before `st.push(...)`.",
-    "stlCode": "#include <iostream>\n#include <stack>\n#include <vector>\n\nstd::vector<int> nextGreaterElementSTL(const std::vector<int>& arr) {\n    std::vector<int> ans(arr.size(), -1);\n    std::stack<int> st; // stores indices; values strictly decreasing bottom -> top\n    for (std::size_t i = 0; i < arr.size(); ++i) {\n        while (!st.empty() && arr[st.top()] < arr[i]) {\n            ans[st.top()] = arr[i];\n            st.pop();\n        }\n        st.push(static_cast<int>(i));\n    }\n    return ans;\n}\n\nint main() {\n    std::stack<int> incStack;\n    int vals[] = {10, 20, 30, 40, 50, 25};\n    for (int i = 0; i < 6; ++i) {\n        while (!incStack.empty() && incStack.top() >= vals[i]) {\n            incStack.pop();\n        }\n        incStack.push(vals[i]);\n    }\n    std::cout << \"STL std::stack Increasing top after pushing 10,20,30,40,50,25: \"\n              << incStack.top() << \" (size=\" << incStack.size() << \")\\n\";\n\n    std::vector<int> nums = {2, 1, 2, 4, 3};\n    std::vector<int> nge = nextGreaterElementSTL(nums);\n    std::cout << \"NGE({2,1,2,4,3}): \";\n    for (std::size_t i = 0; i < nge.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << nge[i];\n    }\n    std::cout << \"\\n\";\n    return 0;\n}\n",
-    "stlOutput": "STL std::stack Increasing top after pushing 10,20,30,40,50,25: 25 (size=3)\nNGE({2,1,2,4,3}): 4, 2, 4, -1, -1",
+    "stlCode": "#include <iostream>\n#include <stack>\n#include <vector>\nusing namespace std;\n\nvector<int> nextGreaterElement(vector<int> arr) {\n    int n = (int)arr.size();\n    vector<int> nge(n, -1);\n    stack<int> st; // stores indices\n\n    for (int i = 0; i < n; i++) {\n        while (!st.empty() && arr[st.top()] < arr[i]) {\n            nge[st.top()] = arr[i];\n            st.pop();\n        }\n        st.push(i);\n    }\n    return nge;\n}\n\nint main() {\n    vector<int> arr = {2, 1, 2, 4, 3};\n    vector<int> nge = nextGreaterElement(arr);\n\n    cout << \"NGE({2,1,2,4,3}): \";\n    for (int i = 0; i < (int)nge.size(); i++) {\n        cout << nge[i] << \" \";\n    }\n    cout << endl;\n    return 0;\n}",
+    "stlOutput": "NGE({2,1,2,4,3}): 4 2 4 -1 -1 ",
     "stlHighlights": [
       {
         "aspect": "Underlying container",
@@ -173,7 +173,103 @@ window.DSA_REGISTER_DS({
         "aspect": "Popping return value",
         "detail": "`st.pop()` returns `void`; always read `st.top()` first before calling `st.pop()`."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Maintain a stack in sorted (monotonic) order and solve the classic Next Greater Element problem in linear time.",
+      "approach": [
+        "Use a simple array stack with `topIdx` initialized to `-1`.",
+        "For an increasing stack, pop while `top >= x` before pushing `x`.",
+        "For Next Greater Element, initialize `nge[i] = -1` and store waiting indices on a decreasing stack.",
+        "When a larger `arr[i]` arrives, pop smaller waiting indices and set their answer to `arr[i]`."
+      ],
+      "explanation": [
+        {
+          "line": "while (!isEmpty() && peekVal() >= x) popVal();",
+          "note": "Removes larger/equal elements so the increasing invariant holds."
+        },
+        {
+          "line": "while (top != -1 && arr[idxSt[top]] < arr[i])",
+          "note": "Found the first greater element to the right for `idxSt[top]`."
+        },
+        {
+          "line": "nge[idxSt[top]] = arr[i]; top--;",
+          "note": "Records the answer and removes the resolved index."
+        },
+        {
+          "line": "idxSt[++top] = i;",
+          "note": "Index `i` now waits for its own next greater element."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "i=0 (val 4)",
+          "detail": "Stack empty -> push index 0 (4). Stack: [0]."
+        },
+        {
+          "step": "i=1 (val 5)",
+          "detail": "5 > 4 -> nge[0] = 5, pop 0. Push 1 (5). Stack: [1]."
+        },
+        {
+          "step": "i=2 (val 2)",
+          "detail": "2 < 5 -> push 2 (2). Stack: [1, 2]."
+        },
+        {
+          "step": "i=3 (val 10)",
+          "detail": "10 > 2 (nge[2]=10), 10 > 5 (nge[1]=10). Push 3 (10). Stack: [3]."
+        },
+        {
+          "step": "i=4 (val 8)",
+          "detail": "8 < 10 -> push 4 (8). End: nge = [5, 10, 10, -1, -1]."
+        }
+      ],
+      "timeComplexity": "O(n) total time (each element is pushed and popped at most once) and O(n) space."
+    },
+    "stlGuide": {
+      "problem": "Find the Next Greater Element to the right for every element in a vector using STL `std::stack<int>`.",
+      "approach": [
+        "Create `nge(n, -1)` and an empty `stack<int> st` to hold array indices.",
+        "Scan `i` from `0` to `n - 1`.",
+        "While `st` is not empty and `arr[st.top()] < arr[i]`, assign `nge[st.top()] = arr[i]` and pop.",
+        "Push index `i` onto `st`."
+      ],
+      "explanation": [
+        {
+          "line": "vector<int> nge(n, -1);",
+          "note": "Unresolved elements automatically keep `-1`."
+        },
+        {
+          "line": "stack<int> st;",
+          "note": "Stores indices so we can both compare values and fill `nge[idx]`."
+        },
+        {
+          "line": "while (!st.empty() && arr[st.top()] < arr[i])",
+          "note": "Resolves all smaller waiting elements in one pass."
+        },
+        {
+          "line": "st.push(i);",
+          "note": "Every index enters the stack exactly once."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "i=0 (2), i=1 (1)",
+          "detail": "Push 0, then 1 (since 1 < 2). Stack indices: [0, 1]."
+        },
+        {
+          "step": "i=2 (2)",
+          "detail": "2 > arr[1](1) -> nge[1]=2, pop 1. 2 is not > arr[0](2). Push 2. Stack: [0, 2]."
+        },
+        {
+          "step": "i=3 (4)",
+          "detail": "4 > arr[2](2) -> nge[2]=4, 4 > arr[0](2) -> nge[0]=4. Push 3."
+        },
+        {
+          "step": "i=4 (3)",
+          "detail": "3 < 4 -> push 4. Result: [4, 2, 4, -1, -1]."
+        }
+      ],
+      "timeComplexity": "O(n) time and O(n) space."
+    }
   },
   "complexity": {
     "rows": [

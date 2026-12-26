@@ -147,24 +147,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <stdexcept>\n#include <cstddef>\n\nclass CircularDoublyLinkedList {\nprivate:\n    struct Node {\n        int data;\n        Node* prev;\n        Node* next;\n        explicit Node(int val) : data(val), prev(nullptr), next(nullptr) {}\n    };\n\n    Node* head;       // tail is always head->prev when non-empty\n    std::size_t count;\n\n    // Helper: link a new node directly before `pos`\n    void insertBefore(Node* pos, int val) {\n        Node* node = new Node(val);\n        Node* before = pos->prev;\n        node->prev = before;\n        node->next = pos;\n        before->next = node;\n        pos->prev = node;\n        ++count;\n    }\n\n    // Helper: unlink and delete an existing non-null node\n    void unlinkAndDelete(Node* target) {\n        if (count == 1) {\n            head = nullptr;\n        } else {\n            target->prev->next = target->next;\n            target->next->prev = target->prev;\n            if (target == head) {\n                head = target->next;\n            }\n        }\n        delete target;\n        --count;\n    }\n\n    // Helper: walk from whichever end is closer - still O(n), half the hops\n    Node* nodeAt(std::size_t idx) const {\n        if (idx >= count) {\n            throw std::out_of_range(\"index out of range\");\n        }\n        Node* cur = head;\n        if (idx <= count / 2) {\n            for (std::size_t i = 0; i < idx; ++i) cur = cur->next;\n        } else {\n            cur = head->prev; // start at tail\n            for (std::size_t i = count - 1; i > idx; --i) cur = cur->prev;\n        }\n        return cur;\n    }\n\npublic:\n    CircularDoublyLinkedList() : head(nullptr), count(0) {}\n\n    CircularDoublyLinkedList(const CircularDoublyLinkedList&) = delete;\n    CircularDoublyLinkedList& operator=(const CircularDoublyLinkedList&) = delete;\n\n    ~CircularDoublyLinkedList() {\n        clear();\n    }\n\n    bool empty() const { return count == 0; }\n    std::size_t size() const { return count; }\n\n    void clear() {\n        if (!head) return;\n        Node* cur = head;\n        for (std::size_t i = 0; i < count; ++i) {\n            Node* nxt = cur->next;\n            delete cur;\n            cur = nxt;\n        }\n        head = nullptr;\n        count = 0;\n    }\n\n    // CREATE: Insert at head - O(1)\n    void insertFront(int val) {\n        if (!head) {\n            Node* node = new Node(val);\n            node->next = node;\n            node->prev = node;\n            head = node;\n            count = 1;\n            return;\n        }\n        insertBefore(head, val);\n        head = head->prev; // new node is now head\n    }\n\n    // CREATE: Insert at tail - O(1)\n    void insertBack(int val) {\n        if (!head) {\n            insertFront(val);\n            return;\n        }\n        insertBefore(head, val); // directly before head == after tail\n    }\n\n    // CREATE: Insert at 0-based index [0..count] - O(n)\n    void insertAt(std::size_t idx, int val) {\n        if (idx > count) {\n            throw std::out_of_range(\"insertAt: index out of range\");\n        }\n        if (idx == 0) { insertFront(val); return; }\n        if (idx == count) { insertBack(val); return; }\n        insertBefore(nodeAt(idx), val);\n    }\n\n    // READ: Search first occurrence, returns index or -1 - O(n)\n    int search(int val) const {\n        if (!head) return -1;\n        Node* cur = head;\n        for (std::size_t i = 0; i < count; ++i) {\n            if (cur->data == val) return static_cast<int>(i);\n            cur = cur->next;\n        }\n        return -1;\n    }\n\n    // READ: Access by index - O(n)\n    int getAt(std::size_t idx) const {\n        return nodeAt(idx)->data;\n    }\n\n    // UPDATE: Update first matching value - O(n)\n    bool updateValue(int oldVal, int newVal) {\n        if (!head) return false;\n        Node* cur = head;\n        for (std::size_t i = 0; i < count; ++i) {\n            if (cur->data == oldVal) {\n                cur->data = newVal;\n                return true;\n            }\n            cur = cur->next;\n        }\n        return false;\n    }\n\n    // UPDATE: Update at index - O(n)\n    void updateAt(std::size_t idx, int newVal) {\n        nodeAt(idx)->data = newVal;\n    }\n\n    // DELETE: Remove head - O(1)\n    bool deleteFront() {\n        if (!head) return false;\n        unlinkAndDelete(head);\n        return true;\n    }\n\n    // DELETE: Remove tail - O(1)\n    bool deleteBack() {\n        if (!head) return false;\n        unlinkAndDelete(head->prev);\n        return true;\n    }\n\n    // DELETE: Remove first matching value - O(n)\n    bool deleteValue(int val) {\n        if (!head) return false;\n        Node* cur = head;\n        for (std::size_t i = 0; i < count; ++i) {\n            if (cur->data == val) {\n                unlinkAndDelete(cur);\n                return true;\n            }\n            cur = cur->next;\n        }\n        return false;\n    }\n\n    // READ: Forward display\n    void displayForward() const {\n        if (!head) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        Node* cur = head;\n        do {\n            std::cout << cur->data;\n            cur = cur->next;\n            if (cur != head) std::cout << \" <-> \";\n        } while (cur != head);\n        std::cout << \" <-> (wrap to \" << head->data << \") [size=\" << count << \"]\\n\";\n    }\n\n    // READ: Backward display starting from tail\n    void displayBackward() const {\n        if (!head) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        Node* tail = head->prev;\n        Node* cur = tail;\n        do {\n            std::cout << cur->data;\n            cur = cur->prev;\n            if (cur != tail) std::cout << \" <-> \";\n        } while (cur != tail);\n        std::cout << \" <-> (wrap to \" << tail->data << \") [size=\" << count << \"]\\n\";\n    }\n};\n\nint main() {\n    CircularDoublyLinkedList list;\n\n    std::cout << \"Initial: \";\n    list.displayForward();\n\n    // CREATE\n    list.insertBack(10);\n    list.insertBack(20);\n    list.insertBack(30);\n    list.insertBack(40);\n    list.insertBack(50);\n    std::cout << \"Forward (10..50): \";\n    list.displayForward();\n    std::cout << \"Backward (50..10): \";\n    list.displayBackward();\n\n    // Insert front & middle\n    list.insertFront(5);\n    list.insertAt(3, 25);\n    std::cout << \"After insertFront(5) & insertAt(3, 25): \";\n    list.displayForward();\n\n    // READ / SEARCH\n    std::cout << \"Search 30 -> index: \" << list.search(30) << \"\\n\";\n    std::cout << \"getAt(4) -> \" << list.getAt(4) << \"\\n\";\n\n    // UPDATE\n    list.updateValue(30, 35);\n    std::cout << \"After updateValue(30, 35): \";\n    list.displayForward();\n\n    // DELETE (middle, front, back)\n    list.deleteValue(20);\n    std::cout << \"After deleteValue(20): \";\n    list.displayForward();\n\n    list.deleteFront();\n    std::cout << \"After deleteFront(): \";\n    list.displayForward();\n\n    list.deleteBack();\n    std::cout << \"After deleteBack() [O(1) tail delete]: \";\n    list.displayForward();\n\n    std::cout << \"Backward check: \";\n    list.displayBackward();\n\n    // Single-node edge case\n    list.clear();\n    list.insertFront(99);\n    std::cout << \"Single node: \";\n    list.displayForward();\n    list.deleteBack();\n    std::cout << \"After deleteBack() on single node: \";\n    list.displayForward();\n\n    return 0;\n}\n",
-    "scratchOutput": "Initial: [empty]\nForward (10..50): 10 <-> 20 <-> 30 <-> 40 <-> 50 <-> (wrap to 10) [size=5]\nBackward (50..10): 50 <-> 40 <-> 30 <-> 20 <-> 10 <-> (wrap to 50) [size=5]\nAfter insertFront(5) & insertAt(3, 25): 5 <-> 10 <-> 20 <-> 25 <-> 30 <-> 40 <-> 50 <-> (wrap to 5) [size=7]\nSearch 30 -> index: 4\ngetAt(4) -> 30\nAfter updateValue(30, 35): 5 <-> 10 <-> 20 <-> 25 <-> 35 <-> 40 <-> 50 <-> (wrap to 5) [size=7]\nAfter deleteValue(20): 5 <-> 10 <-> 25 <-> 35 <-> 40 <-> 50 <-> (wrap to 5) [size=6]\nAfter deleteFront(): 10 <-> 25 <-> 35 <-> 40 <-> 50 <-> (wrap to 10) [size=5]\nAfter deleteBack() [O(1) tail delete]: 10 <-> 25 <-> 35 <-> 40 <-> (wrap to 10) [size=4]\nBackward check: 40 <-> 35 <-> 25 <-> 10 <-> (wrap to 40) [size=4]\nSingle node: 99 <-> (wrap to 99) [size=1]\nAfter deleteBack() on single node: [empty]",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nstruct Node {\n    int data;\n    Node* prev;\n    Node* next;\n};\n\nNode* head = NULL;\n\nvoid insertFront(int val) {\n    Node* n = new Node{val, NULL, NULL};\n    if (head == NULL) {\n        n->prev = n->next = n;\n        head = n;\n        return;\n    }\n    Node* tail = head->prev;\n    n->next = head;\n    n->prev = tail;\n    tail->next = head->prev = n;\n    head = n;\n}\n\nvoid insertBack(int val) {\n    Node* n = new Node{val, NULL, NULL};\n    if (head == NULL) {\n        n->prev = n->next = n;\n        head = n;\n        return;\n    }\n    Node* tail = head->prev;\n    n->next = head;\n    n->prev = tail;\n    tail->next = head->prev = n;\n}\n\nvoid deleteVal(int val) {\n    if (head == NULL) {\n        cout << \"List is empty\" << endl;\n        return;\n    }\n    Node* cur = head;\n    do {\n        if (cur->data == val) {\n            if (cur->next == cur) head = NULL;\n            else {\n                cur->prev->next = cur->next;\n                cur->next->prev = cur->prev;\n                if (cur == head) head = cur->next;\n            }\n            delete cur;\n            cout << \"Deleted: \" << val << endl;\n            return;\n        }\n        cur = cur->next;\n    } while (cur != head);\n    cout << \"Not found: \" << val << endl;\n}\n\nvoid displayForward() {\n    if (head == NULL) {\n        cout << \"List is empty\" << endl;\n        return;\n    }\n    Node* temp = head;\n    cout << \"Forward:  \";\n    do {\n        cout << temp->data << \" <-> \";\n        temp = temp->next;\n    } while (temp != head);\n    cout << \"(head)\" << endl;\n}\n\nvoid displayBackward() {\n    if (head == NULL) return;\n    Node* temp = head->prev;\n    cout << \"Backward: \";\n    do {\n        cout << temp->data << \" <-> \";\n        temp = temp->prev;\n    } while (temp != head->prev);\n    cout << \"(tail)\" << endl;\n}\n\nint main() {\n    insertBack(10); insertBack(20); insertBack(30);\n    insertFront(5);\n    displayForward();\n    displayBackward();\n    deleteVal(5); deleteVal(30); deleteVal(99);\n    displayForward();\n    displayBackward();\n    deleteVal(20); deleteVal(10); deleteVal(10);\n    displayForward();\n    return 0;\n}",
+    "scratchOutput": "Forward:  5 <-> 10 <-> 20 <-> 30 <-> (head)\nBackward: 30 <-> 20 <-> 10 <-> 5 <-> (tail)\nDeleted: 5\nDeleted: 30\nNot found: 99\nForward:  10 <-> 20 <-> (head)\nBackward: 20 <-> 10 <-> (tail)\nDeleted: 20\nDeleted: 10\nList is empty\nList is empty",
     "codeSections": [
       {
-        "title": "Centralized insertBefore / unlinkAndDelete Helpers",
-        "explanation": "Putting all 4-pointer mutations inside two private helpers eliminates duplication and guarantees `x->next->prev == x` across front, back, and middle operations."
+        "title": "Doubly Linked Ring Node",
+        "explanation": "Each node stores `prev` and `next`. Because the ring is circular, `head->prev` always gives the tail node directly in `O(1)` time."
       },
       {
-        "title": "Bidirectional nodeAt(idx) Optimization",
-        "explanation": "Walks forward from `head` when `idx <= count/2`, and backward from `head->prev` otherwise — cutting worst-case hops in half (still `O(n)`)."
+        "title": "O(1) Insert Front & Back",
+        "explanation": "Both functions find `tail = head->prev` in constant time and update the four pointers (`n->next`, `n->prev`, `tail->next`, `head->prev`). `insertFront` simply moves `head = n`."
       },
       {
-        "title": "O(1) deleteBack()",
-        "explanation": "Unlike CSLL (#8), deleting the tail simply unlinks `head->prev` directly in constant time with no predecessor loop."
+        "title": "Clean Unified deleteVal()",
+        "explanation": "Handles empty list, single-node self-loop (`cur->next == cur`), and general unlink (`cur->prev->next = cur->next; cur->next->prev = cur->prev`), updating `head` if needed."
       },
       {
-        "title": "Dual Forward & Backward Verification",
-        "explanation": "`main()` displays both forward and backward traversals to verify that both `next` and `prev` links remain intact after every update and deletion."
+        "title": "Forward & Backward Display",
+        "explanation": "Prints the ring in both directions using `do-while` loops to confirm both `next` and `prev` links stay valid after insertions and deletions."
       }
     ],
     "stlApplicable": false,
@@ -172,7 +172,53 @@ window.DSA_REGISTER_DS({
     "stlNote": "C++17 STL has no circular doubly linked list class. Many real implementations (including libstdc++ `std::list`) actually use a **circular doubly linked list with a sentinel header node** internally! You can emulate wrap-around externally with `std::list` by wrapping `end()` back to `begin()` and `begin()` back to `std::prev(end())`.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Implement a Circular Doubly Linked List in C++ with O(1) insert at front/back, delete by value, and forward/backward traversal.",
+      "approach": [
+        "Store `data`, `prev`, and `next` in `struct Node` with a single `head` pointer.",
+        "Access the tail directly via `head->prev` so no loop is needed for `insertFront` or `insertBack`.",
+        "Keep single-node lists pointing to themselves (`n->prev = n; n->next = n`).",
+        "In `deleteVal()`, bypass the target node using its `prev` and `next` neighbors and update `head` if the head node is removed."
+      ],
+      "explanation": [
+        {
+          "line": "Node* tail = head->prev;",
+          "note": "Instant O(1) access to the last node without traversing the list."
+        },
+        {
+          "line": "n->next = head; n->prev = tail; tail->next = n; head->prev = n;",
+          "note": "Splices the new node right between `tail` and `head`."
+        },
+        {
+          "line": "cur->prev->next = cur->next; cur->next->prev = cur->prev;",
+          "note": "Unlinks `cur` from both directions in two lines."
+        },
+        {
+          "line": "if (cur == head) head = cur->next;",
+          "note": "Shifts `head` forward when deleting the first node."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert 10, 20, 30 back, 5 front",
+          "detail": "Forward order is `5 <-> 10 <-> 20 <-> 30`; backward is `30 <-> 20 <-> 10 <-> 5`."
+        },
+        {
+          "step": "Delete 5 (head) and 30 (tail)",
+          "detail": "`head` becomes `10` and `10->prev` becomes `20`."
+        },
+        {
+          "step": "Delete 99",
+          "detail": "Loops once around the ring and prints `Not found: 99`."
+        },
+        {
+          "step": "Delete 20, 10, then 10 again",
+          "detail": "Deletes last node (`head = NULL`), then safely prints `List is empty`."
+        }
+      ],
+      "timeComplexity": "Insert front/back: O(1), Delete by value: O(n), Forward/Backward Display: O(n), Space: O(n)"
+    }
   },
   "complexity": {
     "rows": [

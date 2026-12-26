@@ -129,41 +129,119 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <queue>\n#include <stack>\n#include <vector>\n\nstruct Edge {\n    int u;\n    int v;\n    int w;\n    Edge() : u(0), v(0), w(0) {}\n    Edge(int from, int to, int weight) : u(from), v(to), w(weight) {}\n};\n\nclass EdgeListGraph {\n    bool directed;\n    int* vertices;\n    int vCount;\n    int vCap;\n    Edge* edges;\n    int eCount;\n    int eCap;\n\n    int findVertexIdx(int label) const {\n        for (int i = 0; i < vCount; ++i) {\n            if (vertices[i] == label) return i;\n        }\n        return -1;\n    }\n\n    void growVertices() {\n        int newCap = vCap * 2;\n        int* next = new int[newCap];\n        for (int i = 0; i < vCount; ++i) next[i] = vertices[i];\n        delete[] vertices;\n        vertices = next;\n        vCap = newCap;\n    }\n\n    void growEdges() {\n        int newCap = eCap * 2;\n        Edge* next = new Edge[newCap];\n        for (int i = 0; i < eCount; ++i) next[i] = edges[i];\n        delete[] edges;\n        edges = next;\n        eCap = newCap;\n    }\n\n    int findEdgeIdx(int u, int v) const {\n        for (int i = 0; i < eCount; ++i) {\n            bool match = (edges[i].u == u && edges[i].v == v) ||\n                         (!directed && edges[i].u == v && edges[i].v == u);\n            if (match) return i;\n        }\n        return -1;\n    }\n\n    std::vector<int> neighborsOf(int u) const {\n        std::vector<int> nbrs;\n        for (int i = 0; i < eCount; ++i) {\n            if (edges[i].u == u) {\n                nbrs.push_back(edges[i].v);\n            } else if (!directed && edges[i].v == u) {\n                nbrs.push_back(edges[i].u);\n            }\n        }\n        std::sort(nbrs.begin(), nbrs.end());\n        return nbrs;\n    }\n\npublic:\n    explicit EdgeListGraph(bool isDirected = false)\n        : directed(isDirected), vCount(0), vCap(4), eCount(0), eCap(4) {\n        vertices = new int[vCap];\n        edges = new Edge[eCap];\n    }\n\n    ~EdgeListGraph() {\n        delete[] vertices;\n        delete[] edges;\n    }\n\n    EdgeListGraph(const EdgeListGraph&) = delete;\n    EdgeListGraph& operator=(const EdgeListGraph&) = delete;\n\n    // --- Vertex CRUD ---\n    bool addVertex(int label) {\n        if (findVertexIdx(label) != -1) return false;\n        if (vCount == vCap) growVertices();\n        vertices[vCount++] = label;\n        return true;\n    }\n\n    bool findVertex(int label) const {\n        return findVertexIdx(label) != -1;\n    }\n\n    bool updateVertex(int oldLabel, int newLabel) {\n        int idx = findVertexIdx(oldLabel);\n        if (idx == -1 || findVertexIdx(newLabel) != -1) return false;\n        vertices[idx] = newLabel;\n        for (int i = 0; i < eCount; ++i) {\n            if (edges[i].u == oldLabel) edges[i].u = newLabel;\n            if (edges[i].v == oldLabel) edges[i].v = newLabel;\n        }\n        return true;\n    }\n\n    bool deleteVertex(int label) {\n        int idx = findVertexIdx(label);\n        if (idx == -1) return false;\n        // Shift vertex array\n        for (int i = idx; i < vCount - 1; ++i) vertices[i] = vertices[i + 1];\n        --vCount;\n\n        // Compact edge list, dropping every edge incident to label\n        int write = 0;\n        for (int read = 0; read < eCount; ++read) {\n            if (edges[read].u != label && edges[read].v != label) {\n                edges[write++] = edges[read];\n            }\n        }\n        eCount = write;\n        return true;\n    }\n\n    // --- Edge CRUD ---\n    bool addEdge(int u, int v, int weight = 1) {\n        if (!findVertex(u) || !findVertex(v) || findEdgeIdx(u, v) != -1) return false;\n        if (eCount == eCap) growEdges();\n        edges[eCount++] = Edge(u, v, weight);\n        return true;\n    }\n\n    bool hasEdge(int u, int v) const {\n        return findEdgeIdx(u, v) != -1;\n    }\n\n    bool updateEdgeWeight(int u, int v, int newWeight) {\n        int idx = findEdgeIdx(u, v);\n        if (idx == -1) return false;\n        edges[idx].w = newWeight;\n        return true;\n    }\n\n    bool removeEdge(int u, int v) {\n        int idx = findEdgeIdx(u, v);\n        if (idx == -1) return false;\n        for (int i = idx; i < eCount - 1; ++i) edges[i] = edges[i + 1];\n        --eCount;\n        return true;\n    }\n\n    // --- Kruskal-ready Edge Sorting ---\n    void sortByWeight() {\n        std::sort(edges, edges + eCount, [](const Edge& a, const Edge& b) {\n            if (a.w != b.w) return a.w < b.w;\n            if (a.u != b.u) return a.u < b.u;\n            return a.v < b.v;\n        });\n    }\n\n    // --- Traversals (each step scans edge list -> O(V * E)) ---\n    std::vector<int> bfs(int startLabel) const {\n        std::vector<int> order;\n        int start = findVertexIdx(startLabel);\n        if (start == -1) return order;\n        std::vector<bool> vis(vCount, false);\n        std::queue<int> q;\n        vis[start] = true;\n        q.push(startLabel);\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            order.push_back(u);\n            std::vector<int> nbrs = neighborsOf(u);\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                int vi = findVertexIdx(nbrs[i]);\n                if (vi != -1 && !vis[vi]) {\n                    vis[vi] = true;\n                    q.push(nbrs[i]);\n                }\n            }\n        }\n        return order;\n    }\n\n    std::vector<int> dfs(int startLabel) const {\n        std::vector<int> order;\n        int start = findVertexIdx(startLabel);\n        if (start == -1) return order;\n        std::vector<bool> vis(vCount, false);\n        std::stack<int> st;\n        st.push(startLabel);\n        while (!st.empty()) {\n            int u = st.top();\n            st.pop();\n            int ui = findVertexIdx(u);\n            if (ui == -1 || vis[ui]) continue;\n            vis[ui] = true;\n            order.push_back(u);\n            std::vector<int> nbrs = neighborsOf(u);\n            for (std::size_t i = nbrs.size(); i > 0; --i) {\n                int vi = findVertexIdx(nbrs[i - 1]);\n                if (vi != -1 && !vis[vi]) st.push(nbrs[i - 1]);\n            }\n        }\n        return order;\n    }\n\n    void display() const {\n        std::vector<int> vCopy(vertices, vertices + vCount);\n        std::sort(vCopy.begin(), vCopy.end());\n        std::cout << \"Vertices: \";\n        for (std::size_t i = 0; i < vCopy.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << vCopy[i];\n        }\n        std::cout << \"\\nEdges (\" << eCount << \"):\\n\";\n        for (int i = 0; i < eCount; ++i) {\n            std::cout << \"  (\" << edges[i].u << (directed ? \" -> \" : \" -- \")\n                      << edges[i].v << \", w=\" << edges[i].w << \")\\n\";\n        }\n    }\n};\n\nvoid printVec(const std::string& label, const std::vector<int>& v) {\n    std::cout << label << \": \";\n    for (std::size_t i = 0; i < v.size(); ++i) {\n        if (i > 0) std::cout << \" \";\n        std::cout << v[i];\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    EdgeListGraph g(false);\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);\n\n    g.addEdge(10, 20, 4);\n    g.addEdge(10, 30, 2);\n    g.addEdge(20, 40, 5);\n    g.addEdge(30, 40, 1);\n    g.addEdge(30, 50, 7);\n\n    std::cout << \"Initial edge list:\\n\";\n    g.display();\n\n    g.sortByWeight();\n    std::cout << \"\\nAfter sortByWeight() (Kruskal-ready):\\n\";\n    g.display();\n\n    printVec(\"BFS(10)\", g.bfs(10));\n    printVec(\"DFS(10)\", g.dfs(10));\n\n    g.updateVertex(30, 35);\n    g.updateEdgeWeight(10, 35, 9);\n    std::cout << \"\\nAfter updateVertex(30->35) & updateEdgeWeight(10,35->9):\\n\";\n    g.display();\n\n    g.removeEdge(10, 20);\n    g.deleteVertex(20);\n    std::cout << \"\\nAfter removeEdge(10,20) & deleteVertex(20):\\n\";\n    g.display();\n    return 0;\n}\n",
-    "scratchOutput": "Initial edge list:\nVertices: 10, 20, 30, 40, 50\nEdges (5):\n  (10 -- 20, w=4)\n  (10 -- 30, w=2)\n  (20 -- 40, w=5)\n  (30 -- 40, w=1)\n  (30 -- 50, w=7)\n\nAfter sortByWeight() (Kruskal-ready):\nVertices: 10, 20, 30, 40, 50\nEdges (5):\n  (30 -- 40, w=1)\n  (10 -- 30, w=2)\n  (10 -- 20, w=4)\n  (20 -- 40, w=5)\n  (30 -- 50, w=7)\nBFS(10): 10 20 30 40 50\nDFS(10): 10 20 40 30 50\n\nAfter updateVertex(30->35) & updateEdgeWeight(10,35->9):\nVertices: 10, 20, 35, 40, 50\nEdges (5):\n  (35 -- 40, w=1)\n  (10 -- 35, w=9)\n  (10 -- 20, w=4)\n  (20 -- 40, w=5)\n  (35 -- 50, w=7)\n\nAfter removeEdge(10,20) & deleteVertex(20):\nVertices: 10, 35, 40, 50\nEdges (3):\n  (35 -- 40, w=1)\n  (10 -- 35, w=9)\n  (35 -- 50, w=7)",
+    "scratchCode": "#include <iostream>\n#include <queue>\n#include <algorithm>\nusing namespace std;\n\nstruct Edge { int u, v, w; };\n\nconst int MAXV = 20, MAXE = 100;\nint n = 5, eCount = 0;\nEdge edges[MAXE];\nint label[MAXV] = {10, 20, 30, 40, 50};\nbool active[MAXV] = {true, true, true, true, true};\n\nvoid addEdge(int u, int v, int w) {\n    edges[eCount++] = {u, v, w};\n}\n\nbool hasEdge(int u, int v) {\n    for (int i = 0; i < eCount; i++)\n        if ((edges[i].u == u && edges[i].v == v) || (edges[i].u == v && edges[i].v == u))\n            return true;\n    return false;\n}\n\nvoid updateEdge(int u, int v, int w) {\n    for (int i = 0; i < eCount; i++)\n        if ((edges[i].u == u && edges[i].v == v) || (edges[i].u == v && edges[i].v == u))\n            edges[i].w = w;\n}\n\nvoid removeEdge(int u, int v) {\n    for (int i = 0; i < eCount; i++) {\n        if ((edges[i].u == u && edges[i].v == v) || (edges[i].u == v && edges[i].v == u)) {\n            edges[i] = edges[--eCount];\n            return;\n        }\n    }\n}\n\nvoid removeVertex(int v) {\n    active[v] = false;\n    int k = 0;\n    for (int i = 0; i < eCount; i++)\n        if (edges[i].u != v && edges[i].v != v) edges[k++] = edges[i];\n    eCount = k;\n}\n\nvoid sortByWeight() {\n    for (int i = 0; i < eCount - 1; i++)\n        for (int j = 0; j < eCount - 1 - i; j++)\n            if (edges[j].w > edges[j + 1].w) swap(edges[j], edges[j + 1]);\n}\n\nvoid display() {\n    cout << \"Edges (\" << eCount << \"):\\n\";\n    for (int i = 0; i < eCount; i++)\n        cout << \"  (\" << label[edges[i].u] << \" -- \" << label[edges[i].v] << \", w=\" << edges[i].w << \")\\n\";\n}\n\nvoid bfs(int start) {\n    bool vis[MAXV] = {false}; queue<int> q;\n    vis[start] = true; q.push(start);\n    cout << \"BFS(\" << label[start] << \"): \";\n    while (!q.empty()) {\n        int cur = q.front(); q.pop(); cout << label[cur] << \" \";\n        for (int i = 0; i < eCount; i++) {\n            int nxt = (edges[i].u == cur) ? edges[i].v : (edges[i].v == cur ? edges[i].u : -1);\n            if (nxt != -1 && active[nxt] && !vis[nxt]) { vis[nxt] = true; q.push(nxt); }\n        }\n    }\n    cout << \"\\n\";\n}\n\nint main() {\n    addEdge(0, 1, 4); addEdge(0, 2, 2); addEdge(1, 3, 5);\n    addEdge(2, 3, 1); addEdge(2, 4, 7);\n    cout << \"Initial Edge List:\\n\"; display();\n    sortByWeight();\n    cout << \"\\nAfter sortByWeight (Kruskal-ready):\\n\"; display();\n    cout << \"hasEdge(10, 30): \" << (hasEdge(0, 2) ? \"true\" : \"false\") << \"\\n\";\n    bfs(0);\n    updateEdge(0, 2, 9); removeEdge(1, 3); removeVertex(3);\n    cout << \"\\nAfter update(10-30=9), removeEdge(20-40), removeVertex(40):\\n\";\n    display(); bfs(0);\n    return 0;\n}\n",
+    "scratchOutput": "Initial Edge List:\nEdges (5):\n  (10 -- 20, w=4)\n  (10 -- 30, w=2)\n  (20 -- 40, w=5)\n  (30 -- 40, w=1)\n  (30 -- 50, w=7)\n\nAfter sortByWeight (Kruskal-ready):\nEdges (5):\n  (30 -- 40, w=1)\n  (10 -- 30, w=2)\n  (10 -- 20, w=4)\n  (20 -- 40, w=5)\n  (30 -- 50, w=7)\nhasEdge(10, 30): true\nBFS(10): 10 30 20 40 50 \n\nAfter update(10-30=9), removeEdge(20-40), removeVertex(40):\nEdges (3):\n  (10 -- 30, w=9)\n  (10 -- 20, w=4)\n  (30 -- 50, w=7)\nBFS(10): 10 30 20 50 \n",
     "codeSections": [
       {
-        "title": "Explicit Edge{u, v, w} Struct",
-        "explanation": "Packs endpoints and weight into a flat 12-byte POD struct stored inside a contiguous doubling dynamic array."
+        "title": "Flat Edge Struct Array",
+        "explanation": "`struct Edge { int u, v, w; }; Edge edges[100];` packs every edge into a single flat array — the simplest graph representation in existence."
       },
       {
-        "title": "Two-Pointer Edge Compaction on deleteVertex",
-        "explanation": "Uses `read` and `write` indices to filter out every edge incident to the deleted vertex in a single `O(E)` pass without reallocating."
+        "title": "O(E) Lookup, Update & Delete",
+        "explanation": "`hasEdge` and `updateEdge` scan `edges[0..eCount-1]`; `removeEdge` swaps with the last edge; `removeVertex` compacts remaining edges in one pass."
       },
       {
-        "title": "Kruskal-Ready sortByWeight()",
-        "explanation": "Sorts the contiguous edge array ascending by weight (tie-breaking on `u`, then `v` for determinism)."
+        "title": "Sort by Weight (Kruskal-Ready)",
+        "explanation": "Sorting `edges[]` by `w` directly prepares the graph for Kruskal's MST algorithm."
+      },
+      {
+        "title": "Direct Edge-List BFS",
+        "explanation": "BFS scans `edges[]` at each popped vertex to find incident neighbors without converting to an adjacency list (O(V·E) total)."
       }
     ],
     "stlApplicable": true,
-    "stlName": "std::vector<Edge> + std::set<int>",
-    "stlNote": "In C++17, `std::vector<Edge>` (or `std::vector<std::array<int, 3>>` / `std::vector<std::tuple<int, int, int>>`) is the universal Edge List, paired with `std::set<int>` when isolated vertices must be tracked.",
-    "stlCode": "#include <algorithm>\n#include <iostream>\n#include <queue>\n#include <set>\n#include <stack>\n#include <vector>\n\nstruct STLEdge {\n    int u;\n    int v;\n    int w;\n    STLEdge(int from, int to, int weight) : u(from), v(to), w(weight) {}\n};\n\nclass STLEdgeListGraph {\n    bool directed;\n    std::set<int> vertices;\n    std::vector<STLEdge> edges;\n\n    std::vector<int> neighborsOf(int u) const {\n        std::vector<int> nbrs;\n        for (std::size_t i = 0; i < edges.size(); ++i) {\n            if (edges[i].u == u) nbrs.push_back(edges[i].v);\n            else if (!directed && edges[i].v == u) nbrs.push_back(edges[i].u);\n        }\n        std::sort(nbrs.begin(), nbrs.end());\n        return nbrs;\n    }\n\npublic:\n    explicit STLEdgeListGraph(bool isDirected = false) : directed(isDirected) {}\n\n    bool addVertex(int v) {\n        return vertices.insert(v).second;\n    }\n\n    bool findVertex(int v) const {\n        return vertices.find(v) != vertices.end();\n    }\n\n    bool updateVertex(int oldV, int newV) {\n        if (!findVertex(oldV) || findVertex(newV)) return false;\n        vertices.erase(oldV);\n        vertices.insert(newV);\n        for (std::size_t i = 0; i < edges.size(); ++i) {\n            if (edges[i].u == oldV) edges[i].u = newV;\n            if (edges[i].v == oldV) edges[i].v = newV;\n        }\n        return true;\n    }\n\n    bool deleteVertex(int v) {\n        if (vertices.erase(v) == 0) return false;\n        edges.erase(std::remove_if(edges.begin(), edges.end(),\n            [v](const STLEdge& e) { return e.u == v || e.v == v; }), edges.end());\n        return true;\n    }\n\n    bool addEdge(int u, int v, int w = 1) {\n        if (!findVertex(u) || !findVertex(v) || hasEdge(u, v)) return false;\n        edges.push_back(STLEdge(u, v, w));\n        return true;\n    }\n\n    bool hasEdge(int u, int v) const {\n        for (std::size_t i = 0; i < edges.size(); ++i) {\n            if ((edges[i].u == u && edges[i].v == v) ||\n                (!directed && edges[i].u == v && edges[i].v == u)) return true;\n        }\n        return false;\n    }\n\n    bool updateEdgeWeight(int u, int v, int newW) {\n        for (std::size_t i = 0; i < edges.size(); ++i) {\n            if ((edges[i].u == u && edges[i].v == v) ||\n                (!directed && edges[i].u == v && edges[i].v == u)) {\n                edges[i].w = newW;\n                return true;\n            }\n        }\n        return false;\n    }\n\n    bool removeEdge(int u, int v) {\n        std::size_t oldSz = edges.size();\n        bool dir = directed;\n        edges.erase(std::remove_if(edges.begin(), edges.end(),\n            [u, v, dir](const STLEdge& e) {\n                return (e.u == u && e.v == v) || (!dir && e.u == v && e.v == u);\n            }), edges.end());\n        return edges.size() < oldSz;\n    }\n\n    void sortByWeight() {\n        std::sort(edges.begin(), edges.end(), [](const STLEdge& a, const STLEdge& b) {\n            if (a.w != b.w) return a.w < b.w;\n            if (a.u != b.u) return a.u < b.u;\n            return a.v < b.v;\n        });\n    }\n\n    std::vector<int> bfs(int start) const {\n        std::vector<int> order;\n        if (!findVertex(start)) return order;\n        std::set<int> vis;\n        std::queue<int> q;\n        vis.insert(start);\n        q.push(start);\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            order.push_back(u);\n            std::vector<int> nbrs = neighborsOf(u);\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                if (vis.insert(nbrs[i]).second) q.push(nbrs[i]);\n            }\n        }\n        return order;\n    }\n\n    std::vector<int> dfs(int start) const {\n        std::vector<int> order;\n        if (!findVertex(start)) return order;\n        std::set<int> vis;\n        std::stack<int> st;\n        st.push(start);\n        while (!st.empty()) {\n            int u = st.top();\n            st.pop();\n            if (!vis.insert(u).second) continue;\n            order.push_back(u);\n            std::vector<int> nbrs = neighborsOf(u);\n            for (std::size_t i = nbrs.size(); i > 0; --i) {\n                if (vis.find(nbrs[i - 1]) == vis.end()) st.push(nbrs[i - 1]);\n            }\n        }\n        return order;\n    }\n\n    void display() const {\n        std::cout << \"Vertices: \";\n        bool first = true;\n        for (std::set<int>::const_iterator it = vertices.begin(); it != vertices.end(); ++it) {\n            if (!first) std::cout << \", \";\n            std::cout << *it;\n            first = false;\n        }\n        std::cout << \"\\nEdges (\" << edges.size() << \"):\\n\";\n        for (std::size_t i = 0; i < edges.size(); ++i) {\n            std::cout << \"  (\" << edges[i].u << (directed ? \" -> \" : \" -- \")\n                      << edges[i].v << \", w=\" << edges[i].w << \")\\n\";\n        }\n    }\n};\n\nvoid printVec(const std::string& label, const std::vector<int>& v) {\n    std::cout << label << \": \";\n    for (std::size_t i = 0; i < v.size(); ++i) {\n        if (i > 0) std::cout << \" \";\n        std::cout << v[i];\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    STLEdgeListGraph g(false);\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);\n    g.addEdge(10, 20, 4);\n    g.addEdge(10, 30, 2);\n    g.addEdge(20, 40, 5);\n    g.addEdge(30, 40, 1);\n    g.addEdge(30, 50, 7);\n\n    g.sortByWeight();\n    std::cout << \"Sorted STL edge list:\\n\";\n    g.display();\n    printVec(\"BFS(10)\", g.bfs(10));\n    printVec(\"DFS(10)\", g.dfs(10));\n\n    g.updateVertex(30, 35);\n    g.updateEdgeWeight(10, 35, 9);\n    g.deleteVertex(20);\n    std::cout << \"\\nAfter update(30->35, w=9) & deleteVertex(20):\\n\";\n    g.display();\n    return 0;\n}\n",
-    "stlOutput": "Sorted STL edge list:\nVertices: 10, 20, 30, 40, 50\nEdges (5):\n  (30 -- 40, w=1)\n  (10 -- 30, w=2)\n  (10 -- 20, w=4)\n  (20 -- 40, w=5)\n  (30 -- 50, w=7)\nBFS(10): 10 20 30 40 50\nDFS(10): 10 20 40 30 50\n\nAfter update(30->35, w=9) & deleteVertex(20):\nVertices: 10, 35, 40, 50\nEdges (3):\n  (35 -- 40, w=1)\n  (10 -- 35, w=9)\n  (35 -- 50, w=7)",
+    "stlName": "std::vector<Edge> + std::sort",
+    "stlNote": "`vector<Edge>` with `std::sort` and a simple comparator function is the universal C++ Edge List for Kruskal's MST and Bellman-Ford.",
+    "stlCode": "#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nstruct Edge { int u, v, w; };\n\nbool cmpWeight(Edge a, Edge b) {\n    return a.w < b.w;\n}\n\nint main() {\n    vector<Edge> edges = {\n        {0, 1, 4}, {0, 2, 2}, {1, 3, 5}, {2, 3, 1}, {2, 4, 7}\n    };\n    sort(edges.begin(), edges.end(), cmpWeight);\n\n    // Update edge (0,2) weight to 9\n    for (auto& e : edges)\n        if ((e.u == 0 && e.v == 2) || (e.u == 2 && e.v == 0)) e.w = 9;\n\n    // Remove all edges touching vertex 3\n    vector<Edge> keep;\n    for (auto e : edges) if (e.u != 3 && e.v != 3) keep.push_back(e);\n    edges = keep;\n\n    cout << \"Remaining edges (\" << edges.size() << \"):\\n\";\n    for (auto e : edges)\n        cout << \"  (\" << e.u << \" -- \" << e.v << \", w=\" << e.w << \")\\n\";\n    return 0;\n}\n",
+    "stlOutput": "Remaining edges (3):\n  (0 -- 2, w=9)\n  (0 -- 1, w=4)\n  (2 -- 4, w=7)\n",
     "stlHighlights": [
       {
-        "aspect": "Erase-Remove_if Compaction",
-        "detail": "`edges.erase(std::remove_if(...), edges.end())` drops all edges touching a deleted vertex in one idiomatic `O(E)` pass."
+        "aspect": "One-Line Kruskal Sort",
+        "detail": "`sort(edges.begin(), edges.end(), cmpWeight)` orders edges in `O(E log E)`."
       },
       {
-        "aspect": "One-Line Kruskal Preparation",
-        "detail": "`std::sort(edges.begin(), edges.end(), ...)` sorts all edges in `O(E log E)` with optimal cache performance."
+        "aspect": "No Lambda Needed",
+        "detail": "A plain 3-line `cmpWeight` function is easy to read and write in exams."
       },
       {
-        "aspect": "Instant Conversion to Adj List",
-        "detail": "A 3-line loop over `edges` builds `vector<vector<pair<int, int>>>` whenever BFS/DFS/Dijkstra is needed."
+        "aspect": "Clean Filtering",
+        "detail": "Copying edges that do not touch vertex 3 drops incident edges safely in one loop."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Store a weighted undirected graph as a flat Edge List supporting CRUD, weight sorting for Kruskal's MST, and BFS.",
+      "approach": [
+        "Define `struct Edge { int u, v, w; };` and store edges in `Edge edges[100]` with count `eCount`.",
+        "Swap-with-last deletes a single edge quickly; one-pass compaction deletes all edges touching a removed vertex.",
+        "Sort edges by weight ascending and run BFS directly by scanning `edges[]`."
+      ],
+      "explanation": [
+        {
+          "line": "struct Edge { int u, v, w; };",
+          "note": "Represents one undirected weighted edge with endpoints `u`, `v` and weight `w`."
+        },
+        {
+          "line": "edges[i] = edges[--eCount];",
+          "note": "Deletes edge `i` in O(1) after finding it by overwriting it with the last edge."
+        },
+        {
+          "line": "if (edges[i].u != v && edges[i].v != v) edges[k++] = edges[i];",
+          "note": "Compacts the array in place to strip all edges touching deleted vertex `v`."
+        },
+        {
+          "line": "int nxt = (edges[i].u == cur) ? edges[i].v : (edges[i].v == cur ? edges[i].u : -1);",
+          "note": "Checks both directions since edges are undirected."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Initial & sort",
+          "detail": "Sorts 5 edges by weight: 30-40(1), 10-30(2), 10-20(4), 20-40(5), 30-50(7)."
+        },
+        {
+          "step": "BFS(10)",
+          "detail": "Scans `edges[]` for 10's neighbors -> discovers 30 and 20 -> then 40 and 50."
+        },
+        {
+          "step": "After mutations",
+          "detail": "10-30 becomes 9; edges touching vertex 40 are compacted away, leaving 3 edges."
+        }
+      ],
+      "timeComplexity": "Add edge: O(1) | Check/Update/Remove edge: O(E) | Remove vertex: O(E) | BFS (direct): O(V · E) | Space: O(V + E)"
+    },
+    "stlGuide": {
+      "problem": "Store, sort by weight, update, and filter edges using `std::vector<Edge>` and `std::sort`.",
+      "approach": [
+        "Initialize `vector<Edge>` with `{u, v, w}` triples.",
+        "Sort with `std::sort` and a simple comparator function `cmpWeight`.",
+        "Update an edge in place and rebuild `keep` to drop edges touching vertex 3."
+      ],
+      "explanation": [
+        {
+          "line": "bool cmpWeight(Edge a, Edge b) { return a.w < b.w; }",
+          "note": "Orders edges from smallest weight to largest."
+        },
+        {
+          "line": "sort(edges.begin(), edges.end(), cmpWeight);",
+          "note": "Prepares the edge list for Kruskal's MST in O(E log E)."
+        },
+        {
+          "line": "if (e.u != 3 && e.v != 3) keep.push_back(e);",
+          "note": "Simple alternative to `remove_if` with zero lambda syntax."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Sort",
+          "detail": "Edges ordered: (2,3,1), (0,2,2), (0,1,4), (1,3,5), (2,4,7)."
+        },
+        {
+          "step": "Update & filter",
+          "detail": "(0,2) becomes weight 9; (2,3) and (1,3) are removed, leaving 3 edges."
+        }
+      ],
+      "timeComplexity": "Add edge: O(1) | Sort: O(E log E) | Update/Filter: O(E) | Space: O(E)"
+    }
   },
   "complexity": {
     "rows": [

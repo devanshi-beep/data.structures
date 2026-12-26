@@ -1,197 +1,90 @@
 #include <iostream>
-#include <vector>
-#include <algorithm>
+using namespace std;
 
-class HashSet {
-private:
-    struct Node {
-        int key;
-        Node* next;
-        Node(int k, Node* n) : key(k), next(n) {}
-    };
+const int SIZE = 10;
 
-    std::vector<Node*> buckets;
-    size_t count;
-    double maxLoad;
-
-    size_t hashIndex(int key, size_t cap) const {
-        long long k = static_cast<long long>(key);
-        long long m = static_cast<long long>(cap);
-        return static_cast<size_t>(((k % m) + m) % m);
-    }
-
-    void rehash(size_t newCap) {
-        std::vector<Node*> nextBuckets(newCap, nullptr);
-        for (size_t i = 0; i < buckets.size(); ++i) {
-            Node* curr = buckets[i];
-            while (curr != nullptr) {
-                Node* nxt = curr->next;
-                size_t idx = hashIndex(curr->key, newCap);
-                curr->next = nextBuckets[idx];
-                nextBuckets[idx] = curr;
-                curr = nxt;
-            }
-        }
-        buckets.swap(nextBuckets);
-    }
-
-public:
-    explicit HashSet(size_t initialCap = 7, double loadThreshold = 0.75)
-        : buckets(initialCap > 0 ? initialCap : 7, nullptr),
-          count(0),
-          maxLoad(loadThreshold) {}
-
-    ~HashSet() { clear(); }
-
-    HashSet(const HashSet&) = delete;
-    HashSet& operator=(const HashSet&) = delete;
-
-    void clear() {
-        for (size_t i = 0; i < buckets.size(); ++i) {
-            Node* curr = buckets[i];
-            while (curr != nullptr) {
-                Node* nxt = curr->next;
-                delete curr;
-                curr = nxt;
-            }
-            buckets[i] = nullptr;
-        }
-        count = 0;
-    }
-
-    // CREATE: returns false if duplicate
-    bool insert(int key) {
-        size_t idx = hashIndex(key, buckets.size());
-        Node* curr = buckets[idx];
-        while (curr != nullptr) {
-            if (curr->key == key) return false;
-            curr = curr->next;
-        }
-        if (static_cast<double>(count + 1) / buckets.size() > maxLoad) {
-            rehash(buckets.size() * 2 + 1);
-            idx = hashIndex(key, buckets.size());
-        }
-        buckets[idx] = new Node(key, buckets[idx]);
-        ++count;
-        return true;
-    }
-
-    // READ: membership check
-    bool contains(int key) const {
-        size_t idx = hashIndex(key, buckets.size());
-        Node* curr = buckets[idx];
-        while (curr != nullptr) {
-            if (curr->key == key) return true;
-            curr = curr->next;
-        }
-        return false;
-    }
-
-    // DELETE
-    bool remove(int key) {
-        size_t idx = hashIndex(key, buckets.size());
-        Node* curr = buckets[idx];
-        Node* prev = nullptr;
-        while (curr != nullptr) {
-            if (curr->key == key) {
-                if (prev == nullptr) buckets[idx] = curr->next;
-                else prev->next = curr->next;
-                delete curr;
-                --count;
-                return true;
-            }
-            prev = curr;
-            curr = curr->next;
-        }
-        return false;
-    }
-
-    // UPDATE: safely replace oldKey with newKey (re-hashed!)
-    bool update(int oldKey, int newKey) {
-        if (!contains(oldKey)) return false;
-        if (oldKey == newKey) return true;
-        if (contains(newKey)) return false; // prevent collapsing two keys
-        remove(oldKey);
-        insert(newKey);
-        return true;
-    }
-
-    size_t size() const { return count; }
-    size_t bucketCount() const { return buckets.size(); }
-
-    std::vector<int> toSortedVector() const {
-        std::vector<int> out;
-        out.reserve(count);
-        for (size_t i = 0; i < buckets.size(); ++i) {
-            Node* curr = buckets[i];
-            while (curr != nullptr) {
-                out.push_back(curr->key);
-                curr = curr->next;
-            }
-        }
-        std::sort(out.begin(), out.end());
-        return out;
-    }
-
-    std::vector<int> intersectionWith(const HashSet& other) const {
-        std::vector<int> res;
-        const HashSet& smaller = (count <= other.count) ? *this : other;
-        const HashSet& larger  = (count <= other.count) ? other : *this;
-        for (size_t i = 0; i < smaller.buckets.size(); ++i) {
-            Node* curr = smaller.buckets[i];
-            while (curr != nullptr) {
-                if (larger.contains(curr->key)) res.push_back(curr->key);
-                curr = curr->next;
-            }
-        }
-        std::sort(res.begin(), res.end());
-        return res;
-    }
-
-    void displaySorted(const char* label) const {
-        std::vector<int> vals = toSortedVector();
-        std::cout << label << "{ ";
-        for (size_t i = 0; i < vals.size(); ++i) {
-            std::cout << vals[i];
-            if (i + 1 < vals.size()) std::cout << ", ";
-        }
-        std::cout << " } (size=" << count << ", buckets=" << buckets.size() << ")\n";
-    }
+struct Node {
+    int key;
+    Node* next;
 };
 
-int main() {
-    HashSet hs(7, 0.75);
+Node* table[SIZE];
 
-    std::cout << "=== CREATE ===\n";
-    hs.insert(10);
-    hs.insert(20);
-    hs.insert(30);
-    hs.insert(40);
-    hs.insert(50);
-    std::cout << "duplicate insert(30): " << (hs.insert(30) ? "ADDED" : "REJECTED") << "\n";
-    hs.displaySorted("Set: ");
+int hashFunc(int key) {
+    return ((key % SIZE) + SIZE) % SIZE;
+}
 
-    std::cout << "=== READ ===\n";
-    std::cout << "contains(30): " << (hs.contains(30) ? "true" : "false") << "\n";
-    std::cout << "contains(99): " << (hs.contains(99) ? "true" : "false") << "\n";
+bool contains(int key) {
+    int idx = hashFunc(key);
+    for (Node* temp = table[idx]; temp != nullptr; temp = temp->next)
+        if (temp->key == key) return true;
+    return false;
+}
 
-    std::cout << "=== UPDATE (30 -> 35) ===\n";
-    hs.update(30, 35);
-    hs.displaySorted("After update: ");
-
-    std::cout << "=== DELETE (20) ===\n";
-    hs.remove(20);
-    hs.displaySorted("After delete: ");
-
-    HashSet other;
-    other.insert(35);
-    other.insert(50);
-    other.insert(99);
-    std::vector<int> inter = hs.intersectionWith(other);
-    std::cout << "Intersection with {35, 50, 99}: { ";
-    for (size_t i = 0; i < inter.size(); ++i) {
-        std::cout << inter[i] << (i + 1 < inter.size() ? ", " : " ");
+void insert(int key) {
+    if (contains(key)) {
+        cout << "Duplicate " << key << " rejected\n";
+        return;
     }
-    std::cout << "}\n";
+    int idx = hashFunc(key);
+    table[idx] = new Node{key, table[idx]};
+}
+
+void removeKey(int key) {
+    int idx = hashFunc(key);
+    Node* temp = table[idx];
+    Node* prev = nullptr;
+    while (temp != nullptr) {
+        if (temp->key == key) {
+            if (prev == nullptr) table[idx] = temp->next;
+            else prev->next = temp->next;
+            delete temp;
+            cout << "Deleted " << key << "\n";
+            return;
+        }
+        prev = temp;
+        temp = temp->next;
+    }
+    cout << key << " not found\n";
+}
+
+void update(int oldKey, int newKey) {
+    if (!contains(oldKey)) {
+        cout << oldKey << " not found\n";
+        return;
+    }
+    if (oldKey != newKey && contains(newKey)) {
+        cout << newKey << " already exists\n";
+        return;
+    }
+    removeKey(oldKey);
+    insert(newKey);
+}
+
+void display() {
+    bool empty = true;
+    for (int i = 0; i < SIZE; i++) {
+        if (table[i] == nullptr) continue;
+        empty = false;
+        cout << "[" << i << "] -> ";
+        for (Node* temp = table[i]; temp != nullptr; temp = temp->next)
+            cout << temp->key << " ";
+        cout << "\n";
+    }
+    if (empty) cout << "(empty set)\n";
+}
+
+int main() {
+    insert(10);
+    insert(20);
+    insert(35);
+    insert(20);
+    display();
+    cout << "contains(35): " << (contains(35) ? "Yes" : "No") << "\n";
+    cout << "contains(99): " << (contains(99) ? "Yes" : "No") << "\n";
+    update(35, 37);
+    removeKey(10);
+    removeKey(99);
+    display();
     return 0;
 }

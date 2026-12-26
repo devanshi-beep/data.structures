@@ -1,57 +1,26 @@
 #include <iostream>
 #include <deque>
-#include <algorithm>
-
-void printDeque(const std::deque<int>& dq) {
-    if (dq.empty()) {
-        std::cout << "[empty]\n";
-        return;
-    }
-    std::cout << "[front] ";
-    for (std::size_t i = 0; i < dq.size(); ++i) {
-        std::cout << dq[i];
-        if (i + 1 < dq.size()) std::cout << " <-> ";
-    }
-    std::cout << " [back] (size=" << dq.size() << ")\n";
-}
+using namespace std;
 
 int main() {
-    std::deque<int> dq;
-
-    // CREATE
-    for (int x : {10, 20, 30, 40, 50}) {
-        dq.push_back(x);
-    }
-    std::cout << "After push_back(10..50): ";
-    printDeque(dq);
-
+    deque<int> dq;
+    dq.push_back(10);
+    dq.push_back(20);
     dq.push_front(5);
-    std::cout << "After push_front(5): ";
-    printDeque(dq);
+    dq.push_front(1);
 
-    // READ: O(1) random access & ends + O(n) find
-    std::cout << "front() -> " << dq.front() << ", back() -> " << dq.back()
-              << ", dq[3] -> " << dq[3] << "\n";
-    auto it = std::find(dq.begin(), dq.end(), 30);
-    if (it != dq.end()) {
-        std::cout << "find(30) -> index " << (it - dq.begin()) << "\n";
-    }
+    cout << "Deque: ";
+    for (int i = 0; i < (int)dq.size(); i++)
+        cout << dq[i] << " ";
+    cout << endl;
 
-    // UPDATE: O(1) at iterator/index
-    if (it != dq.end()) *it = 35;
-    std::cout << "After update(30 -> 35): ";
-    printDeque(dq);
-
-    // DELETE: middle O(n), ends O(1)
-    auto delIt = std::find(dq.begin(), dq.end(), 20);
-    if (delIt != dq.end()) dq.erase(delIt);
-    std::cout << "After erase(20): ";
-    printDeque(dq);
+    cout << "Front: " << dq.front() << ", Back: " << dq.back() << endl;
 
     dq.pop_front();
     dq.pop_back();
-    std::cout << "After pop_front() & pop_back(): ";
-    printDeque(dq);
-
+    cout << "After pops: ";
+    for (int x : dq)
+        cout << x << " ";
+    cout << endl;
     return 0;
 }

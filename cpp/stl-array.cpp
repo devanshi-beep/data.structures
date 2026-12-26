@@ -1,91 +1,35 @@
 #include <iostream>
 #include <array>
 #include <algorithm>
-
-void printArray(const std::array<int, 5>& arr, const char* label) {
-    std::cout << label << ": [";
-    for (std::size_t i = 0; i < arr.size(); ++i) {
-        if (i > 0) std::cout << ", ";
-        std::cout << arr[i];
-    }
-    std::cout << "]\n";
-}
+using namespace std;
 
 int main() {
-    // Declaration and initialization patterns
-    std::array<int, 5> arr = {10, 20, 30, 40, 50};
-    std::array<int, 5> partial = {1, 2}; // remaining elements are 0
-    std::array<int, 5> filled{};
-    filled.fill(7);
+    // 1. Declare a fixed-size array of 5 ints
+    array<int, 5> a = {30, 10, 50, 20, 40};
 
-    printArray(arr, "Init arr");
-    printArray(partial, "Partial init");
-    printArray(filled, "Filled with 7");
+    // 2. Read basic properties
+    cout << "Front: " << a.front() << ", Back: " << a.back() << "\n";
+    cout << "At index 2: " << a.at(2) << ", Size: " << a.size() << "\n";
 
-    // CREATE / overwrite from another array of same type & size
-    std::array<int, 5> copyArr = arr;
-    std::cout << "copyArr == arr: " << (copyArr == arr ? "true" : "false") << "\n";
-
-    // READ
-    std::cout << "front=" << arr.front() << ", back=" << arr.back()
-              << ", at(2)=" << arr.at(2) << ", size=" << arr.size()
-              << ", empty=" << (arr.empty() ? "true" : "false") << "\n";
-
-    // Raw pointer access (C API interop)
-    const int* raw = arr.data();
-    std::cout << "data()[3]=" << raw[3] << "\n";
-
-    // SEARCH (linear)
-    auto it = std::find(arr.begin(), arr.end(), 30);
-    if (it != arr.end()) {
-        std::cout << "Found 30 at index " << (it - arr.begin()) << "\n";
+    // 3. Search for value 20
+    auto it = find(a.begin(), a.end(), 20);
+    if (it != a.end()) {
+        cout << "Found 20 at index: " << (it - a.begin()) << "\n";
     }
 
-    // UPDATE
-    arr[1] = 25;
-    arr.at(3) = 45;
-    printArray(arr, "After update");
+    // 4. Update element at index 1
+    a[1] = 25;
 
-    // Sort & binary search
-    std::array<int, 5> unsorted = {50, 10, 40, 20, 30};
-    std::sort(unsorted.begin(), unsorted.end());
-    printArray(unsorted, "Sorted unsorted");
-    std::cout << "binary_search(40): "
-              << (std::binary_search(unsorted.begin(), unsorted.end(), 40) ? "found" : "no") << "\n";
+    // 5. "Delete" (size is fixed, so reset slot to 0)
+    a[0] = 0;
 
-    // DELETE (logical deletion via sentinel & shift)
-    int logicalSize = static_cast<int>(arr.size());
-    int delIdx = 2; // remove 30
-    for (int i = delIdx; i < logicalSize - 1; ++i) {
-        arr[i] = arr[i + 1];
+    // 6. Sort and traverse with range-for
+    sort(a.begin(), a.end());
+    cout << "Sorted: ";
+    for (int x : a) {
+        cout << x << " ";
     }
-    arr[logicalSize - 1] = 0;
-    --logicalSize;
-    std::cout << "After logical delete at idx 2 (logicalSize=" << logicalSize << "): [";
-    for (int i = 0; i < logicalSize; ++i) {
-        if (i > 0) std::cout << ", ";
-        std::cout << arr[i];
-    }
-    std::cout << "]\n";
-
-    // Swap two std::array instances
-    std::array<int, 5> other = {9, 8, 7, 6, 5};
-    copyArr.swap(other);
-    printArray(copyArr, "After swap (copyArr)");
-
-    // TRAVERSAL: range-based for, reverse iterator
-    std::cout << "Reverse traversal: ";
-    for (auto rit = copyArr.rbegin(); rit != copyArr.rend(); ++rit) {
-        std::cout << *rit << " ";
-    }
-    std::cout << "\n";
-
-    // Bounds-checked exception handling
-    try {
-        std::cout << arr.at(10) << "\n";
-    } catch (const std::out_of_range& e) {
-        std::cout << "Caught out_of_range as expected\n";
-    }
+    cout << "\n";
 
     return 0;
 }

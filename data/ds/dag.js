@@ -142,24 +142,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <queue>\n#include <unordered_map>\n#include <unordered_set>\n#include <vector>\n\nclass DAG {\nprivate:\n    std::unordered_map<int, std::vector<int>> adj;\n\n    // Checks if 'target' is reachable from 'start' using BFS.\n    bool canReach(int start, int target) const {\n        if (start == target) return true;\n        std::unordered_set<int> visited;\n        std::queue<int> q;\n        visited.insert(start);\n        q.push(start);\n\n        while (!q.empty()) {\n            int curr = q.front();\n            q.pop();\n            std::unordered_map<int, std::vector<int>>::const_iterator it = adj.find(curr);\n            if (it == adj.end()) continue;\n            for (std::size_t i = 0; i < it->second.size(); ++i) {\n                int nxt = it->second[i];\n                if (nxt == target) return true;\n                if (visited.insert(nxt).second) {\n                    q.push(nxt);\n                }\n            }\n        }\n        return false;\n    }\n\npublic:\n    bool empty() const {\n        return adj.empty();\n    }\n\n    std::size_t vertexCount() const {\n        return adj.size();\n    }\n\n    std::size_t edgeCount() const {\n        std::size_t total = 0;\n        for (std::unordered_map<int, std::vector<int>>::const_iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            total += it->second.size();\n        }\n        return total;\n    }\n\n    // CREATE: add a vertex\n    bool addVertex(int v) {\n        if (adj.find(v) != adj.end()) return false;\n        adj[v] = std::vector<int>();\n        return true;\n    }\n\n    // CREATE: add a directed edge u -> v only if it preserves acyclicity\n    bool addEdge(int u, int v) {\n        if (u == v) {\n            std::cout << \"  [Rejected] Self-loop \" << u << \" -> \" << v << \" creates a cycle.\\n\";\n            return false;\n        }\n        if (adj.find(u) == adj.end() || adj.find(v) == adj.end()) {\n            std::cout << \"  [Rejected] Edge \" << u << \" -> \" << v << \" requires both vertices to exist.\\n\";\n            return false;\n        }\n        std::vector<int>& nbrs = adj[u];\n        if (std::find(nbrs.begin(), nbrs.end(), v) != nbrs.end()) {\n            std::cout << \"  [Rejected] Duplicate edge \" << u << \" -> \" << v << \".\\n\";\n            return false;\n        }\n        // Adding u -> v forms a cycle iff u is already reachable from v.\n        if (canReach(v, u)) {\n            std::cout << \"  [Rejected] Edge \" << u << \" -> \" << v << \" would create a cycle!\\n\";\n            return false;\n        }\n        nbrs.push_back(v);\n        return true;\n    }\n\n    // READ: check vertex / edge existence\n    bool hasVertex(int v) const {\n        return adj.find(v) != adj.end();\n    }\n\n    bool hasEdge(int u, int v) const {\n        std::unordered_map<int, std::vector<int>>::const_iterator it = adj.find(u);\n        if (it == adj.end()) return false;\n        return std::find(it->second.begin(), it->second.end(), v) != it->second.end();\n    }\n\n    // READ: Kahn's Algorithm for Topological Sort (returns empty if graph empty)\n    std::vector<int> topologicalSort() const {\n        std::vector<int> order;\n        if (adj.empty()) return order;\n\n        std::unordered_map<int, int> indegree;\n        std::vector<int> sortedVertices;\n        sortedVertices.reserve(adj.size());\n        for (std::unordered_map<int, std::vector<int>>::const_iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            indegree[it->first] = 0;\n            sortedVertices.push_back(it->first);\n        }\n        std::sort(sortedVertices.begin(), sortedVertices.end());\n\n        for (std::unordered_map<int, std::vector<int>>::const_iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            const std::vector<int>& nbrs = it->second;\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                ++indegree[nbrs[i]];\n            }\n        }\n\n        // Min-heap ensures deterministic lexicographically smallest topo order.\n        std::priority_queue<int, std::vector<int>, std::greater<int>> ready;\n        for (std::size_t i = 0; i < sortedVertices.size(); ++i) {\n            int v = sortedVertices[i];\n            if (indegree[v] == 0) ready.push(v);\n        }\n\n        while (!ready.empty()) {\n            int u = ready.top();\n            ready.pop();\n            order.push_back(u);\n            std::unordered_map<int, std::vector<int>>::const_iterator it = adj.find(u);\n            if (it == adj.end()) continue;\n            for (std::size_t i = 0; i < it->second.size(); ++i) {\n                int nxt = it->second[i];\n                if (--indegree[nxt] == 0) {\n                    ready.push(nxt);\n                }\n            }\n        }\n        return order;\n    }\n\n    // UPDATE: rename vertex oldVal -> newVal while preserving all incoming/outgoing edges\n    bool updateVertex(int oldVal, int newVal) {\n        if (adj.find(oldVal) == adj.end() || adj.find(newVal) != adj.end()) {\n            return false;\n        }\n        std::vector<int> outgoing = adj[oldVal];\n        adj.erase(oldVal);\n        adj[newVal] = outgoing;\n\n        for (std::unordered_map<int, std::vector<int>>::iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            std::vector<int>& nbrs = it->second;\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                if (nbrs[i] == oldVal) {\n                    nbrs[i] = newVal;\n                }\n            }\n        }\n        return true;\n    }\n\n    // DELETE: remove a single directed edge u -> v\n    bool removeEdge(int u, int v) {\n        std::unordered_map<int, std::vector<int>>::iterator it = adj.find(u);\n        if (it == adj.end()) return false;\n        std::vector<int>& nbrs = it->second;\n        std::vector<int>::iterator pos = std::find(nbrs.begin(), nbrs.end(), v);\n        if (pos == nbrs.end()) return false;\n        nbrs.erase(pos);\n        return true;\n    }\n\n    // DELETE: remove a vertex and all incident edges\n    bool removeVertex(int v) {\n        if (adj.find(v) == adj.end()) return false;\n        adj.erase(v);\n        for (std::unordered_map<int, std::vector<int>>::iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            std::vector<int>& nbrs = it->second;\n            nbrs.erase(std::remove(nbrs.begin(), nbrs.end(), v), nbrs.end());\n        }\n        return true;\n    }\n\n    void display() const {\n        if (adj.empty()) {\n            std::cout << \"  (empty DAG)\\n\";\n            return;\n        }\n        std::vector<int> keys;\n        keys.reserve(adj.size());\n        for (std::unordered_map<int, std::vector<int>>::const_iterator it = adj.begin();\n             it != adj.end(); ++it) {\n            keys.push_back(it->first);\n        }\n        std::sort(keys.begin(), keys.end());\n\n        for (std::size_t i = 0; i < keys.size(); ++i) {\n            int u = keys[i];\n            std::vector<int> nbrs = adj.find(u)->second;\n            std::sort(nbrs.begin(), nbrs.end());\n            std::cout << \"  \" << u << \" -> [\";\n            for (std::size_t j = 0; j < nbrs.size(); ++j) {\n                if (j > 0) std::cout << \", \";\n                std::cout << nbrs[j];\n            }\n            std::cout << \"]\\n\";\n        }\n    }\n};\n\nvoid printOrder(const std::vector<int>& order) {\n    std::cout << \"  Topo Order: \";\n    for (std::size_t i = 0; i < order.size(); ++i) {\n        if (i > 0) std::cout << \" -> \";\n        std::cout << order[i];\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    DAG dag;\n    std::cout << \"=== DAG CRUD Demo ===\\n\";\n    std::cout << \"Step 1 (Empty): vertices=\" << dag.vertexCount()\n              << \", edges=\" << dag.edgeCount() << \"\\n\";\n\n    // Step 2: Insert vertices 10, 20, 30, 40, 50 and dependency edges\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) dag.addVertex(vals[i]);\n    dag.addEdge(10, 20);\n    dag.addEdge(10, 30);\n    dag.addEdge(20, 40);\n    dag.addEdge(30, 40);\n    dag.addEdge(40, 50);\n\n    std::cout << \"\\nStep 2 (After Inserts):\\n\";\n    dag.display();\n    printOrder(dag.topologicalSort());\n\n    // Step 2b: Cycle-prevention test\n    std::cout << \"\\nCycle Prevention Checks:\\n\";\n    dag.addEdge(50, 10); // Would form 10->20->40->50->10\n    dag.addEdge(30, 30); // Self-loop\n\n    // Step 3: Read / Search\n    std::cout << \"\\nStep 3 (Read/Search):\\n\";\n    std::cout << \"  hasVertex(30): \" << (dag.hasVertex(30) ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"  hasEdge(20, 40): \" << (dag.hasEdge(20, 40) ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"  hasEdge(40, 20): \" << (dag.hasEdge(40, 20) ? \"true\" : \"false\") << \"\\n\";\n\n    // Step 4: Update 30 -> 35\n    dag.updateVertex(30, 35);\n    std::cout << \"\\nStep 4 (After Update 30 -> 35):\\n\";\n    dag.display();\n    printOrder(dag.topologicalSort());\n\n    // Step 5: Delete 20\n    dag.removeVertex(20);\n    std::cout << \"\\nStep 5 (After Delete Vertex 20):\\n\";\n    dag.display();\n    printOrder(dag.topologicalSort());\n\n    // Step 6: Summary\n    std::cout << \"\\nStep 6 (Final): vertices=\" << dag.vertexCount()\n              << \", edges=\" << dag.edgeCount() << \"\\n\";\n    return 0;\n}\n",
-    "scratchOutput": "=== DAG CRUD Demo ===\nStep 1 (Empty): vertices=0, edges=0\n\nStep 2 (After Inserts):\n  10 -> [20, 30]\n  20 -> [40]\n  30 -> [40]\n  40 -> [50]\n  50 -> []\n  Topo Order: 10 -> 20 -> 30 -> 40 -> 50\n\nCycle Prevention Checks:\n  [Rejected] Edge 50 -> 10 would create a cycle!\n  [Rejected] Self-loop 30 -> 30 creates a cycle.\n\nStep 3 (Read/Search):\n  hasVertex(30): true\n  hasEdge(20, 40): true\n  hasEdge(40, 20): false\n\nStep 4 (After Update 30 -> 35):\n  10 -> [20, 35]\n  20 -> [40]\n  35 -> [40]\n  40 -> [50]\n  50 -> []\n  Topo Order: 10 -> 20 -> 35 -> 40 -> 50\n\nStep 5 (After Delete Vertex 20):\n  10 -> [35]\n  35 -> [40]\n  40 -> [50]\n  50 -> []\n  Topo Order: 10 -> 35 -> 40 -> 50\n\nStep 6 (Final): vertices=4, edges=3",
+    "scratchCode": "#include <iostream>\n#include <vector>\n#include <queue>\nusing namespace std;\n\nconst int MAXN = 10;\nvector<int> adj[MAXN];\n\nbool hasPath(int start, int target) {\n    bool visited[MAXN] = {false};\n    queue<int> q;\n    q.push(start);\n    visited[start] = true;\n\n    while (!q.empty()) {\n        int u = q.front();\n        q.pop();\n        if (u == target) return true;\n        for (int i = 0; i < (int)adj[u].size(); i++) {\n            int v = adj[u][i];\n            if (!visited[v]) {\n                visited[v] = true;\n                q.push(v);\n            }\n        }\n    }\n    return false;\n}\n\nbool addEdge(int u, int v) {\n    if (u == v || hasPath(v, u)) {\n        return false; // would create a cycle\n    }\n    adj[u].push_back(v);\n    return true;\n}\n\nvoid topoSort(int n) {\n    int indeg[MAXN] = {0};\n    for (int u = 0; u < n; u++) {\n        for (int i = 0; i < (int)adj[u].size(); i++) {\n            indeg[adj[u][i]]++;\n        }\n    }\n\n    queue<int> q;\n    for (int i = 0; i < n; i++) {\n        if (indeg[i] == 0) q.push(i);\n    }\n\n    cout << \"Topological Order (Kahn): \";\n    int count = 0;\n    while (!q.empty()) {\n        int u = q.front();\n        q.pop();\n        cout << u << \" \";\n        count++;\n        for (int i = 0; i < (int)adj[u].size(); i++) {\n            int v = adj[u][i];\n            indeg[v]--;\n            if (indeg[v] == 0) q.push(v);\n        }\n    }\n    if (count != n) cout << \"(cycle detected!)\";\n    cout << endl;\n}\n\nint main() {\n    int n = 6;\n    addEdge(5, 2);\n    addEdge(5, 0);\n    addEdge(4, 0);\n    addEdge(4, 1);\n    addEdge(2, 3);\n    addEdge(3, 1);\n\n    cout << \"Add edge 1 -> 5? \" << (addEdge(1, 5) ? \"Added\" : \"Rejected (cycle)\") << endl;\n\n    cout << \"Adjacency List:\" << endl;\n    for (int u = 0; u < n; u++) {\n        cout << \"  \" << u << \" -> \";\n        for (int i = 0; i < (int)adj[u].size(); i++) cout << adj[u][i] << \" \";\n        cout << endl;\n    }\n\n    topoSort(n);\n    return 0;\n}",
+    "scratchOutput": "Add edge 1 -> 5? Rejected (cycle)\nAdjacency List:\n  0 -> \n  1 -> \n  2 -> 3 \n  3 -> 1 \n  4 -> 0 1 \n  5 -> 2 0 \nTopological Order (Kahn): 4 5 2 0 3 1 ",
     "codeSections": [
       {
-        "title": "canReach(start, target)",
-        "explanation": "Runs BFS from `target`'s perspective when attempting `addEdge(u, v)`. Calling `canReach(v, u)` detects whether adding `u -> v` would close a cycle before modifying `adj`."
+        "title": "hasPath(start, target)",
+        "explanation": "Uses BFS to check whether a path already exists from `start` to `target`."
       },
       {
         "title": "addEdge(u, v)",
-        "explanation": "Guards against self-loops, missing vertices, duplicate edges, and cycles so the DAG invariant can never be violated by callers."
+        "explanation": "Rejects self-loops and any edge `u -> v` where `v` can already reach `u` (which would form a cycle)."
       },
       {
-        "title": "topologicalSort()",
-        "explanation": "Implements Kahn's algorithm using in-degree counts and a min-heap (`priority_queue` with `greater<int>`) to guarantee deterministic topological output."
+        "title": "topoSort(n)",
+        "explanation": "Runs Kahn's algorithm using an `indeg[]` array and a `queue<int>` to print vertices in dependency order."
       },
       {
-        "title": "updateVertex & removeVertex",
-        "explanation": "`updateVertex` renames a key and rewrites all incoming references; `removeVertex` erases the node and scrubs it from all outgoing vectors."
+        "title": "main()",
+        "explanation": "Builds a 6-node DAG, tests rejecting a cycle-forming edge `1 -> 5`, prints the list, and runs topological sort."
       }
     ],
     "stlApplicable": false,
@@ -167,7 +167,53 @@ window.DSA_REGISTER_DS({
     "stlNote": "The C++17 STL has no built-in DAG or graph container. In practice, DAGs are composed from `std::vector<std::vector<int>>` (for 0..V-1 vertices) or `std::unordered_map<int, std::vector<int>>` paired with `std::queue<int>` / `std::priority_queue` for Kahn's topological sort.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Build a Directed Acyclic Graph (DAG) that prevents cycles when adding edges and prints a valid topological ordering of its vertices.",
+      "approach": [
+        "Store outgoing neighbors for each vertex in an adjacency list `adj[MAXN]`.",
+        "Before inserting edge `u -> v`, run BFS from `v` to check if `u` is already reachable; if so, reject the edge.",
+        "Compute `indeg[v]` (number of incoming edges) for every vertex.",
+        "Push all vertices with `indeg == 0` into a queue and repeatedly pop a vertex, print it, and decrement its neighbors' in-degrees."
+      ],
+      "explanation": [
+        {
+          "line": "vector<int> adj[MAXN];",
+          "note": "Adjacency list storing outgoing edges for vertices `0..n-1`."
+        },
+        {
+          "line": "if (u == v || hasPath(v, u)) return false;",
+          "note": "A cycle occurs if `u -> v` connects back to `u` along existing edges."
+        },
+        {
+          "line": "if (indeg[i] == 0) q.push(i);",
+          "note": "Vertices with zero prerequisites can safely come first."
+        },
+        {
+          "line": "indeg[v]--; if (indeg[v] == 0) q.push(v);",
+          "note": "Removing `u` unlocks neighbors once all their incoming edges are satisfied."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Build edges",
+          "detail": "Edges: 5->2, 5->0, 4->0, 4->1, 2->3, 3->1."
+        },
+        {
+          "step": "Try addEdge(1, 5)",
+          "detail": "Calls `hasPath(5, 1)`. BFS from 5 visits 2 -> 3 -> 1 and returns true, so `1 -> 5` is rejected."
+        },
+        {
+          "step": "Initial in-degrees",
+          "detail": "indeg = {0:2, 1:2, 2:1, 3:1, 4:0, 5:0}. Queue starts with [4, 5]."
+        },
+        {
+          "step": "Pop & update",
+          "detail": "Pop 4 (unlocks none), pop 5 (edges 5->2 then 5->0 unlock 2, 0), pop 2 (unlocks 3), pop 0, pop 3 (unlocks 1), pop 1 -> order `4 5 2 0 3 1`."
+        }
+      ],
+      "timeComplexity": "Cycle check `hasPath`: O(V + E) per edge insertion. Kahn's topological sort: O(V + E) time and O(V) extra space."
+    }
   },
   "complexity": {
     "rows": [

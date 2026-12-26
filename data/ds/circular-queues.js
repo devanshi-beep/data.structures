@@ -142,20 +142,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <stdexcept>\n\nclass CircularQueue {\nprivate:\n    int* buf;\n    int cap;\n    int head;    // index of current front\n    int tail;    // index where next enqueue will write\n    int count;\n\npublic:\n    explicit CircularQueue(int capacity = 5)\n        : buf(nullptr), cap(capacity > 0 ? capacity : 5), head(0), tail(0), count(0) {\n        buf = new int[cap];\n    }\n\n    CircularQueue(const CircularQueue&) = delete;\n    CircularQueue& operator=(const CircularQueue&) = delete;\n\n    ~CircularQueue() {\n        delete[] buf;\n    }\n\n    bool empty() const { return count == 0; }\n    bool full() const { return count == cap; }\n    int size() const { return count; }\n    int capacity() const { return cap; }\n\n    // CREATE: Enqueue at rear with wrap-around - O(1)\n    bool enqueue(int val) {\n        if (full()) {\n            return false; // overflow rejected cleanly\n        }\n        buf[tail] = val;\n        tail = (tail + 1) % cap;\n        ++count;\n        return true;\n    }\n\n    // READ: Inspect front element - O(1)\n    int front() const {\n        if (empty()) {\n            throw std::underflow_error(\"front(): circular queue is empty\");\n        }\n        return buf[head];\n    }\n\n    // READ: Inspect rear element - O(1)\n    int rear() const {\n        if (empty()) {\n            throw std::underflow_error(\"rear(): circular queue is empty\");\n        }\n        int rearIdx = (tail - 1 + cap) % cap;\n        return buf[rearIdx];\n    }\n\n    // DELETE: Dequeue from front with wrap-around - O(1)\n    int dequeue() {\n        if (empty()) {\n            throw std::underflow_error(\"dequeue(): circular queue is empty\");\n        }\n        int val = buf[head];\n        head = (head + 1) % cap;\n        --count;\n        return val;\n    }\n\n    // --- Auxiliary CRUD helpers operating across logical ring order (O(n)) ---\n\n    // READ: Search logical 0-based position from front, or -1 - O(n)\n    int search(int target) const {\n        for (int i = 0; i < count; ++i) {\n            if (buf[(head + i) % cap] == target) {\n                return i;\n            }\n        }\n        return -1;\n    }\n\n    // UPDATE: Update first matching value in logical FIFO order - O(n)\n    bool updateValue(int oldVal, int newVal) {\n        for (int i = 0; i < count; ++i) {\n            int idx = (head + i) % cap;\n            if (buf[idx] == oldVal) {\n                buf[idx] = newVal;\n                return true;\n            }\n        }\n        return false;\n    }\n\n    // DELETE: Delete first matching value and compact ring logically - O(n)\n    bool deleteValue(int target) {\n        int foundOffset = search(target);\n        if (foundOffset == -1) return false;\n\n        for (int i = foundOffset; i < count - 1; ++i) {\n            int dst = (head + i) % cap;\n            int src = (head + i + 1) % cap;\n            buf[dst] = buf[src];\n        }\n        tail = (tail - 1 + cap) % cap;\n        --count;\n        return true;\n    }\n\n    // READ: Print logical FIFO order + physical ring indices\n    void display() const {\n        if (empty()) {\n            std::cout << \"[empty] (head=\" << head << \", tail=\" << tail << \")\\n\";\n            return;\n        }\n        std::cout << \"[front] \";\n        for (int i = 0; i < count; ++i) {\n            std::cout << buf[(head + i) % cap];\n            if (i + 1 < count) std::cout << \" <- \";\n        }\n        std::cout << \" [rear] (head=\" << head << \", tail=\" << tail\n                  << \", size=\" << count << \"/\" << cap << \")\\n\";\n    }\n\n    void displayRawSlots() const {\n        std::cout << \"raw slots: [\";\n        for (int i = 0; i < cap; ++i) {\n            bool active = false;\n            for (int k = 0; k < count; ++k) {\n                if ((head + k) % cap == i) {\n                    active = true;\n                    break;\n                }\n            }\n            if (active) std::cout << buf[i];\n            else std::cout << \"_\";\n            if (i + 1 < cap) std::cout << \", \";\n        }\n        std::cout << \"]\\n\";\n    }\n};\n\nint main() {\n    CircularQueue cq(5);\n\n    std::cout << \"Initial: \";\n    cq.display();\n\n    // CREATE: fill ring buffer with 10..50\n    for (int x : {10, 20, 30, 40, 50}) {\n        cq.enqueue(x);\n    }\n    std::cout << \"After enqueue(10..50): \";\n    cq.display();\n    std::cout << \"Attempt enqueue(60) when full -> \"\n              << (cq.enqueue(60) ? \"ok\" : \"rejected (full)\") << \"\\n\";\n\n    // READ\n    std::cout << \"front() -> \" << cq.front() << \", rear() -> \" << cq.rear() << \"\\n\";\n    std::cout << \"search(30) -> logical offset \" << cq.search(30) << \"\\n\";\n\n    // UPDATE\n    cq.updateValue(30, 35);\n    std::cout << \"After updateValue(30, 35): \";\n    cq.display();\n\n    // DELETE arbitrary element\n    cq.deleteValue(20);\n    std::cout << \"After deleteValue(20): \";\n    cq.display();\n\n    // Demonstrate true circular wrap-around reuse!\n    std::cout << \"dequeue() -> \" << cq.dequeue() << \"\\n\";\n    cq.enqueue(60);\n    cq.enqueue(70);\n    std::cout << \"After dequeue + enqueue(60, 70) [wrap-around]: \";\n    cq.display();\n    cq.displayRawSlots();\n\n    // Underflow check\n    CircularQueue emptyCq(3);\n    try {\n        emptyCq.dequeue();\n    } catch (const std::underflow_error& e) {\n        std::cout << \"Caught underflow: \" << e.what() << \"\\n\";\n    }\n\n    return 0;\n}\n",
-    "scratchOutput": "Initial: [empty] (head=0, tail=0)\nAfter enqueue(10..50): [front] 10 <- 20 <- 30 <- 40 <- 50 [rear] (head=0, tail=0, size=5/5)\nAttempt enqueue(60) when full -> rejected (full)\nfront() -> 10, rear() -> 50\nsearch(30) -> logical offset 2\nAfter updateValue(30, 35): [front] 10 <- 20 <- 35 <- 40 <- 50 [rear] (head=0, tail=0, size=5/5)\nAfter deleteValue(20): [front] 10 <- 35 <- 40 <- 50 [rear] (head=0, tail=4, size=4/5)\ndequeue() -> 10\nAfter dequeue + enqueue(60, 70) [wrap-around]: [front] 35 <- 40 <- 50 <- 60 <- 70 [rear] (head=1, tail=1, size=5/5)\nraw slots: [70, 35, 40, 50, 60]\nCaught underflow: dequeue(): circular queue is empty",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int MAX = 5;\nint arr[MAX];\nint front = -1, rear = -1;\n\nvoid enqueue(int x) {\n    if ((rear + 1) % MAX == front) {\n        cout << \"Queue is Full! Cannot enqueue \" << x << endl;\n        return;\n    }\n    if (front == -1) {\n        front = rear = 0;\n    } else {\n        rear = (rear + 1) % MAX;\n    }\n    arr[rear] = x;\n    cout << \"Enqueued: \" << x << endl;\n}\n\nvoid dequeue() {\n    if (front == -1) {\n        cout << \"Queue is Empty!\" << endl;\n        return;\n    }\n    cout << \"Dequeued: \" << arr[front] << endl;\n    if (front == rear) {\n        front = rear = -1;\n    } else {\n        front = (front + 1) % MAX;\n    }\n}\n\nvoid peek() {\n    if (front == -1) {\n        cout << \"Queue is Empty!\" << endl;\n        return;\n    }\n    cout << \"Front element: \" << arr[front] << endl;\n}\n\nvoid display() {\n    if (front == -1) {\n        cout << \"Queue is Empty!\" << endl;\n        return;\n    }\n    cout << \"Queue: \";\n    int i = front;\n    while (true) {\n        cout << arr[i] << \" \";\n        if (i == rear) break;\n        i = (i + 1) % MAX;\n    }\n    cout << endl;\n}\n\nint main() {\n    enqueue(10);\n    enqueue(20);\n    enqueue(30);\n    enqueue(40);\n    enqueue(50);\n    enqueue(60);\n    dequeue();\n    dequeue();\n    enqueue(60);\n    enqueue(70);\n    display();\n    peek();\n    dequeue();\n    dequeue();\n    dequeue();\n    dequeue();\n    dequeue();\n    dequeue();\n    display();\n    return 0;\n}",
+    "scratchOutput": "Enqueued: 10\nEnqueued: 20\nEnqueued: 30\nEnqueued: 40\nEnqueued: 50\nQueue is Full! Cannot enqueue 60\nDequeued: 10\nDequeued: 20\nEnqueued: 60\nEnqueued: 70\nQueue: 30 40 50 60 70 \nFront element: 30\nDequeued: 30\nDequeued: 40\nDequeued: 50\nDequeued: 60\nDequeued: 70\nQueue is Empty!\nQueue is Empty!",
     "codeSections": [
       {
-        "title": "count-Tracked Ring Buffer",
-        "explanation": "Maintains `head`, `tail`, and `count` so all `cap` slots are usable and `empty()`/`full()` are unambiguous `O(1)` checks."
+        "title": "Circular Full Condition",
+        "explanation": "Checks `(rear + 1) % MAX == front` so all `MAX` slots are usable without wasting a dummy slot."
       },
       {
-        "title": "Safe Backward Wrap-Around",
-        "explanation": "`rear()` and `deleteValue()` compute `(tail - 1 + cap) % cap` to stay non-negative in C++ when `tail == 0`."
+        "title": "Wrap-Around enqueue()",
+        "explanation": "Advances `rear = (rear + 1) % MAX`, wrapping index `4` cleanly back to `0` when front slots have been freed."
       },
       {
-        "title": "Wrap-Around Visualization",
-        "explanation": "`main()` dequeues `10` and enqueues `60, 70`, then calls `displayRawSlots()` to prove slots `0` and `1` were physically reused while logical FIFO order stayed intact."
+        "title": "Wrap-Around dequeue()",
+        "explanation": "Resets `front = rear = -1` when removing the last element (`front == rear`); otherwise advances `front = (front + 1) % MAX`."
+      },
+      {
+        "title": "Circular display()",
+        "explanation": "Starts at `front` and steps `i = (i + 1) % MAX` until reaching `rear`, printing elements in true FIFO order even after wrap-around."
       }
     ],
     "stlApplicable": false,
@@ -163,7 +167,53 @@ window.DSA_REGISTER_DS({
     "stlNote": "C++17 STL does not ship a fixed-capacity ring buffer. `std::queue<T>` wraps `std::deque<T>` (dynamically growing chunked array). For bounded ring buffers in production C++, developers either write the ~40-line class above or use `boost::circular_buffer<T>`.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Implement a Circular Queue using a fixed-size array and modulo arithmetic `(rear + 1) % MAX` to reuse freed slots.",
+      "approach": [
+        "Start with `front = -1` and `rear = -1` in `int arr[MAX]`.",
+        "Treat the queue as full when `(rear + 1) % MAX == front`.",
+        "Wrap both `rear` and `front` using `% MAX` on every `enqueue` and `dequeue`.",
+        "Reset `front = rear = -1` when the final element (`front == rear`) is dequeued."
+      ],
+      "explanation": [
+        {
+          "line": "if ((rear + 1) % MAX == front)",
+          "note": "Detects full queue when advancing `rear` would collide with `front`."
+        },
+        {
+          "line": "rear = (rear + 1) % MAX;",
+          "note": "Moves `rear` forward and wraps from `MAX - 1` back to `0`."
+        },
+        {
+          "line": "if (front == rear) front = rear = -1;",
+          "note": "Single remaining element removed -> mark queue empty again."
+        },
+        {
+          "line": "if (i == rear) break; i = (i + 1) % MAX;",
+          "note": "Stops cleanly after printing `rear` while wrapping around the array."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Enqueue 10..50, try 60",
+          "detail": "`front = 0, rear = 4`; `(4+1)%5 == 0 == front`, so `60` is rejected."
+        },
+        {
+          "step": "Dequeue twice",
+          "detail": "Removes `10` and `20`; `front` becomes `2`, freeing slots `0` and `1`."
+        },
+        {
+          "step": "Enqueue 60 and 70",
+          "detail": "`rear` wraps to `0` (`60`) and `1` (`70`)! Display prints `30 40 50 60 70`."
+        },
+        {
+          "step": "Dequeue 6 times",
+          "detail": "Empties all 5 items, resets to `-1`, and the 6th call prints `Queue is Empty!`."
+        }
+      ],
+      "timeComplexity": "Enqueue, Dequeue, Peek: O(1), Display: O(n), Space: O(MAX)"
+    }
   },
   "complexity": {
     "rows": [

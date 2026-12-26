@@ -148,53 +148,127 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <queue>\n#include <stack>\n#include <vector>\n\nclass Graph {\n    struct AdjNode {\n        int toIdx;\n        int weight;\n        AdjNode* next;\n        AdjNode(int t, int w, AdjNode* n) : toIdx(t), weight(w), next(n) {}\n    };\n\n    struct Vertex {\n        int label;\n        AdjNode* head;\n        Vertex(int l) : label(l), head(nullptr) {}\n    };\n\n    bool directed;\n    std::vector<Vertex> vertices;\n\n    int indexOf(int label) const {\n        for (std::size_t i = 0; i < vertices.size(); ++i) {\n            if (vertices[i].label == label) return static_cast<int>(i);\n        }\n        return -1;\n    }\n\n    static bool removeFromList(AdjNode*& head, int targetIdx) {\n        AdjNode* prev = nullptr;\n        AdjNode* curr = head;\n        while (curr != nullptr) {\n            if (curr->toIdx == targetIdx) {\n                if (prev == nullptr) head = curr->next;\n                else prev->next = curr->next;\n                delete curr;\n                return true;\n            }\n            prev = curr;\n            curr = curr->next;\n        }\n        return false;\n    }\n\n    static void freeList(AdjNode*& head) {\n        while (head != nullptr) {\n            AdjNode* tmp = head;\n            head = head->next;\n            delete tmp;\n        }\n    }\n\n    static AdjNode* findInList(AdjNode* head, int targetIdx) {\n        AdjNode* curr = head;\n        while (curr != nullptr) {\n            if (curr->toIdx == targetIdx) return curr;\n            curr = curr->next;\n        }\n        return nullptr;\n    }\n\n    std::vector<int> sortedNeighborIndices(int idx) const {\n        std::vector<int> nbrs;\n        AdjNode* curr = vertices[idx].head;\n        while (curr != nullptr) {\n            nbrs.push_back(curr->toIdx);\n            curr = curr->next;\n        }\n        std::sort(nbrs.begin(), nbrs.end(), [&](int a, int b) {\n            return vertices[a].label < vertices[b].label;\n        });\n        return nbrs;\n    }\n\npublic:\n    explicit Graph(bool isDirected = false) : directed(isDirected) {}\n\n    ~Graph() {\n        for (std::size_t i = 0; i < vertices.size(); ++i) {\n            freeList(vertices[i].head);\n        }\n    }\n\n    Graph(const Graph&) = delete;\n    Graph& operator=(const Graph&) = delete;\n\n    // --- Vertex CRUD ---\n    bool addVertex(int label) {\n        if (indexOf(label) != -1) return false;\n        vertices.push_back(Vertex(label));\n        return true;\n    }\n\n    bool findVertex(int label) const {\n        return indexOf(label) != -1;\n    }\n\n    bool updateVertex(int oldLabel, int newLabel) {\n        int idx = indexOf(oldLabel);\n        if (idx == -1 || indexOf(newLabel) != -1) return false;\n        vertices[idx].label = newLabel;\n        return true;\n    }\n\n    bool deleteVertex(int label) {\n        int idx = indexOf(label);\n        if (idx == -1) return false;\n\n        // Free target vertex's own outgoing edge list\n        freeList(vertices[idx].head);\n\n        // Remove all edges pointing to idx and decrement indices > idx\n        for (std::size_t i = 0; i < vertices.size(); ++i) {\n            if (static_cast<int>(i) == idx) continue;\n            removeFromList(vertices[i].head, idx);\n            AdjNode* curr = vertices[i].head;\n            while (curr != nullptr) {\n                if (curr->toIdx > idx) curr->toIdx -= 1;\n                curr = curr->next;\n            }\n        }\n\n        vertices.erase(vertices.begin() + idx);\n        return true;\n    }\n\n    // --- Edge CRUD ---\n    bool addEdge(int u, int v, int weight = 1) {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1) return false;\n        if (findInList(vertices[ui].head, vi) != nullptr) return false;\n\n        vertices[ui].head = new AdjNode(vi, weight, vertices[ui].head);\n        if (!directed && ui != vi) {\n            vertices[vi].head = new AdjNode(ui, weight, vertices[vi].head);\n        }\n        return true;\n    }\n\n    bool hasEdge(int u, int v) const {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1) return false;\n        return findInList(vertices[ui].head, vi) != nullptr;\n    }\n\n    bool updateEdgeWeight(int u, int v, int newWeight) {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1) return false;\n        AdjNode* e1 = findInList(vertices[ui].head, vi);\n        if (e1 == nullptr) return false;\n        e1->weight = newWeight;\n        if (!directed && ui != vi) {\n            AdjNode* e2 = findInList(vertices[vi].head, ui);\n            if (e2 != nullptr) e2->weight = newWeight;\n        }\n        return true;\n    }\n\n    bool removeEdge(int u, int v) {\n        int ui = indexOf(u);\n        int vi = indexOf(v);\n        if (ui == -1 || vi == -1) return false;\n        bool ok = removeFromList(vertices[ui].head, vi);\n        if (ok && !directed && ui != vi) {\n            removeFromList(vertices[vi].head, ui);\n        }\n        return ok;\n    }\n\n    // --- Traversals (deterministic sorted label order) ---\n    std::vector<int> bfs(int startLabel) const {\n        std::vector<int> order;\n        int start = indexOf(startLabel);\n        if (start == -1) return order;\n\n        std::vector<bool> visited(vertices.size(), false);\n        std::queue<int> q;\n        visited[start] = true;\n        q.push(start);\n\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            order.push_back(vertices[u].label);\n            std::vector<int> nbrs = sortedNeighborIndices(u);\n            for (std::size_t i = 0; i < nbrs.size(); ++i) {\n                int v = nbrs[i];\n                if (!visited[v]) {\n                    visited[v] = true;\n                    q.push(v);\n                }\n            }\n        }\n        return order;\n    }\n\n    std::vector<int> dfs(int startLabel) const {\n        std::vector<int> order;\n        int start = indexOf(startLabel);\n        if (start == -1) return order;\n\n        std::vector<bool> visited(vertices.size(), false);\n        std::stack<int> st;\n        st.push(start);\n\n        while (!st.empty()) {\n            int u = st.top();\n            st.pop();\n            if (visited[u]) continue;\n            visited[u] = true;\n            order.push_back(vertices[u].label);\n            std::vector<int> nbrs = sortedNeighborIndices(u);\n            for (std::size_t i = nbrs.size(); i > 0; --i) {\n                int v = nbrs[i - 1];\n                if (!visited[v]) st.push(v);\n            }\n        }\n        return order;\n    }\n\n    void display() const {\n        std::vector<int> order;\n        for (std::size_t i = 0; i < vertices.size(); ++i) order.push_back(static_cast<int>(i));\n        std::sort(order.begin(), order.end(), [&](int a, int b) {\n            return vertices[a].label < vertices[b].label;\n        });\n        for (std::size_t i = 0; i < order.size(); ++i) {\n            int u = order[i];\n            std::cout << vertices[u].label << \" -> \";\n            std::vector<std::pair<int, int> > nbrs;\n            AdjNode* curr = vertices[u].head;\n            while (curr != nullptr) {\n                nbrs.push_back(std::make_pair(vertices[curr->toIdx].label, curr->weight));\n                curr = curr->next;\n            }\n            std::sort(nbrs.begin(), nbrs.end());\n            if (nbrs.empty()) {\n                std::cout << \"(none)\";\n            } else {\n                for (std::size_t j = 0; j < nbrs.size(); ++j) {\n                    if (j > 0) std::cout << \", \";\n                    std::cout << nbrs[j].first << \"(w=\" << nbrs[j].second << \")\";\n                }\n            }\n            std::cout << \"\\n\";\n        }\n    }\n};\n\nvoid printVec(const std::string& label, const std::vector<int>& vec) {\n    std::cout << label << \": \";\n    for (std::size_t i = 0; i < vec.size(); ++i) {\n        if (i > 0) std::cout << \" \";\n        std::cout << vec[i];\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    Graph g(false); // undirected graph\n\n    // Create vertices 10, 20, 30, 40, 50\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);\n\n    // Add edges\n    g.addEdge(10, 20, 4);\n    g.addEdge(10, 30, 2);\n    g.addEdge(20, 40, 5);\n    g.addEdge(30, 40, 1);\n    g.addEdge(30, 50, 7);\n\n    std::cout << \"Initial graph:\\n\";\n    g.display();\n\n    // Read & traverse\n    std::cout << \"findVertex(30): \" << (g.findVertex(30) ? \"found\" : \"missing\") << \"\\n\";\n    std::cout << \"hasEdge(10, 30): \" << (g.hasEdge(10, 30) ? \"true\" : \"false\") << \"\\n\";\n    printVec(\"BFS(10)\", g.bfs(10));\n    printVec(\"DFS(10)\", g.dfs(10));\n\n    // Update vertex 30 -> 35 and edge weight (10, 35) -> 9\n    g.updateVertex(30, 35);\n    g.updateEdgeWeight(10, 35, 9);\n    std::cout << \"\\nAfter updateVertex(30->35) & updateEdgeWeight(10,35->9):\\n\";\n    g.display();\n\n    // Remove edge (10, 20) then delete vertex 20 (cleans up all incident edges)\n    g.removeEdge(10, 20);\n    g.deleteVertex(20);\n    std::cout << \"\\nAfter removeEdge(10,20) & deleteVertex(20):\\n\";\n    g.display();\n    printVec(\"BFS(10)\", g.bfs(10));\n\n    return 0;\n}\n",
-    "scratchOutput": "Initial graph:\n10 -> 20(w=4), 30(w=2)\n20 -> 10(w=4), 40(w=5)\n30 -> 10(w=2), 40(w=1), 50(w=7)\n40 -> 20(w=5), 30(w=1)\n50 -> 30(w=7)\nfindVertex(30): found\nhasEdge(10, 30): true\nBFS(10): 10 20 30 40 50\nDFS(10): 10 20 40 30 50\n\nAfter updateVertex(30->35) & updateEdgeWeight(10,35->9):\n10 -> 20(w=4), 35(w=9)\n20 -> 10(w=4), 40(w=5)\n35 -> 10(w=9), 40(w=1), 50(w=7)\n40 -> 20(w=5), 35(w=1)\n50 -> 35(w=7)\n\nAfter removeEdge(10,20) & deleteVertex(20):\n10 -> 35(w=9)\n35 -> 10(w=9), 40(w=1), 50(w=7)\n40 -> 35(w=1)\n50 -> 35(w=7)\nBFS(10): 10 35 40 50",
+    "scratchCode": "#include <iostream>\n#include <queue>\nusing namespace std;\n\nconst int MAX = 20;\nint n = 5;\nint mat[MAX][MAX];\nchar label[MAX] = {'A', 'B', 'C', 'D', 'E'};\nbool active[MAX] = {true, true, true, true, true};\n\nvoid addEdge(int u, int v, int w) {\n    mat[u][v] = w;\n    mat[v][u] = w;\n}\n\nbool hasEdge(int u, int v) {\n    return active[u] && active[v] && mat[u][v] != 0;\n}\n\nvoid updateEdge(int u, int v, int w) {\n    if (hasEdge(u, v)) { mat[u][v] = mat[v][u] = w; }\n}\n\nvoid removeEdge(int u, int v) {\n    mat[u][v] = 0;\n    mat[v][u] = 0;\n}\n\nvoid removeVertex(int v) {\n    active[v] = false;\n    for (int i = 0; i < n; i++) {\n        mat[v][i] = 0;\n        mat[i][v] = 0;\n    }\n}\n\nvoid display() {\n    for (int i = 0; i < n; i++) {\n        if (!active[i]) continue;\n        cout << label[i] << \" -> \";\n        for (int j = 0; j < n; j++) {\n            if (active[j] && mat[i][j] != 0)\n                cout << label[j] << \"(\" << mat[i][j] << \") \";\n        }\n        cout << \"\\n\";\n    }\n}\n\nvoid bfs(int start) {\n    bool visited[MAX] = {false};\n    queue<int> q;\n    visited[start] = true;\n    q.push(start);\n    cout << \"BFS(\" << label[start] << \"): \";\n    while (!q.empty()) {\n        int u = q.front(); q.pop();\n        cout << label[u] << \" \";\n        for (int v = 0; v < n; v++) {\n            if (active[v] && mat[u][v] != 0 && !visited[v]) {\n                visited[v] = true;\n                q.push(v);\n            }\n        }\n    }\n    cout << \"\\n\";\n}\n\nvoid dfsHelper(int u, bool visited[]) {\n    visited[u] = true;\n    cout << label[u] << \" \";\n    for (int v = 0; v < n; v++) {\n        if (active[v] && mat[u][v] != 0 && !visited[v])\n            dfsHelper(v, visited);\n    }\n}\n\nvoid dfs(int start) {\n    bool visited[MAX] = {false};\n    cout << \"DFS(\" << label[start] << \"): \";\n    dfsHelper(start, visited);\n    cout << \"\\n\";\n}\n\nint main() {\n    addEdge(0, 1, 4); addEdge(0, 2, 2); addEdge(1, 3, 5);\n    addEdge(2, 3, 1); addEdge(2, 4, 7);\n    cout << \"Initial Graph:\\n\"; display();\n    cout << \"hasEdge(A, C): \" << (hasEdge(0, 2) ? \"true\" : \"false\") << \"\\n\";\n    bfs(0); dfs(0);\n    updateEdge(0, 2, 9); label[4] = 'Z'; removeEdge(1, 3); removeVertex(3);\n    cout << \"\\nAfter update(A-C=9, E->Z), removeEdge(B-D), removeVertex(D):\\n\";\n    display(); bfs(0);\n    return 0;\n}\n",
+    "scratchOutput": "Initial Graph:\nA -> B(4) C(2) \nB -> A(4) D(5) \nC -> A(2) D(1) E(7) \nD -> B(5) C(1) \nE -> C(7) \nhasEdge(A, C): true\nBFS(A): A B C D E \nDFS(A): A B D C E \n\nAfter update(A-C=9, E->Z), removeEdge(B-D), removeVertex(D):\nA -> B(4) C(9) \nB -> A(4) \nC -> A(9) Z(7) \nZ -> C(7) \nBFS(A): A B C Z \n",
     "codeSections": [
       {
-        "title": "AdjNode & Vertex Table",
-        "explanation": "Each `Vertex` stores an external integer `label` and a raw pointer `head` to its singly linked list of `AdjNode{toIdx, weight, next}`. Storing internal indices protects edges against `std::vector` reallocation."
+        "title": "Graph Arrays (mat, label, active)",
+        "explanation": "A 20×20 matrix stores edge weights (0 means no edge), `label[]` stores each vertex name, and `active[]` marks deleted vertices without shifting indices."
       },
       {
-        "title": "Memory Safety (RAII Destructor)",
-        "explanation": "The destructor walks every vertex's list calling `freeList` so all heap-allocated `AdjNode` objects are freed deterministically with zero leaks. Copy operations are deleted to prevent accidental double-free."
+        "title": "Edge & Vertex Operations",
+        "explanation": "`addEdge`, `hasEdge`, `updateEdge`, and `removeEdge` update both `mat[u][v]` and `mat[v][u]` in O(1) time. `removeVertex` clears the vertex's row and column and sets `active[v] = false`."
       },
       {
-        "title": "Vertex CRUD & Safe Index Shifting",
-        "explanation": "`deleteVertex` frees the target vertex's outgoing chain, scans remaining vertices to unlink incoming edges pointing to `idx`, and decrements any `toIdx > idx` before erasing the vertex slot."
+        "title": "BFS Traversal (Queue)",
+        "explanation": "Uses a FIFO `queue<int>` and `visited[]` array to explore vertices level by level starting from `start`."
       },
       {
-        "title": "Edge CRUD (Directed vs Undirected)",
-        "explanation": "`addEdge`, `updateEdgeWeight`, and `removeEdge` respect the `directed` flag automatically, mirroring updates when undirected and avoiding double-insertion on self-loops."
-      },
-      {
-        "title": "Deterministic BFS & DFS",
-        "explanation": "Both traversals sort each vertex's neighbors by label before exploring so output order is completely deterministic and independent of edge insertion order."
+        "title": "DFS Traversal (Recursion)",
+        "explanation": "`dfsHelper` visits a vertex and recursively jumps to each unvisited active neighbor before backtracking."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::map<int, std::map<int, int>>",
-    "stlNote": "C++17 has no dedicated `std::graph` container (though Graph Library proposals exist). The cleanest STL composition for a general label-keyed graph is `std::map<int, std::map<int, int>>` (ordered adjacency map) or `std::unordered_map<int, std::vector<std::pair<int, int>>>` (faster average lookup).",
-    "stlCode": "#include <iostream>\n#include <map>\n#include <queue>\n#include <set>\n#include <stack>\n#include <vector>\n\nclass STLGraph {\n    bool directed;\n    std::map<int, std::map<int, int> > adj; // sorted vertex -> (neighbor -> weight)\n\npublic:\n    explicit STLGraph(bool isDirected = false) : directed(isDirected) {}\n\n    bool addVertex(int v) {\n        return adj.insert(std::make_pair(v, std::map<int, int>())).second;\n    }\n\n    bool findVertex(int v) const {\n        return adj.find(v) != adj.end();\n    }\n\n    bool updateVertex(int oldV, int newV) {\n        if (!findVertex(oldV) || findVertex(newV)) return false;\n        std::map<int, int> oldNbrs = adj[oldV];\n        adj.erase(oldV);\n        adj[newV] = std::map<int, int>();\n\n        for (std::map<int, int>::const_iterator it = oldNbrs.begin(); it != oldNbrs.end(); ++it) {\n            int nbr = (it->first == oldV) ? newV : it->first;\n            adj[newV][nbr] = it->second;\n            if (!directed && nbr != newV) {\n                adj[nbr].erase(oldV);\n                adj[nbr][newV] = it->second;\n            }\n        }\n        if (directed) {\n            for (std::map<int, std::map<int, int> >::iterator it = adj.begin(); it != adj.end(); ++it) {\n                if (it->first == newV) continue;\n                std::map<int, int>::iterator e = it->second.find(oldV);\n                if (e != it->second.end()) {\n                    int w = e->second;\n                    it->second.erase(e);\n                    it->second[newV] = w;\n                }\n            }\n        }\n        return true;\n    }\n\n    bool deleteVertex(int v) {\n        std::map<int, std::map<int, int> >::iterator it = adj.find(v);\n        if (it == adj.end()) return false;\n        adj.erase(it);\n        for (std::map<int, std::map<int, int> >::iterator vit = adj.begin(); vit != adj.end(); ++vit) {\n            vit->second.erase(v);\n        }\n        return true;\n    }\n\n    bool addEdge(int u, int v, int w = 1) {\n        if (!findVertex(u) || !findVertex(v)) return false;\n        if (adj[u].find(v) != adj[u].end()) return false;\n        adj[u][v] = w;\n        if (!directed && u != v) adj[v][u] = w;\n        return true;\n    }\n\n    bool hasEdge(int u, int v) const {\n        std::map<int, std::map<int, int> >::const_iterator it = adj.find(u);\n        if (it == adj.end()) return false;\n        return it->second.find(v) != it->second.end();\n    }\n\n    bool updateEdgeWeight(int u, int v, int newW) {\n        if (!hasEdge(u, v)) return false;\n        adj[u][v] = newW;\n        if (!directed && u != v) adj[v][u] = newW;\n        return true;\n    }\n\n    bool removeEdge(int u, int v) {\n        if (!hasEdge(u, v)) return false;\n        adj[u].erase(v);\n        if (!directed && u != v) adj[v].erase(u);\n        return true;\n    }\n\n    std::vector<int> bfs(int start) const {\n        std::vector<int> order;\n        if (!findVertex(start)) return order;\n        std::set<int> visited;\n        std::queue<int> q;\n        visited.insert(start);\n        q.push(start);\n        while (!q.empty()) {\n            int u = q.front();\n            q.pop();\n            order.push_back(u);\n            const std::map<int, int>& nbrs = adj.at(u);\n            for (std::map<int, int>::const_iterator it = nbrs.begin(); it != nbrs.end(); ++it) {\n                if (visited.insert(it->first).second) q.push(it->first);\n            }\n        }\n        return order;\n    }\n\n    std::vector<int> dfs(int start) const {\n        std::vector<int> order;\n        if (!findVertex(start)) return order;\n        std::set<int> visited;\n        std::stack<int> st;\n        st.push(start);\n        while (!st.empty()) {\n            int u = st.top();\n            st.pop();\n            if (!visited.insert(u).second) continue;\n            order.push_back(u);\n            const std::map<int, int>& nbrs = adj.at(u);\n            for (std::map<int, int>::const_reverse_iterator it = nbrs.rbegin(); it != nbrs.rend(); ++it) {\n                if (visited.find(it->first) == visited.end()) st.push(it->first);\n            }\n        }\n        return order;\n    }\n\n    void display() const {\n        for (std::map<int, std::map<int, int> >::const_iterator vit = adj.begin(); vit != adj.end(); ++vit) {\n            std::cout << vit->first << \" -> \";\n            if (vit->second.empty()) {\n                std::cout << \"(none)\";\n            } else {\n                bool first = true;\n                for (std::map<int, int>::const_iterator eit = vit->second.begin(); eit != vit->second.end(); ++eit) {\n                    if (!first) std::cout << \", \";\n                    std::cout << eit->first << \"(w=\" << eit->second << \")\";\n                    first = false;\n                }\n            }\n            std::cout << \"\\n\";\n        }\n    }\n};\n\nvoid printVec(const std::string& name, const std::vector<int>& v) {\n    std::cout << name << \": \";\n    for (std::size_t i = 0; i < v.size(); ++i) {\n        if (i > 0) std::cout << \" \";\n        std::cout << v[i];\n    }\n    std::cout << \"\\n\";\n}\n\nint main() {\n    STLGraph g(false);\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) g.addVertex(vals[i]);\n    g.addEdge(10, 20, 4);\n    g.addEdge(10, 30, 2);\n    g.addEdge(20, 40, 5);\n    g.addEdge(30, 40, 1);\n    g.addEdge(30, 50, 7);\n\n    std::cout << \"Initial STL graph:\\n\";\n    g.display();\n    printVec(\"BFS(10)\", g.bfs(10));\n    printVec(\"DFS(10)\", g.dfs(10));\n\n    g.updateVertex(30, 35);\n    g.updateEdgeWeight(10, 35, 9);\n    g.deleteVertex(20);\n    std::cout << \"\\nAfter update(30->35, w=9) & deleteVertex(20):\\n\";\n    g.display();\n    printVec(\"DFS(10)\", g.dfs(10));\n    return 0;\n}\n",
-    "stlOutput": "Initial STL graph:\n10 -> 20(w=4), 30(w=2)\n20 -> 10(w=4), 40(w=5)\n30 -> 10(w=2), 40(w=1), 50(w=7)\n40 -> 20(w=5), 30(w=1)\n50 -> 30(w=7)\nBFS(10): 10 20 30 40 50\nDFS(10): 10 20 40 30 50\n\nAfter update(30->35, w=9) & deleteVertex(20):\n10 -> 35(w=9)\n35 -> 10(w=9), 40(w=1), 50(w=7)\n40 -> 35(w=1)\n50 -> 35(w=7)\nDFS(10): 10 35 40 50",
+    "stlNote": "C++ has no built-in `std::graph` container. Using `map<int, map<int, int>>` maps each vertex to a sorted map of `(neighbor, weight)` pairs with zero manual array sizing.",
+    "stlCode": "#include <iostream>\n#include <map>\n#include <queue>\n#include <set>\nusing namespace std;\n\nvoid addEdge(map<int, map<int, int>>& g, int u, int v, int w) {\n    g[u][v] = w;\n    g[v][u] = w;\n}\n\nvoid removeVertex(map<int, map<int, int>>& g, int v) {\n    for (auto& p : g[v]) g[p.first].erase(v);\n    g.erase(v);\n}\n\nvoid display(map<int, map<int, int>>& g) {\n    for (auto& row : g) {\n        cout << row.first << \" -> \";\n        for (auto& e : row.second)\n            cout << e.first << \"(\" << e.second << \") \";\n        cout << \"\\n\";\n    }\n}\n\nint main() {\n    map<int, map<int, int>> g;\n    addEdge(g, 10, 20, 4); addEdge(g, 10, 30, 2);\n    addEdge(g, 20, 40, 5); addEdge(g, 30, 40, 1); addEdge(g, 30, 50, 7);\n    cout << \"Initial Graph:\\n\"; display(g);\n    g[10][30] = g[30][10] = 9;\n    removeVertex(g, 40);\n    cout << \"\\nAfter update(10-30=9) & removeVertex(40):\\n\"; display(g);\n\n    set<int> vis; queue<int> q;\n    vis.insert(10); q.push(10);\n    cout << \"BFS(10): \";\n    while (!q.empty()) {\n        int u = q.front(); q.pop(); cout << u << \" \";\n        for (auto& e : g[u]) if (!vis.count(e.first)) { vis.insert(e.first); q.push(e.first); }\n    }\n    cout << \"\\n\";\n    return 0;\n}\n",
+    "stlOutput": "Initial Graph:\n10 -> 20(4) 30(2) \n20 -> 10(4) 40(5) \n30 -> 10(2) 40(1) 50(7) \n40 -> 20(5) 30(1) \n50 -> 30(7) \n\nAfter update(10-30=9) & removeVertex(40):\n10 -> 20(4) 30(9) \n20 -> 10(4) \n30 -> 10(9) 50(7) \n50 -> 30(7) \nBFS(10): 10 20 30 50 \n",
     "stlHighlights": [
       {
-        "aspect": "Sorted Deterministic Storage",
-        "detail": "`std::map` keeps vertices and neighbor lists sorted automatically, giving deterministic prints and traversals without extra sorting steps."
+        "aspect": "Arbitrary Vertex IDs",
+        "detail": "`map<int, map<int, int>>` supports sparse IDs like 10, 20, 50 without wasting matrix rows."
       },
       {
-        "aspect": "O(log V + log deg) Edge Lookup",
-        "detail": "`adj[u].find(v)` avoids scanning long neighbor lists when vertices have high degree."
+        "aspect": "Sorted Output",
+        "detail": "Both vertices and neighbors stay sorted automatically in ascending order."
       },
       {
-        "aspect": "Zero Manual Memory Management",
-        "detail": "Deleting a vertex or edge uses `erase()`, freeing internal tree nodes automatically with full RAII safety."
-      },
-      {
-        "aspect": "Trade-off vs Vector-of-Vectors",
-        "detail": "For competitive programming with vertices `0..N-1`, `std::vector<std::vector<std::pair<int,int>>>` is dramatically faster due to cache locality and zero tree-node overhead."
+        "aspect": "Simple Erase",
+        "detail": "`removeVertex` cleans up all neighbor links using `erase(v)` with no shifting."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a general weighted undirected graph supporting vertex labels, edge/vertex CRUD operations, BFS, and DFS.",
+      "approach": [
+        "Store edges in a fixed 0-indexed `int mat[20][20]` grid where 0 means no edge.",
+        "Keep vertex names in `label[]` and soft-delete flags in `active[]` so removing a vertex never requires shifting rows/columns.",
+        "Use a `queue<int>` for BFS and a recursive helper for DFS, skipping inactive vertices."
+      ],
+      "explanation": [
+        {
+          "line": "int mat[MAX][MAX];",
+          "note": "Global array is automatically zero-initialized (no edges initially)."
+        },
+        {
+          "line": "mat[u][v] = w; mat[v][u] = w;",
+          "note": "Writes both directions so the undirected graph stays symmetric."
+        },
+        {
+          "line": "active[v] = false;",
+          "note": "Marks vertex deleted while clearing its row and column edges in a single loop."
+        },
+        {
+          "line": "if (active[v] && mat[u][v] != 0 && !visited[v])",
+          "note": "Traversals only follow existing edges to active, unvisited vertices."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Build edges",
+          "detail": "A-B(4), A-C(2), B-D(5), C-D(1), C-E(7) are written into both `mat[u][v]` and `mat[v][u]`."
+        },
+        {
+          "step": "BFS(A)",
+          "detail": "Queue processes A -> pushes B, C -> pops B pushes D -> pops C pushes E -> prints A B C D E."
+        },
+        {
+          "step": "DFS(A)",
+          "detail": "Follows first neighbor recursively: A -> B -> D -> C -> E."
+        },
+        {
+          "step": "Mutations",
+          "detail": "A-C becomes 9, E is relabeled Z, edge B-D and vertex D are removed, leaving A, B, C, Z."
+        }
+      ],
+      "timeComplexity": "Add/Check/Update/Remove edge: O(1) | Remove vertex: O(V) | Display/BFS/DFS: O(V²)"
+    },
+    "stlGuide": {
+      "problem": "Model a general weighted undirected graph with arbitrary vertex IDs using only standard STL containers.",
+      "approach": [
+        "Represent adjacency as `map<int, map<int, int>>` where `g[u][v] = w`.",
+        "Update weights directly with `g[u][v] = w`, and remove vertices by erasing `v` from each neighbor's map and then from `g`.",
+        "Run BFS using `queue<int>` and `set<int>` for visited IDs."
+      ],
+      "explanation": [
+        {
+          "line": "map<int, map<int, int>> g;",
+          "note": "Outer key is vertex ID; inner map stores sorted (neighbor, weight) pairs."
+        },
+        {
+          "line": "for (auto& p : g[v]) g[p.first].erase(v);",
+          "note": "Deletes reverse edges pointing to vertex `v` before erasing `v` itself."
+        },
+        {
+          "line": "if (!vis.count(e.first))",
+          "note": "Checks whether neighbor vertex has already been discovered in BFS."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert",
+          "detail": "Adds edges 10-20(4), 10-30(2), 20-40(5), 30-40(1), 30-50(7)."
+        },
+        {
+          "step": "Update & delete",
+          "detail": "Edge 10-30 changes to 9; vertex 40 and its incident edges disappear."
+        },
+        {
+          "step": "BFS(10)",
+          "detail": "Visits 10 -> 20, 30 -> 50 and prints `10 20 30 50`."
+        }
+      ],
+      "timeComplexity": "Add/Update/Check edge: O(log V) | Remove vertex: O(deg(v) log V) | BFS: O((V + E) log V)"
+    }
   },
   "complexity": {
     "rows": [

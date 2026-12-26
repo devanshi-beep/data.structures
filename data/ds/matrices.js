@@ -139,31 +139,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <cstddef>\n#include <iomanip>\n#include <iostream>\n#include <stdexcept>\n#include <utility>\n\n// Contiguous row-major 2D Matrix owning a single flat heap buffer.\nclass Matrix {\nprivate:\n    int* data;\n    std::size_t rows;\n    std::size_t cols;\n\n    std::size_t index(std::size_t r, std::size_t c) const {\n        if (r >= rows || c >= cols) {\n            throw std::out_of_range(\"Matrix coordinate out of bounds\");\n        }\n        return r * cols + c;\n    }\n\npublic:\n    Matrix(std::size_t r, std::size_t c, int initVal = 0)\n        : data(nullptr), rows(r), cols(c) {\n        if (rows == 0 || cols == 0) {\n            throw std::invalid_argument(\"Matrix dimensions must be positive\");\n        }\n        std::size_t total = rows * cols;\n        data = new int[total];\n        for (std::size_t i = 0; i < total; ++i) {\n            data[i] = initVal;\n        }\n    }\n\n    Matrix(const Matrix& other)\n        : data(new int[other.rows * other.cols]),\n          rows(other.rows),\n          cols(other.cols) {\n        std::size_t total = rows * cols;\n        for (std::size_t i = 0; i < total; ++i) {\n            data[i] = other.data[i];\n        }\n    }\n\n    Matrix& operator=(const Matrix& other) {\n        if (this == &other) {\n            return *this;\n        }\n        std::size_t total = other.rows * other.cols;\n        int* next = new int[total];\n        for (std::size_t i = 0; i < total; ++i) {\n            next[i] = other.data[i];\n        }\n        delete[] data;\n        data = next;\n        rows = other.rows;\n        cols = other.cols;\n        return *this;\n    }\n\n    ~Matrix() {\n        delete[] data;\n    }\n\n    // CREATE / bulk fill from flat row-major array\n    void create(const int* values, std::size_t count) {\n        std::size_t total = rows * cols;\n        if (count > total) {\n            throw std::overflow_error(\"Input exceeds matrix capacity\");\n        }\n        for (std::size_t i = 0; i < total; ++i) {\n            data[i] = (i < count) ? values[i] : 0;\n        }\n    }\n\n    // INSERT value at (r, c)\n    void insert(std::size_t r, std::size_t c, int value) {\n        data[index(r, c)] = value;\n    }\n\n    // READ cell (r, c)\n    int read(std::size_t r, std::size_t c) const {\n        return data[index(r, c)];\n    }\n\n    // SEARCH value in row-major order, returns (row, col) or (-1, -1)\n    std::pair<int, int> search(int target) const {\n        for (std::size_t r = 0; r < rows; ++r) {\n            for (std::size_t c = 0; c < cols; ++c) {\n                if (data[r * cols + c] == target) {\n                    return std::make_pair(static_cast<int>(r), static_cast<int>(c));\n                }\n            }\n        }\n        return std::make_pair(-1, -1);\n    }\n\n    // UPDATE cell (r, c)\n    void update(std::size_t r, std::size_t c, int newValue) {\n        data[index(r, c)] = newValue;\n    }\n\n    // UPDATE first occurrence of oldValue\n    bool updateValue(int oldValue, int newValue) {\n        std::pair<int, int> pos = search(oldValue);\n        if (pos.first == -1) {\n            return false;\n        }\n        update(static_cast<std::size_t>(pos.first),\n               static_cast<std::size_t>(pos.second), newValue);\n        return true;\n    }\n\n    // DELETE first occurrence by resetting cell to empty sentinel (0)\n    bool deleteElement(int target) {\n        std::pair<int, int> pos = search(target);\n        if (pos.first == -1) {\n            return false;\n        }\n        update(static_cast<std::size_t>(pos.first),\n               static_cast<std::size_t>(pos.second), 0);\n        return true;\n    }\n\n    void display(const char* label = \"Matrix\") const {\n        std::cout << label << \" (\" << rows << \"x\" << cols << \"):\\n\";\n        for (std::size_t r = 0; r < rows; ++r) {\n            std::cout << \"  [\";\n            for (std::size_t c = 0; c < cols; ++c) {\n                if (c > 0) std::cout << \", \";\n                std::cout << std::setw(2) << data[r * cols + c];\n            }\n            std::cout << \"]\\n\";\n        }\n    }\n};\n\nint main() {\n    Matrix m(2, 3);\n    m.display(\"Initial\");\n\n    m.insert(0, 0, 10);\n    m.insert(0, 1, 20);\n    m.insert(0, 2, 30);\n    m.insert(1, 0, 40);\n    m.insert(1, 1, 50);\n    m.display(\"After Insert\");\n\n    std::cout << \"Read (0, 2): \" << m.read(0, 2) << \"\\n\";\n    std::pair<int, int> pos = m.search(40);\n    std::cout << \"Search 40: (\" << pos.first << \", \" << pos.second << \")\\n\";\n\n    m.updateValue(30, 35);\n    m.display(\"After Update 30->35\");\n\n    m.deleteElement(20);\n    m.display(\"Final\");\n    return 0;\n}\n",
-    "scratchOutput": "Initial (2x3):\n  [ 0,  0,  0]\n  [ 0,  0,  0]\nAfter Insert (2x3):\n  [10, 20, 30]\n  [40, 50,  0]\nRead (0, 2): 30\nSearch 40: (1, 0)\nAfter Update 30->35 (2x3):\n  [10, 20, 35]\n  [40, 50,  0]\nFinal (2x3):\n  [10,  0, 35]\n  [40, 50,  0]",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nvoid display(int mat[10][10], int r, int c) {\n    for (int i = 0; i < r; i++) {\n        for (int j = 0; j < c; j++) cout << mat[i][j] << \"\\t\";\n        cout << \"\\n\";\n    }\n}\n\nvoid searchMatrix(int mat[10][10], int r, int c, int key) {\n    for (int i = 0; i < r; i++) {\n        for (int j = 0; j < c; j++) {\n            if (mat[i][j] == key) {\n                cout << \"Found \" << key << \" at (\" << i << \", \" << j << \")\\n\";\n                return;\n            }\n        }\n    }\n    cout << key << \" not found\\n\";\n}\n\nvoid updateCell(int mat[10][10], int r, int c, int ri, int ci, int val) {\n    if (ri < 0 || ri >= r || ci < 0 || ci >= c) {\n        cout << \"Invalid cell position\\n\";\n        return;\n    }\n    mat[ri][ci] = val;\n}\n\nvoid deleteCell(int mat[10][10], int r, int c, int ri, int ci) {\n    updateCell(mat, r, c, ri, ci, 0);\n}\n\nvoid printTranspose(int mat[10][10], int r, int c) {\n    for (int j = 0; j < c; j++) {\n        for (int i = 0; i < r; i++) cout << mat[i][j] << \"\\t\";\n        cout << \"\\n\";\n    }\n}\n\nint main() {\n    int r = 2, c = 3;\n    int mat[10][10] = {\n        {10, 20, 30},\n        {40, 50, 60}\n    };\n\n    cout << \"Initial 2x3 Matrix:\\n\";\n    display(mat, r, c);\n\n    cout << \"Read mat[0][2]: \" << mat[0][2] << \"\\n\";\n    searchMatrix(mat, r, c, 40);\n    searchMatrix(mat, r, c, 99);\n\n    updateCell(mat, r, c, 0, 1, 25);\n    cout << \"After update (0,1) to 25:\\n\";\n    display(mat, r, c);\n\n    deleteCell(mat, r, c, 1, 2);\n    cout << \"After delete (1,2) -> set 0:\\n\";\n    display(mat, r, c);\n\n    cout << \"Transpose (3x2):\\n\";\n    printTranspose(mat, r, c);\n\n    return 0;\n}",
+    "scratchOutput": "Initial 2x3 Matrix:\n10\t20\t30\t\n40\t50\t60\t\nRead mat[0][2]: 30\nFound 40 at (1, 0)\n99 not found\nAfter update (0,1) to 25:\n10\t25\t30\t\n40\t50\t60\t\nAfter delete (1,2) -> set 0:\n10\t25\t30\t\n40\t50\t0\t\nTranspose (3x2):\n10\t40\t\n25\t50\t\n30\t0\t",
     "codeSections": [
       {
-        "title": "Single Flat Allocation",
-        "explanation": "Stores `rows * cols` ints in one `new int[]` block rather than `int**`, eliminating double indirection and improving CPU cache locality."
+        "title": "Nested-Loop Traversal",
+        "explanation": "`display()` visits every cell row by row using an outer loop `i` (rows) and inner loop `j` (columns)."
       },
       {
-        "title": "Row-Major Mapping & Validation",
-        "explanation": "`index(r, c)` validates both dimensions before computing `r * cols + c`, preventing silent cross-row indexing."
+        "title": "Search & Bounds-Checked Update",
+        "explanation": "`searchMatrix()` scans each `(i, j)` pair to locate `key`. `updateCell()` validates row/column indices before modifying `mat[ri][ci]`."
       },
       {
         "title": "Logical Cell Deletion",
-        "explanation": "Matrices stay rectangular, so `deleteElement(target)` resets the matched cell to sentinel `0` in `O(1)` after finding it."
+        "explanation": "A fixed grid cannot drop a single cell without breaking its shape, so `deleteCell()` clears the cell to `0` by reusing `updateCell()`."
       },
       {
-        "title": "Deep Copy Safety",
-        "explanation": "Rule of Three copy constructor, copy assignment, and destructor manage the single flat buffer with zero leaks."
+        "title": "Matrix Transpose",
+        "explanation": "`printTranspose()` swaps the loop order (columns outside, rows inside) to print the `c x r` transposed view without extra memory."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::vector<std::vector<T>>",
     "stlNote": "C++ has no dedicated `std::matrix` type; `std::vector<std::vector<int>>` is the idiomatic ergonomic representation (supports jagged rows and easy `push_back` of rows). For maximum cache performance in HPC/ML, use a flat `std::vector<int>` indexed via `r * cols + c`.",
-    "stlCode": "#include <iomanip>\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<std::vector<int>> mat(2, std::vector<int>(3, 0));\n\n    // Insert values\n    mat[0][0] = 10;\n    mat[0][1] = 20;\n    mat[0][2] = 30;\n    mat[1][0] = 40;\n    mat[1][1] = 50;\n\n    auto display = [&](const char* label) {\n        std::cout << label << \":\\n\";\n        for (std::size_t r = 0; r < mat.size(); ++r) {\n            std::cout << \"  [\";\n            for (std::size_t c = 0; c < mat[r].size(); ++c) {\n                if (c > 0) std::cout << \", \";\n                std::cout << std::setw(2) << mat[r][c];\n            }\n            std::cout << \"]\\n\";\n        }\n    };\n\n    display(\"After Insert\");\n\n    // Read & Search\n    std::cout << \"Read (0, 2): \" << mat.at(0).at(2) << \"\\n\";\n    for (std::size_t r = 0; r < mat.size(); ++r) {\n        for (std::size_t c = 0; c < mat[r].size(); ++c) {\n            if (mat[r][c] == 40) {\n                std::cout << \"Search 40: (\" << r << \", \" << c << \")\\n\";\n            }\n        }\n    }\n\n    // Update 30 -> 35\n    for (auto& row : mat) {\n        for (int& cell : row) {\n            if (cell == 30) {\n                cell = 35;\n            }\n        }\n    }\n    display(\"After Update 30->35\");\n\n    // Logical delete 20 -> reset to 0\n    for (auto& row : mat) {\n        for (int& cell : row) {\n            if (cell == 20) {\n                cell = 0;\n            }\n        }\n    }\n    display(\"Final\");\n\n    return 0;\n}\n",
-    "stlOutput": "After Insert:\n  [10, 20, 30]\n  [40, 50,  0]\nRead (0, 2): 30\nSearch 40: (1, 0)\nAfter Update 30->35:\n  [10, 20, 35]\n  [40, 50,  0]\nFinal:\n  [10,  0, 35]\n  [40, 50,  0]",
+    "stlCode": "#include <iostream>\n#include <vector>\nusing namespace std;\n\nvoid printMat(vector<vector<int>> &mat) {\n    for (int i = 0; i < (int)mat.size(); i++) {\n        for (int j = 0; j < (int)mat[i].size(); j++) {\n            cout << mat[i][j] << \"\\t\";\n        }\n        cout << \"\\n\";\n    }\n}\n\nint main() {\n    vector<vector<int>> mat = {\n        {10, 20, 30},\n        {40, 50, 60}\n    };\n\n    cout << \"Initial:\\n\";\n    printMat(mat);\n\n    cout << \"Read mat.at(1).at(0): \" << mat.at(1).at(0) << \"\\n\";\n    mat[0][1] = 25;\n\n    mat.push_back({70, 80, 90});\n    cout << \"After adding row:\\n\";\n    printMat(mat);\n\n    mat.erase(mat.begin() + 1);\n    cout << \"After removing row 1:\\n\";\n    printMat(mat);\n\n    return 0;\n}",
+    "stlOutput": "Initial:\n10\t20\t30\t\n40\t50\t60\t\nRead mat.at(1).at(0): 40\nAfter adding row:\n10\t25\t30\t\n40\t50\t60\t\n70\t80\t90\t\nAfter removing row 1:\n10\t25\t30\t\n70\t80\t90\t",
     "stlHighlights": [
       {
         "aspect": "Declaration",
@@ -185,7 +185,105 @@ window.DSA_REGISTER_DS({
         "aspect": "Compile-Time Alt",
         "detail": "`std::array<std::array<int, C>, R>` lives inline on the stack with zero heap allocations."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a 2D integer matrix supporting display, read, search, update, logical cell deletion, and transpose.",
+      "approach": [
+        "Store the grid in `int mat[10][10]` and track active dimensions `r` and `c`.",
+        "Use nested loops over rows and columns for display and search.",
+        "Update cells with bounds checking, delete logically by writing `0`, and flip loop order for transpose."
+      ],
+      "explanation": [
+        {
+          "line": "int mat[10][10] = {{10,20,30},{40,50,60}};",
+          "note": "Declares a 2D array with active size 2 rows by 3 columns."
+        },
+        {
+          "line": "if (mat[i][j] == key)",
+          "note": "Checks each row/column cell until key is found."
+        },
+        {
+          "line": "if (ri < 0 || ri >= r || ci < 0 || ci >= c)",
+          "note": "Prevents out-of-bounds access on row or column index."
+        },
+        {
+          "line": "updateCell(mat, r, c, ri, ci, 0);",
+          "note": "Clears the deleted cell to 0 while keeping matrix shape."
+        },
+        {
+          "line": "for (int j = 0; j < c; j++) for (int i = 0; i < r; i++)",
+          "note": "Prints columns as rows to display the transpose."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Start",
+          "detail": "2x3 matrix: [10,20,30] and [40,50,60]."
+        },
+        {
+          "step": "2. Read & Search",
+          "detail": "mat[0][2] = 30; 40 found at (1, 0); 99 not found."
+        },
+        {
+          "step": "3. Update(0, 1, 25)",
+          "detail": "Row 0 becomes [10, 25, 30]."
+        },
+        {
+          "step": "4. Delete(1, 2)",
+          "detail": "Row 1 becomes [40, 50, 0]."
+        },
+        {
+          "step": "5. Transpose",
+          "detail": "Prints 3x2: [10,40], [25,50], [30,0]."
+        }
+      ],
+      "timeComplexity": "Cell read, update, and logical delete are O(1). Display, search, and transpose visit all cells in O(r * c) time with O(1) extra space."
+    },
+    "stlGuide": {
+      "problem": "Represent a resizable 2D matrix using `std::vector<std::vector<int>>` and perform safe access, update, row insertion, and row deletion.",
+      "approach": [
+        "Initialize a vector of vectors with `{{10,20,30},{40,50,60}}`.",
+        "Use `.at(r).at(c)` for bounds-checked read and `mat[r][c]` for update.",
+        "Add a row with `push_back()` and remove a row with `erase()`."
+      ],
+      "explanation": [
+        {
+          "line": "vector<vector<int>> mat = { ... };",
+          "note": "Creates a dynamic 2D grid where each row is a vector."
+        },
+        {
+          "line": "mat.at(1).at(0)",
+          "note": "Bounds-checked element read at row 1, col 0."
+        },
+        {
+          "line": "mat.push_back({70, 80, 90});",
+          "note": "Appends a whole new row dynamically."
+        },
+        {
+          "line": "mat.erase(mat.begin() + 1);",
+          "note": "Deletes row 1 and shifts later rows up."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Init",
+          "detail": "2 rows: [10,20,30], [40,50,60]."
+        },
+        {
+          "step": "2. Read & Update",
+          "detail": "mat.at(1).at(0) is 40; mat[0][1] becomes 25."
+        },
+        {
+          "step": "3. Add Row",
+          "detail": "Appends [70,80,90] -> 3 rows total."
+        },
+        {
+          "step": "4. Erase Row 1",
+          "detail": "Removes [40,50,60] -> [10,25,30], [70,80,90]."
+        }
+      ],
+      "timeComplexity": "Element access/update is O(1). `push_back` of a row is amortized O(c) (copying the new row), and `erase` of a row is O(r) to shift row handles. Space is O(r * c)."
+    }
   },
   "complexity": {
     "rows": [

@@ -140,28 +140,28 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <queue>\n#include <vector>\n\nclass BinaryTree {\nprivate:\n    struct Node {\n        int data;\n        Node* left;\n        Node* right;\n        explicit Node(int val) : data(val), left(nullptr), right(nullptr) {}\n    };\n\n    Node* root;\n\n    void clearSubtree(Node* node) {\n        if (!node) return;\n        clearSubtree(node->left);\n        clearSubtree(node->right);\n        delete node;\n    }\n\n    void inorderHelper(Node* node, std::vector<int>& out) const {\n        if (!node) return;\n        inorderHelper(node->left, out);\n        out.push_back(node->data);\n        inorderHelper(node->right, out);\n    }\n\n    void preorderHelper(Node* node, std::vector<int>& out) const {\n        if (!node) return;\n        out.push_back(node->data);\n        preorderHelper(node->left, out);\n        preorderHelper(node->right, out);\n    }\n\n    void postorderHelper(Node* node, std::vector<int>& out) const {\n        if (!node) return;\n        postorderHelper(node->left, out);\n        postorderHelper(node->right, out);\n        out.push_back(node->data);\n    }\n\n    int heightHelper(Node* node) const {\n        if (!node) return -1;\n        int lh = heightHelper(node->left);\n        int rh = heightHelper(node->right);\n        return 1 + (lh > rh ? lh : rh);\n    }\n\n    static void printVec(const char* label, const std::vector<int>& v) {\n        std::cout << label << \": [\";\n        for (std::size_t i = 0; i < v.size(); ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << v[i];\n        }\n        std::cout << \"]\\n\";\n    }\n\npublic:\n    BinaryTree() : root(nullptr) {}\n    BinaryTree(const BinaryTree&) = delete;\n    BinaryTree& operator=(const BinaryTree&) = delete;\n\n    ~BinaryTree() {\n        clear();\n    }\n\n    void clear() {\n        clearSubtree(root);\n        root = nullptr;\n    }\n\n    bool empty() const {\n        return root == nullptr;\n    }\n\n    void create(const std::vector<int>& values) {\n        clear();\n        for (std::size_t i = 0; i < values.size(); ++i) {\n            insert(values[i]);\n        }\n    }\n\n    // Level-order insertion keeps the tree compact (fills left to right)\n    void insert(int val) {\n        Node* newNode = new Node(val);\n        if (!root) {\n            root = newNode;\n            return;\n        }\n        std::queue<Node*> q;\n        q.push(root);\n        while (!q.empty()) {\n            Node* cur = q.front();\n            q.pop();\n            if (!cur->left) {\n                cur->left = newNode;\n                return;\n            }\n            q.push(cur->left);\n            if (!cur->right) {\n                cur->right = newNode;\n                return;\n            }\n            q.push(cur->right);\n        }\n    }\n\n    bool search(int target) const {\n        if (!root) return false;\n        std::queue<Node*> q;\n        q.push(root);\n        while (!q.empty()) {\n            Node* cur = q.front();\n            q.pop();\n            if (cur->data == target) return true;\n            if (cur->left) q.push(cur->left);\n            if (cur->right) q.push(cur->right);\n        }\n        return false;\n    }\n\n    // Updates first level-order occurrence of oldVal to newVal\n    bool update(int oldVal, int newVal) {\n        if (!root) return false;\n        std::queue<Node*> q;\n        q.push(root);\n        while (!q.empty()) {\n            Node* cur = q.front();\n            q.pop();\n            if (cur->data == oldVal) {\n                cur->data = newVal;\n                return true;\n            }\n            if (cur->left) q.push(cur->left);\n            if (cur->right) q.push(cur->right);\n        }\n        return false;\n    }\n\n    // Deletes first node matching key by replacing it with deepest rightmost node\n    bool deleteElement(int key) {\n        if (!root) return false;\n        if (!root->left && !root->right) {\n            if (root->data == key) {\n                delete root;\n                root = nullptr;\n                return true;\n            }\n            return false;\n        }\n\n        std::queue<Node*> q;\n        q.push(root);\n        Node* target = nullptr;\n        Node* deepest = nullptr;\n        Node* parentOfDeepest = nullptr;\n\n        while (!q.empty()) {\n            Node* cur = q.front();\n            q.pop();\n            if (!target && cur->data == key) {\n                target = cur;\n            }\n            if (cur->left) {\n                parentOfDeepest = cur;\n                deepest = cur->left;\n                q.push(cur->left);\n            }\n            if (cur->right) {\n                parentOfDeepest = cur;\n                deepest = cur->right;\n                q.push(cur->right);\n            }\n        }\n\n        if (!target) return false;\n\n        int deepestVal = deepest->data;\n        if (parentOfDeepest->right == deepest) {\n            parentOfDeepest->right = nullptr;\n        } else {\n            parentOfDeepest->left = nullptr;\n        }\n        delete deepest;\n\n        if (target != deepest) {\n            target->data = deepestVal;\n        }\n        return true;\n    }\n\n    std::vector<int> levelOrder() const {\n        std::vector<int> out;\n        if (!root) return out;\n        std::queue<Node*> q;\n        q.push(root);\n        while (!q.empty()) {\n            Node* cur = q.front();\n            q.pop();\n            out.push_back(cur->data);\n            if (cur->left) q.push(cur->left);\n            if (cur->right) q.push(cur->right);\n        }\n        return out;\n    }\n\n    int height() const {\n        return heightHelper(root);\n    }\n\n    void displayAll() const {\n        std::vector<int> in, pre, post;\n        inorderHelper(root, in);\n        preorderHelper(root, pre);\n        postorderHelper(root, post);\n        printVec(\"Level-order\", levelOrder());\n        printVec(\"Inorder    \", in);\n        printVec(\"Preorder   \", pre);\n        printVec(\"Postorder  \", post);\n        std::cout << \"Height (edges): \" << height() << \"\\n\";\n    }\n};\n\nint main() {\n    BinaryTree bt;\n    std::cout << \"Empty tree? \" << (bt.empty() ? \"Yes\" : \"No\") << \"\\n\";\n\n    bt.create({10, 20, 30, 40, 50});\n    std::cout << \"\\nAfter create {10, 20, 30, 40, 50}:\\n\";\n    bt.displayAll();\n\n    std::cout << \"\\nSearch 30: \" << (bt.search(30) ? \"Found\" : \"Not found\") << \"\\n\";\n    std::cout << \"Search 99: \" << (bt.search(99) ? \"Found\" : \"Not found\") << \"\\n\";\n\n    std::cout << \"\\nUpdate 30 -> 35: \" << (bt.update(30, 35) ? \"OK\" : \"Missing\") << \"\\n\";\n    std::cout << \"Level-order: \";\n    std::vector<int> lo = bt.levelOrder();\n    for (std::size_t i = 0; i < lo.size(); ++i) {\n        std::cout << lo[i] << (i + 1 < lo.size() ? \" \" : \"\\n\");\n    }\n\n    std::cout << \"\\nDelete 20 (replaced by deepest rightmost 50):\\n\";\n    bt.deleteElement(20);\n    bt.displayAll();\n\n    std::cout << \"\\nDelete missing 77: \" << (bt.deleteElement(77) ? \"Deleted\" : \"Not found\") << \"\\n\";\n    return 0;\n}\n",
-    "scratchOutput": "Empty tree? Yes\n\nAfter create {10, 20, 30, 40, 50}:\nLevel-order: [10, 20, 30, 40, 50]\nInorder    : [40, 20, 50, 10, 30]\nPreorder   : [10, 20, 40, 50, 30]\nPostorder  : [40, 50, 20, 30, 10]\nHeight (edges): 2\n\nSearch 30: Found\nSearch 99: Not found\n\nUpdate 30 -> 35: OK\nLevel-order: 10 20 35 40 50\n\nDelete 20 (replaced by deepest rightmost 50):\nLevel-order: [10, 50, 35, 40]\nInorder    : [40, 50, 10, 35]\nPreorder   : [10, 50, 40, 35]\nPostorder  : [40, 50, 35, 10]\nHeight (edges): 2\n\nDelete missing 77: Not found",
+    "scratchCode": "#include <iostream>\n#include <queue>\nusing namespace std;\n\nstruct Node {\n    int data;\n    Node* left;\n    Node* right;\n};\n\nNode* createNode(int val) {\n    Node* n = new Node();\n    n->data = val;\n    n->left = nullptr;\n    n->right = nullptr;\n    return n;\n}\n\nNode* insert(Node* root, int val) {\n    if (root == nullptr) return createNode(val);\n\n    queue<Node*> q;\n    q.push(root);\n    while (!q.empty()) {\n        Node* curr = q.front();\n        q.pop();\n        if (curr->left == nullptr) {\n            curr->left = createNode(val);\n            return root;\n        }\n        q.push(curr->left);\n        if (curr->right == nullptr) {\n            curr->right = createNode(val);\n            return root;\n        }\n        q.push(curr->right);\n    }\n    return root;\n}\n\nNode* search(Node* root, int key) {\n    if (root == nullptr) return nullptr;\n    queue<Node*> q;\n    q.push(root);\n    while (!q.empty()) {\n        Node* curr = q.front();\n        q.pop();\n        if (curr->data == key) return curr;\n        if (curr->left != nullptr) q.push(curr->left);\n        if (curr->right != nullptr) q.push(curr->right);\n    }\n    return nullptr;\n}\n\nbool update(Node* root, int oldVal, int newVal) {\n    Node* target = search(root, oldVal);\n    if (target == nullptr) return false;\n    target->data = newVal;\n    return true;\n}\n\nNode* deleteNode(Node* root, int key) {\n    if (root == nullptr) return nullptr;\n    if (root->left == nullptr && root->right == nullptr) {\n        if (root->data == key) {\n            delete root;\n            return nullptr;\n        }\n        return root;\n    }\n\n    queue<Node*> q;\n    q.push(root);\n    Node* target = nullptr;\n    Node* deepest = nullptr;\n    Node* parent = nullptr;\n\n    while (!q.empty()) {\n        deepest = q.front();\n        q.pop();\n        if (deepest->data == key) target = deepest;\n        if (deepest->left != nullptr) {\n            parent = deepest;\n            q.push(deepest->left);\n        }\n        if (deepest->right != nullptr) {\n            parent = deepest;\n            q.push(deepest->right);\n        }\n    }\n\n    if (target != nullptr) {\n        target->data = deepest->data;\n        if (parent->right == deepest) parent->right = nullptr;\n        else parent->left = nullptr;\n        delete deepest;\n    }\n    return root;\n}\n\nvoid inorder(Node* root) {\n    if (root == nullptr) return;\n    inorder(root->left);\n    cout << root->data << \" \";\n    inorder(root->right);\n}\n\nvoid preorder(Node* root) {\n    if (root == nullptr) return;\n    cout << root->data << \" \";\n    preorder(root->left);\n    preorder(root->right);\n}\n\nvoid postorder(Node* root) {\n    if (root == nullptr) return;\n    postorder(root->left);\n    postorder(root->right);\n    cout << root->data << \" \";\n}\n\nvoid levelOrder(Node* root) {\n    if (root == nullptr) return;\n    queue<Node*> q;\n    q.push(root);\n    while (!q.empty()) {\n        Node* curr = q.front();\n        q.pop();\n        cout << curr->data << \" \";\n        if (curr->left != nullptr) q.push(curr->left);\n        if (curr->right != nullptr) q.push(curr->right);\n    }\n}\n\nint height(Node* root) {\n    if (root == nullptr) return -1;\n    int lh = height(root->left);\n    int rh = height(root->right);\n    return (lh > rh ? lh : rh) + 1;\n}\n\nint main() {\n    Node* root = nullptr;\n    int values[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; i++) {\n        root = insert(root, values[i]);\n    }\n\n    cout << \"Level-order: \"; levelOrder(root); cout << \"\\n\";\n    cout << \"Inorder    : \"; inorder(root); cout << \"\\n\";\n    cout << \"Preorder   : \"; preorder(root); cout << \"\\n\";\n    cout << \"Postorder  : \"; postorder(root); cout << \"\\n\";\n    cout << \"Height (edges): \" << height(root) << \"\\n\";\n\n    cout << \"Search 30: \" << (search(root, 30) != nullptr ? \"Found\" : \"Not found\") << \"\\n\";\n    cout << \"Search 99: \" << (search(root, 99) != nullptr ? \"Found\" : \"Not found\") << \"\\n\";\n\n    update(root, 30, 35);\n    cout << \"After update 30 -> 35: \"; levelOrder(root); cout << \"\\n\";\n\n    root = deleteNode(root, 20);\n    cout << \"After delete 20: \"; levelOrder(root); cout << \"\\n\";\n    cout << \"Inorder        : \"; inorder(root); cout << \"\\n\";\n    return 0;\n}\n",
+    "scratchOutput": "Level-order: 10 20 30 40 50 \nInorder    : 40 20 50 10 30 \nPreorder   : 10 20 40 50 30 \nPostorder  : 40 50 20 30 10 \nHeight (edges): 2\nSearch 30: Found\nSearch 99: Not found\nAfter update 30 -> 35: 10 20 35 40 50 \nAfter delete 20: 10 50 35 40 \nInorder        : 40 50 10 35 ",
     "codeSections": [
       {
-        "title": "Node & Ownership",
-        "explanation": "Defines a pointer-based `Node` with `data`, `left`, `right`, a postorder `clearSubtree` destructor, and deleted copy operations to guarantee unique ownership."
+        "title": "Node Structure & Helper",
+        "explanation": "Defines a simple `Node` struct with `data`, `left`, and `right` pointers, plus `createNode()` to allocate a new leaf."
       },
       {
-        "title": "Level-Order Insert & Create",
-        "explanation": "Uses a `std::queue<Node*>` to locate the first missing child slot from top to bottom, left to right, keeping the tree balanced in shape."
+        "title": "Level-Order Insert",
+        "explanation": "Uses a `queue<Node*>` to scan top-to-bottom, left-to-right and attach the new node at the first empty child slot."
       },
       {
-        "title": "Search & In-Place Update",
-        "explanation": "BFS scans nodes to locate a target value. Because general binary trees impose no ordering rule, `update` simply overwrites `data`."
+        "title": "Search & Update",
+        "explanation": "BFS visits every node until the key is found. Because a general binary tree has no ordering rule, `update()` overwrites `data` directly."
       },
       {
-        "title": "Deepest-Node Deletion",
-        "explanation": "Finds `target`, `deepest`, and `parentOfDeepest` in a single BFS pass, safely handles single-node and `target == deepest` edge cases, then deletes the deepest leaf."
+        "title": "Deepest-Node Delete",
+        "explanation": "A single BFS finds `target`, the `deepest` rightmost node, and its `parent`, copies the deepest value into `target`, and deletes the deepest leaf."
       },
       {
         "title": "Traversals & Height",
-        "explanation": "Provides all four canonical traversals (`levelOrder`, `inorder`, `preorder`, `postorder`) plus recursive edge-count `height()`."
+        "explanation": "Implements recursive `inorder`, `preorder`, `postorder`, queue-based `levelOrder`, and recursive edge-count `height()`."
       }
     ],
     "stlApplicable": false,
@@ -169,7 +169,52 @@ window.DSA_REGISTER_DS({
     "stlNote": "The C++17 STL does not ship a general unordered binary tree container. Ordered associative containers (`std::set`, `std::map`) use self-balancing Red-Black Trees, and `std::priority_queue` uses a heap-ordered array. For arbitrary binary trees, implement a custom `Node` class (or use an index-mapped `std::vector` if the tree is dense/complete).",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Implement a general binary tree supporting level-order insertion, search, in-place update, deepest-node deletion, all four traversals, and height calculation.",
+      "approach": [
+        "Represent each node with `data`, `left`, and `right` pointers.",
+        "Use a `queue<Node*>` (BFS) for level-order insert, search, and finding the deepest rightmost node during deletion.",
+        "Use recursion for `inorder`, `preorder`, `postorder`, and `height` because every subtree is itself a smaller binary tree."
+      ],
+      "explanation": [
+        {
+          "line": "struct Node { int data; Node* left; Node* right; };",
+          "note": "Each node stores one integer and links to at most two children."
+        },
+        {
+          "line": "if (curr->left == nullptr) { curr->left = createNode(val); return root; }",
+          "note": "Insert fills the first missing child slot found by BFS, keeping the tree compact."
+        },
+        {
+          "line": "if (target != nullptr) { target->data = deepest->data; ... delete deepest; }",
+          "note": "Swapping in the deepest node avoids leaving holes in the tree when deleting an internal node."
+        },
+        {
+          "line": "if (root == nullptr) return -1;",
+          "note": "Returning -1 for an empty tree makes a single-node tree have height 0 (number of edges)."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert 10, 20, 30, 40, 50",
+          "detail": "Level-order tree becomes root 10; children (20, 30); children of 20 are (40, 50)."
+        },
+        {
+          "step": "Traversals & height",
+          "detail": "Inorder prints 40 20 50 10 30; Preorder 10 20 40 50 30; Postorder 40 50 20 30 10; height is 2 edges."
+        },
+        {
+          "step": "update(30, 35)",
+          "detail": "BFS finds node 30 and changes its data to 35 in place."
+        },
+        {
+          "step": "deleteNode(20)",
+          "detail": "BFS finds target=20, deepest=50, parent=20. Node 20's data becomes 50 and leaf 50 is deleted."
+        }
+      ],
+      "timeComplexity": "Insert / Search / Update / Delete: O(n) | Traversals & Height: O(n) | Space: O(n) for queue or recursion stack."
+    }
   },
   "complexity": {
     "rows": [

@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **bidirectional iterators** (`begin`/`end`, `rbegin`/`rend`). Iterating yields keys in sorted order (in-order BST traversal). **Invalidation rule:** inserting never invalidates any iterators; erasing invalidates **only** the iterator to the erased node.",
   "traversal": "Supports range-based `for (int x : s)` (sorted ascending), forward iterator loops, and reverse loops `for (auto rit = s.rbegin(); rit != s.rend(); ++rit)` (sorted descending).",
-  "code": "#include <iostream>\n#include <set>\n#include <functional>\n\nvoid printSet(const std::set<int>& s, const char* label) {\n    std::cout << label << \" (size=\" << s.size() << \"): {\";\n    bool first = true;\n    for (int x : s) {\n        if (!first) std::cout << \", \";\n        first = false;\n        std::cout << x;\n    }\n    std::cout << \"}\\n\";\n}\n\nint main() {\n    // Declaration and initialization (auto-sorted, auto-deduplicated)\n    std::set<int> s = {40, 10, 30, 20, 30};\n    printSet(s, \"Init\");\n\n    // CREATE (returns pair<iterator, bool>)\n    std::pair<std::set<int>::iterator, bool> r1 = s.insert(25);\n    std::pair<std::set<int>::iterator, bool> r2 = s.insert(20);\n    std::cout << \"insert(25) ok=\" << (r1.second ? \"true\" : \"false\")\n              << \", insert(20) ok=\" << (r2.second ? \"true\" : \"false\") << \"\\n\";\n    s.emplace(5);\n    printSet(s, \"After create\");\n\n    // READ & SEARCH\n    auto it = s.find(25);\n    if (it != s.end()) {\n        std::cout << \"find(25)=\" << *it << \", count(25)=\" << s.count(25) << \"\\n\";\n    }\n    std::cout << \"min=\" << *s.begin() << \", max=\" << *s.rbegin() << \"\\n\";\n\n    // Ordered queries: member lower_bound & upper_bound (O(log N))\n    auto lb = s.lower_bound(25); // first >= 25\n    auto ub = s.upper_bound(25); // first > 25\n    std::cout << \"lower_bound(25)=\" << *lb << \", upper_bound(25)=\" << *ub << \"\\n\";\n\n    // UPDATE (erase old + insert new, since keys are const)\n    s.erase(25);\n    s.insert(27);\n    printSet(s, \"After update (25->27)\");\n\n    // DELETE: by key, by iterator, safe erase while iterating\n    std::size_t removed = s.erase(10);\n    std::cout << \"erase(10) removed \" << removed << \"\\n\";\n    for (auto cur = s.begin(); cur != s.end(); ) {\n        if (*cur >= 30) {\n            cur = s.erase(cur);\n        } else {\n            ++cur;\n        }\n    }\n    printSet(s, \"After erase >= 30\");\n\n    // Descending set comparator\n    std::set<int, std::greater<int>> desc = {1, 5, 3, 2};\n    std::cout << \"Descending set: \";\n    for (int x : desc) std::cout << x << \" \";\n    std::cout << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "Init (size=4): {10, 20, 30, 40}\ninsert(25) ok=true, insert(20) ok=false\nAfter create (size=6): {5, 10, 20, 25, 30, 40}\nfind(25)=25, count(25)=1\nmin=5, max=40\nlower_bound(25)=25, upper_bound(25)=30\nAfter update (25->27) (size=6): {5, 10, 20, 27, 30, 40}\nerase(10) removed 1\nAfter erase >= 30 (size=3): {5, 20, 27}\nDescending set: 5 3 2 1",
+  "code": "#include <iostream>\n#include <set>\nusing namespace std;\n\nint main() {\n    // 1. Declare a sorted set of unique values\n    set<int> s = {30, 10, 20, 20}; // duplicate 20 is ignored\n\n    // 2. Create (insert values)\n    s.insert(40);\n    s.insert(10); // already exists, ignored\n\n    // 3. Read and search\n    cout << \"Size: \" << s.size() << \", count(20): \" << s.count(20) << \"\\n\";\n    if (s.find(30) != s.end()) {\n        cout << \"Found 30 in set\\n\";\n    }\n\n    // 4. Update (erase old key, insert new key)\n    s.erase(20);\n    s.insert(25);\n\n    // 5. Delete a value\n    s.erase(10);\n\n    // 6. Traverse (always sorted ascending)\n    cout << \"Set: \";\n    for (int x : s) {\n        cout << x << \" \";\n    }\n    cout << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "Size: 4, count(20): 1\nFound 30 in set\nSet: 25 30 40 ",
+  "codeGuide": {
+    "problem": "Demonstrate unique, automatically sorted insert, search, erase-and-insert update, delete, and traversal using `std::set`.",
+    "approach": [
+      "Initialize `s` with `{30, 10, 20, 20}` (duplicates drop automatically) and insert `40` and `10`.",
+      "Check `size()`, `count(20)`, and `find(30)`.",
+      "Replace `20` with `25`, erase `10`, and print the sorted set."
+    ],
+    "explanation": [
+      {
+        "line": "set<int> s = {30, 10, 20, 20};",
+        "note": "Stores unique values in sorted order; duplicate `20` is ignored."
+      },
+      {
+        "line": "s.count(20) / s.find(30)",
+        "note": "`count` returns `1` or `0`; `find` returns an iterator or `end()`."
+      },
+      {
+        "line": "s.erase(20); s.insert(25);",
+        "note": "Set elements are `const` so updating means erasing the old value and inserting the new one."
+      },
+      {
+        "line": "s.erase(10);",
+        "note": "Deletes `10` if present."
+      },
+      {
+        "line": "for (int x : s)",
+        "note": "Always visits elements in ascending sorted order."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`{10, 20, 30}` -> insert `40`, ignore `10` -> `{10, 20, 30, 40}`."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`size=4`, `count(20)=1`, `30` is found."
+      },
+      {
+        "step": "3. Update & Delete",
+        "detail": "Erase `20`, insert `25`, erase `10` -> `{25, 30, 40}`."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "Prints `25 30 40`."
+      }
+    ],
+    "timeComplexity": "`insert`, `find`, `count`, and `erase` are all **O(log N)** because `std::set` uses a balanced binary search tree."
+  },
   "methods": [
     {
       "name": "insert(k) / emplace(args...)",

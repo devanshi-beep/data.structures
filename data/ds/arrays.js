@@ -148,31 +148,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <cstddef>\n#include <iostream>\n#include <stdexcept>\n\n// Fixed-capacity array managing a single contiguous heap allocation.\nclass StaticArray {\nprivate:\n    int* data;\n    std::size_t cap;\n    std::size_t sz;\n\npublic:\n    explicit StaticArray(std::size_t capacity = 8)\n        : data(nullptr), cap(capacity), sz(0) {\n        if (cap == 0) {\n            throw std::invalid_argument(\"Capacity must be greater than zero\");\n        }\n        data = new int[cap]();\n    }\n\n    // Rule of Three: deep copy constructor\n    StaticArray(const StaticArray& other)\n        : data(new int[other.cap]()), cap(other.cap), sz(other.sz) {\n        for (std::size_t i = 0; i < sz; ++i) {\n            data[i] = other.data[i];\n        }\n    }\n\n    // Rule of Three: copy assignment with self-assignment guard\n    StaticArray& operator=(const StaticArray& other) {\n        if (this == &other) {\n            return *this;\n        }\n        int* newData = new int[other.cap]();\n        for (std::size_t i = 0; i < other.sz; ++i) {\n            newData[i] = other.data[i];\n        }\n        delete[] data;\n        data = newData;\n        cap = other.cap;\n        sz = other.sz;\n        return *this;\n    }\n\n    ~StaticArray() {\n        delete[] data;\n    }\n\n    // CREATE / reset from raw sequence\n    void create(const int* values, std::size_t count) {\n        if (count > cap) {\n            throw std::overflow_error(\"Initial count exceeds fixed capacity\");\n        }\n        for (std::size_t i = 0; i < count; ++i) {\n            data[i] = values[i];\n        }\n        sz = count;\n    }\n\n    // INSERT at the end (returns false if full)\n    bool insert(int value) {\n        if (sz >= cap) {\n            return false;\n        }\n        data[sz++] = value;\n        return true;\n    }\n\n    // INSERT at a specific index [0..sz] by shifting right\n    bool insertAt(std::size_t index, int value) {\n        if (sz >= cap || index > sz) {\n            return false;\n        }\n        for (std::size_t i = sz; i > index; --i) {\n            data[i] = data[i - 1];\n        }\n        data[index] = value;\n        ++sz;\n        return true;\n    }\n\n    // READ with bounds checking\n    int read(std::size_t index) const {\n        if (index >= sz) {\n            throw std::out_of_range(\"Read index out of bounds\");\n        }\n        return data[index];\n    }\n\n    // SEARCH: linear scan returning index or -1 if absent\n    int search(int target) const {\n        for (std::size_t i = 0; i < sz; ++i) {\n            if (data[i] == target) {\n                return static_cast<int>(i);\n            }\n        }\n        return -1;\n    }\n\n    // UPDATE by index\n    bool update(std::size_t index, int newValue) {\n        if (index >= sz) {\n            return false;\n        }\n        data[index] = newValue;\n        return true;\n    }\n\n    // UPDATE first occurrence of oldValue\n    bool updateValue(int oldValue, int newValue) {\n        int idx = search(oldValue);\n        if (idx == -1) {\n            return false;\n        }\n        data[idx] = newValue;\n        return true;\n    }\n\n    // DELETE first occurrence by shifting subsequent elements left\n    bool deleteElement(int target) {\n        int idx = search(target);\n        if (idx == -1) {\n            return false;\n        }\n        for (std::size_t i = static_cast<std::size_t>(idx); i + 1 < sz; ++i) {\n            data[i] = data[i + 1];\n        }\n        --sz;\n        return true;\n    }\n\n    std::size_t size() const { return sz; }\n    std::size_t capacity() const { return cap; }\n\n    void display(const char* label = \"Array\") const {\n        std::cout << label << \" [\";\n        for (std::size_t i = 0; i < sz; ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << data[i];\n        }\n        std::cout << \"] (size=\" << sz << \"/\" << cap << \")\\n\";\n    }\n};\n\nint main() {\n    StaticArray arr(8);\n    arr.display(\"Initial\");\n\n    int initial[] = {10, 20, 30, 40, 50};\n    for (int v : initial) {\n        arr.insert(v);\n    }\n    arr.display(\"After Insert\");\n\n    std::cout << \"Read index 2: \" << arr.read(2) << \"\\n\";\n    std::cout << \"Search 40: index \" << arr.search(40) << \"\\n\";\n    std::cout << \"Search 99: index \" << arr.search(99) << \"\\n\";\n\n    arr.updateValue(30, 35);\n    arr.display(\"After Update 30->35\");\n\n    arr.deleteElement(20);\n    arr.display(\"After Delete 20\");\n\n    // Demonstrate deep copy independence\n    StaticArray copy = arr;\n    copy.update(0, 999);\n    std::cout << \"Original[0] after copy edit: \" << arr.read(0) << \"\\n\";\n    arr.display(\"Final\");\n    return 0;\n}\n",
-    "scratchOutput": "Initial [] (size=0/8)\nAfter Insert [10, 20, 30, 40, 50] (size=5/8)\nRead index 2: 30\nSearch 40: index 3\nSearch 99: index -1\nAfter Update 30->35 [10, 20, 35, 40, 50] (size=5/8)\nAfter Delete 20 [10, 35, 40, 50] (size=4/8)\nOriginal[0] after copy edit: 10\nFinal [10, 35, 40, 50] (size=4/8)",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nvoid display(int arr[], int n) {\n    if (n == 0) {\n        cout << \"Array is empty\\n\";\n        return;\n    }\n    for (int i = 0; i < n; i++) cout << arr[i] << \" \";\n    cout << \"\\n\";\n}\n\nvoid insertAt(int arr[], int &n, int cap, int pos, int val) {\n    if (n >= cap || pos < 0 || pos > n) {\n        cout << \"Invalid insert position\\n\";\n        return;\n    }\n    for (int i = n; i > pos; i--) arr[i] = arr[i - 1];\n    arr[pos] = val;\n    n++;\n}\n\nvoid deleteAt(int arr[], int &n, int pos) {\n    if (n == 0 || pos < 0 || pos >= n) {\n        cout << \"Invalid delete position\\n\";\n        return;\n    }\n    for (int i = pos; i < n - 1; i++) arr[i] = arr[i + 1];\n    n--;\n}\n\nint search(int arr[], int n, int key) {\n    for (int i = 0; i < n; i++) {\n        if (arr[i] == key) return i;\n    }\n    return -1;\n}\n\nvoid updateAt(int arr[], int n, int pos, int val) {\n    if (pos < 0 || pos >= n) {\n        cout << \"Invalid update position\\n\";\n        return;\n    }\n    arr[pos] = val;\n}\n\nvoid sortArray(int arr[], int n) {\n    for (int i = 0; i < n - 1; i++) {\n        for (int j = 0; j < n - i - 1; j++) {\n            if (arr[j] > arr[j + 1]) {\n                int temp = arr[j];\n                arr[j] = arr[j + 1];\n                arr[j + 1] = temp;\n            }\n        }\n    }\n}\n\nvoid reverseArray(int arr[], int n) {\n    int l = 0, r = n - 1;\n    while (l < r) {\n        int temp = arr[l];\n        arr[l] = arr[r];\n        arr[r] = temp;\n        l++;\n        r--;\n    }\n}\n\nint main() {\n    int arr[100] = {10, 20, 30, 40, 50};\n    int n = 5;\n\n    cout << \"Initial: \";\n    display(arr, n);\n\n    insertAt(arr, n, 100, 2, 25);\n    cout << \"After insert 25 at index 2: \";\n    display(arr, n);\n\n    cout << \"Read arr[3]: \" << arr[3] << \"\\n\";\n    cout << \"Search 40 -> index \" << search(arr, n, 40) << \"\\n\";\n    cout << \"Search 99 -> index \" << search(arr, n, 99) << \"\\n\";\n\n    updateAt(arr, n, 1, 90);\n    cout << \"After update index 1 to 90: \";\n    display(arr, n);\n\n    deleteAt(arr, n, 2);\n    cout << \"After delete index 2: \";\n    display(arr, n);\n\n    sortArray(arr, n);\n    cout << \"After sort: \";\n    display(arr, n);\n\n    reverseArray(arr, n);\n    cout << \"After reverse: \";\n    display(arr, n);\n\n    return 0;\n}",
+    "scratchOutput": "Initial: 10 20 30 40 50 \nAfter insert 25 at index 2: 10 20 25 30 40 50 \nRead arr[3]: 30\nSearch 40 -> index 4\nSearch 99 -> index -1\nAfter update index 1 to 90: 10 90 25 30 40 50 \nAfter delete index 2: 10 90 30 40 50 \nAfter sort: 10 30 40 50 90 \nAfter reverse: 90 50 40 30 10 ",
     "codeSections": [
       {
-        "title": "Storage & Rule of Three",
-        "explanation": "Owns a single contiguous `new int[cap]()` allocation. Deep copy constructor, strong-exception-safe copy assignment (`newData` allocated before `delete[] data`), and destructor prevent leaks and double-frees."
+        "title": "Traversal & Display",
+        "explanation": "`display()` walks from index `0` to `n - 1` and prints each element. It handles the empty array case (`n == 0`) first."
       },
       {
-        "title": "Bounds-Checked Create & Insert",
-        "explanation": "`insert()` appends in `O(1)` while `sz < cap`. `insertAt()` shifts `[index..sz-1]` right one slot in `O(n)` before placing the new element."
+        "title": "Insert & Delete with Shifting",
+        "explanation": "`insertAt()` shifts elements right from the end to open a gap at `pos`. `deleteAt()` shifts elements left from `pos` to close the gap."
       },
       {
-        "title": "Read, Search & Update",
-        "explanation": "`read()` validates `index < sz` in `O(1)`. `search()` runs a linear scan in `O(n)`. `updateValue()` combines search + in-place write."
+        "title": "Search & Update",
+        "explanation": "`search()` uses a linear scan and returns the matching index or `-1`. `updateAt()` validates `pos` and replaces `arr[pos]` directly in O(1)."
       },
       {
-        "title": "Delete by Value",
-        "explanation": "Locates the first match and shifts `[idx+1..sz-1]` left one slot, decrementing `sz` so the active range remains contiguous."
+        "title": "Sort & Reverse",
+        "explanation": "`sortArray()` uses simple Bubble Sort to arrange elements in ascending order. `reverseArray()` swaps mirrored ends with two indices `l` and `r`."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::array<T, N>",
     "stlNote": "`std::array<T, N>` (in `<array>`) is the zero-overhead C++17 wrapper around a fixed-size C array. Unlike raw arrays, it knows its compile-time `.size()`, never silently decays to a pointer, provides bounds-checked `.at()`, and works directly with STL algorithms.",
-    "stlCode": "#include <algorithm>\n#include <array>\n#include <cstddef>\n#include <iostream>\n\nint main() {\n    // Fixed compile-time capacity of 8, with logical active size tracking\n    std::array<int, 8> arr = {10, 20, 30, 40, 50, 0, 0, 0};\n    std::size_t sz = 5;\n\n    auto display = [&](const char* label) {\n        std::cout << label << \" [\";\n        for (std::size_t i = 0; i < sz; ++i) {\n            if (i > 0) std::cout << \", \";\n            std::cout << arr[i];\n        }\n        std::cout << \"] (size=\" << sz << \"/\" << arr.size() << \")\\n\";\n    };\n\n    display(\"After Insert\");\n\n    // Read (checked via .at()) and search via std::find\n    std::cout << \"Read index 2: \" << arr.at(2) << \"\\n\";\n    auto it = std::find(arr.begin(), arr.begin() + sz, 40);\n    if (it != arr.begin() + sz) {\n        std::cout << \"Search 40: index \" << (it - arr.begin()) << \"\\n\";\n    }\n\n    // Update 30 -> 35\n    auto upd = std::find(arr.begin(), arr.begin() + sz, 30);\n    if (upd != arr.begin() + sz) {\n        *upd = 35;\n    }\n    display(\"After Update 30->35\");\n\n    // Delete 20 by shifting left (std::remove keeps active range contiguous)\n    auto newEnd = std::remove(arr.begin(), arr.begin() + sz, 20);\n    sz = static_cast<std::size_t>(newEnd - arr.begin());\n    display(\"Final\");\n\n    return 0;\n}\n",
-    "stlOutput": "After Insert [10, 20, 30, 40, 50] (size=5/8)\nRead index 2: 30\nSearch 40: index 3\nAfter Update 30->35 [10, 20, 35, 40, 50] (size=5/8)\nFinal [10, 35, 40, 50] (size=4/8)",
+    "stlCode": "#include <iostream>\n#include <array>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    array<int, 5> arr = {10, 20, 30, 40, 50};\n\n    cout << \"Initial: \";\n    for (int x : arr) cout << x << \" \";\n    cout << \"\\n\";\n\n    cout << \"Read arr.at(2): \" << arr.at(2) << \"\\n\";\n    arr[1] = 90;\n\n    auto it = find(arr.begin(), arr.end(), 40);\n    if (it != arr.end()) {\n        cout << \"Found 40 at index \" << (it - arr.begin()) << \"\\n\";\n    }\n\n    sort(arr.begin(), arr.end());\n    cout << \"Sorted: \";\n    for (int x : arr) cout << x << \" \";\n    cout << \"\\n\";\n\n    reverse(arr.begin(), arr.end());\n    cout << \"Reversed: \";\n    for (int x : arr) cout << x << \" \";\n    cout << \"\\n\";\n\n    return 0;\n}",
+    "stlOutput": "Initial: 10 20 30 40 50 \nRead arr.at(2): 30\nFound 40 at index 3\nSorted: 10 30 40 50 90 \nReversed: 90 50 40 30 10 ",
     "stlHighlights": [
       {
         "aspect": "Declaration",
@@ -194,7 +194,117 @@ window.DSA_REGISTER_DS({
         "aspect": "No Decay",
         "detail": "Passed by value cleanly or by `const std::array<int, N>&`; use `.data()` when interfacing with C APIs."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a fixed-size integer array supporting traversal, insertion, deletion, searching, updating, sorting, and reversing.",
+      "approach": [
+        "Use a static array `int arr[100]` and track the active element count in `n`.",
+        "Shift elements right when inserting and left when deleting, always checking index bounds first.",
+        "Scan linearly to search, swap adjacent pairs in nested loops to sort, and swap outer pairs to reverse."
+      ],
+      "explanation": [
+        {
+          "line": "int arr[100] = {10, 20, 30, 40, 50};",
+          "note": "Allocates space for 100 ints and initializes the first 5."
+        },
+        {
+          "line": "for (int i = n; i > pos; i--) arr[i] = arr[i - 1];",
+          "note": "Shifts elements right from the back so no value is overwritten."
+        },
+        {
+          "line": "for (int i = pos; i < n - 1; i++) arr[i] = arr[i + 1];",
+          "note": "Shifts elements left to fill the deleted slot."
+        },
+        {
+          "line": "if (arr[i] == key) return i;",
+          "note": "Linear search returns the first index matching key, or -1 if absent."
+        },
+        {
+          "line": "if (arr[j] > arr[j + 1]) { ... }",
+          "note": "Bubble Sort swaps out-of-order neighbors until the array is sorted."
+        },
+        {
+          "line": "while (l < r) { ... l++; r--; }",
+          "note": "Two pointers move inward, swapping elements to reverse in place."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Start",
+          "detail": "arr = [10, 20, 30, 40, 50], n = 5."
+        },
+        {
+          "step": "2. Insert(2, 25)",
+          "detail": "Shifts 30, 40, 50 right -> [10, 20, 25, 30, 40, 50], n = 6."
+        },
+        {
+          "step": "3. Search(40)",
+          "detail": "Checks indices 0..4, finds 40 at index 4."
+        },
+        {
+          "step": "4. Update(1, 90)",
+          "detail": "Replaces 20 with 90 -> [10, 90, 25, 30, 40, 50]."
+        },
+        {
+          "step": "5. Delete(2)",
+          "detail": "Removes 25, shifts left -> [10, 90, 30, 40, 50], n = 5."
+        },
+        {
+          "step": "6. Sort & Reverse",
+          "detail": "Sort -> [10, 30, 40, 50, 90]; Reverse -> [90, 50, 40, 30, 10]."
+        }
+      ],
+      "timeComplexity": "Access and update take O(1) time. Insert, delete, linear search, and reverse take O(n), while Bubble Sort takes O(n^2). Extra space is O(1)."
+    },
+    "stlGuide": {
+      "problem": "Use C++ `std::array` to store a fixed-size sequence and perform safe access, search, sorting, and reversing.",
+      "approach": [
+        "Declare `array<int, 5>` with compile-time fixed size and initial values.",
+        "Use `.at()` for bounds-checked read and `[]` for fast update.",
+        "Call STL helpers `find`, `sort`, and `reverse` using `begin()` and `end()`."
+      ],
+      "explanation": [
+        {
+          "line": "array<int, 5> arr = {10, 20, 30, 40, 50};",
+          "note": "Creates a fixed-size stack array of 5 ints."
+        },
+        {
+          "line": "arr.at(2)",
+          "note": "Reads index 2 safely with bounds checking."
+        },
+        {
+          "line": "find(arr.begin(), arr.end(), 40)",
+          "note": "Returns an iterator pointing to 40, or arr.end() if not found."
+        },
+        {
+          "line": "sort(arr.begin(), arr.end());",
+          "note": "Sorts elements in ascending order in O(n log n)."
+        },
+        {
+          "line": "reverse(arr.begin(), arr.end());",
+          "note": "Reverses the array elements in place."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Init",
+          "detail": "arr = [10, 20, 30, 40, 50]."
+        },
+        {
+          "step": "2. Read & Update",
+          "detail": "arr.at(2) is 30; arr[1] becomes 90 -> [10, 90, 30, 40, 50]."
+        },
+        {
+          "step": "3. Search",
+          "detail": "find locates 40 at index 3."
+        },
+        {
+          "step": "4. Sort & Reverse",
+          "detail": "Sorted: [10, 30, 40, 50, 90]; Reversed: [90, 50, 40, 30, 10]."
+        }
+      ],
+      "timeComplexity": "Access and update are O(1), `find` and `reverse` are O(n), and `sort` is O(n log n). Space is O(1) extra beyond the array."
+    }
   },
   "complexity": {
     "rows": [

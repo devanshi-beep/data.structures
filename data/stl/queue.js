@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "**None.** Container adapters expose no iterators (`begin`/`end` do not exist) to enforce strict FIFO discipline.",
   "traversal": "Destructive FIFO traversal: `while (!q.empty()) { process(q.front()); q.pop(); }`. Copy the queue first if you must preserve its contents.",
-  "code": "#include <iostream>\n#include <queue>\n#include <list>\n#include <deque>\n#include <vector>\n\nint main() {\n    // Declaration and initialization\n    std::queue<int> q;\n    std::queue<int, std::list<int>> listQueue;\n    std::deque<int> init = {1, 2};\n    std::queue<int> fromDeque(init);\n    std::cout << \"fromDeque front=\" << fromDeque.front() << \", back=\" << fromDeque.back() << \"\\n\";\n\n    // CREATE (enqueue)\n    q.push(10);\n    q.push(20);\n    q.emplace(30);\n    listQueue.push(99);\n    std::cout << \"After create: size=\" << q.size() << \", front=\" << q.front()\n              << \", back=\" << q.back() << \"\\n\";\n\n    // READ & SEARCH (non-destructive copy)\n    int target = 20;\n    bool found = false;\n    std::queue<int> tmp = q;\n    while (!tmp.empty()) {\n        if (tmp.front() == target) { found = true; break; }\n        tmp.pop();\n    }\n    std::cout << \"Search \" << target << \": \" << (found ? \"found\" : \"not found\") << \"\\n\";\n\n    // UPDATE ends\n    q.front() = 15;\n    q.back() = 35;\n    std::cout << \"After update: front=\" << q.front() << \", back=\" << q.back() << \"\\n\";\n\n    // DELETE (dequeue): pop() returns void\n    int served = q.front();\n    q.pop();\n    std::cout << \"Dequeued \" << served << \", new front=\" << q.front() << \"\\n\";\n\n    // TRAVERSAL (destructive drain in FIFO order)\n    std::cout << \"Drain remaining (FIFO): \";\n    while (!q.empty()) {\n        std::cout << q.front() << \" \";\n        q.pop();\n    }\n    std::cout << \"(empty=\" << (q.empty() ? \"true\" : \"false\") << \")\\n\";\n\n    // Classic interview demo: BFS on unweighted graph\n    std::vector<std::vector<int>> adj = {\n        {1, 2}, {0, 3}, {0, 3}, {1, 2, 4}, {3}\n    };\n    std::vector<int> dist(adj.size(), -1);\n    std::queue<int> bfs;\n    dist[0] = 0;\n    bfs.push(0);\n    while (!bfs.empty()) {\n        int u = bfs.front();\n        bfs.pop();\n        for (int v : adj[u]) {\n            if (dist[v] == -1) {\n                dist[v] = dist[u] + 1;\n                bfs.push(v);\n            }\n        }\n    }\n    std::cout << \"BFS distances from 0: \";\n    for (int d : dist) std::cout << d << \" \";\n    std::cout << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "fromDeque front=1, back=2\nAfter create: size=3, front=10, back=30\nSearch 20: found\nAfter update: front=15, back=35\nDequeued 15, new front=20\nDrain remaining (FIFO): 20 35 (empty=true)\nBFS distances from 0: 0 1 1 2 3",
+  "code": "#include <iostream>\n#include <queue>\nusing namespace std;\n\nint main() {\n    // 1. Declare a FIFO queue\n    queue<int> q;\n\n    // 2. Create (push to back)\n    q.push(10);\n    q.push(20);\n    q.push(30);\n\n    // 3. Read front, back, and size\n    cout << \"Front: \" << q.front() << \", Back: \" << q.back()\n         << \", Size: \" << q.size() << \"\\n\";\n\n    // 4. Update front element\n    q.front() = 15;\n\n    // 5. Delete front element (pop)\n    q.pop(); // removes 15\n\n    // 6. Search and traverse (FIFO order)\n    bool found = false;\n    cout << \"Queue (front to back): \";\n    while (!q.empty()) {\n        if (q.front() == 20) found = true;\n        cout << q.front() << \" \";\n        q.pop();\n    }\n    cout << \"\\nFound 20: \" << (found ? \"yes\" : \"no\") << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "Front: 10, Back: 30, Size: 3\nQueue (front to back): 20 30 \nFound 20: yes",
+  "codeGuide": {
+    "problem": "Demonstrate First-In, First-Out (FIFO) push, read, update, pop, search, and traversal using `std::queue`.",
+    "approach": [
+      "Push `10`, `20`, and `30` so `10` waits at the front and `30` is at the back.",
+      "Inspect `front()`, `back()`, and `size()`, update the front value, and pop it.",
+      "Drain the queue using `front()` and `pop()` to search for `20` and print in FIFO order."
+    ],
+    "explanation": [
+      {
+        "line": "q.push(10); q.push(20); q.push(30);",
+        "note": "Adds elements at the back of the queue."
+      },
+      {
+        "line": "q.front(), q.back(), q.size()",
+        "note": "Inspects the oldest element, newest element, and count."
+      },
+      {
+        "line": "q.front() = 15;",
+        "note": "Updates the element currently at the front."
+      },
+      {
+        "line": "q.pop();",
+        "note": "Removes the front element (`15`) without returning it."
+      },
+      {
+        "line": "while (!q.empty()) { ... q.pop(); }",
+        "note": "Queues have no iterators, so we traverse front-to-back by popping."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`[10, 20, 30]` (`front=10`, `back=30`, `size=3`)."
+      },
+      {
+        "step": "2. Update",
+        "detail": "`q.front() = 15` -> `[15, 20, 30]`."
+      },
+      {
+        "step": "3. Delete",
+        "detail": "`q.pop()` removes `15` -> `[20, 30]`."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "Prints `20 30`, and `20` is found."
+      }
+    ],
+    "timeComplexity": "`push`, `pop`, `front`, `back`, `size`, and `empty` are all **O(1)**. Traversing or searching takes **O(N)**."
+  },
   "methods": [
     {
       "name": "push(x) / emplace(args...)",

@@ -140,35 +140,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <queue>\n#include <vector>\n\nclass BalancedBST {\nprivate:\n    struct Node {\n        int val;\n        int height;\n        Node* left;\n        Node* right;\n        explicit Node(int v) : val(v), height(1), left(nullptr), right(nullptr) {}\n    };\n\n    Node* root;\n\n    int nodeHeight(Node* node) const {\n        return node ? node->height : 0;\n    }\n\n    int balanceFactor(Node* node) const {\n        return node ? nodeHeight(node->left) - nodeHeight(node->right) : 0;\n    }\n\n    void updateHeight(Node* node) {\n        if (node) {\n            node->height = 1 + std::max(nodeHeight(node->left), nodeHeight(node->right));\n        }\n    }\n\n    Node* rotateRight(Node* y) {\n        Node* x = y->left;\n        Node* t2 = x->right;\n        x->right = y;\n        y->left = t2;\n        updateHeight(y);\n        updateHeight(x);\n        return x;\n    }\n\n    Node* rotateLeft(Node* x) {\n        Node* y = x->right;\n        Node* t2 = y->left;\n        y->left = x;\n        x->right = t2;\n        updateHeight(x);\n        updateHeight(y);\n        return y;\n    }\n\n    Node* rebalance(Node* node) {\n        updateHeight(node);\n        int bf = balanceFactor(node);\n        // Left-heavy\n        if (bf > 1) {\n            if (balanceFactor(node->left) < 0) {\n                node->left = rotateLeft(node->left); // LR case\n            }\n            return rotateRight(node); // LL case\n        }\n        // Right-heavy\n        if (bf < -1) {\n            if (balanceFactor(node->right) > 0) {\n                node->right = rotateRight(node->right); // RL case\n            }\n            return rotateLeft(node); // RR case\n        }\n        return node;\n    }\n\n    Node* buildSortedRec(const std::vector<int>& sorted, int lo, int hi) {\n        if (lo > hi) return nullptr;\n        int mid = lo + (hi - lo) / 2;\n        Node* node = new Node(sorted[mid]);\n        node->left = buildSortedRec(sorted, lo, mid - 1);\n        node->right = buildSortedRec(sorted, mid + 1, hi);\n        updateHeight(node);\n        return node;\n    }\n\n    Node* insertRec(Node* node, int key, bool& inserted) {\n        if (!node) {\n            inserted = true;\n            return new Node(key);\n        }\n        if (key < node->val) {\n            node->left = insertRec(node->left, key, inserted);\n        } else if (key > node->val) {\n            node->right = insertRec(node->right, key, inserted);\n        } else {\n            return node; // Ignore duplicate\n        }\n        return rebalance(node);\n    }\n\n    Node* findMin(Node* node) const {\n        while (node && node->left) {\n            node = node->left;\n        }\n        return node;\n    }\n\n    Node* removeRec(Node* node, int key, bool& removed) {\n        if (!node) return nullptr;\n        if (key < node->val) {\n            node->left = removeRec(node->left, key, removed);\n        } else if (key > node->val) {\n            node->right = removeRec(node->right, key, removed);\n        } else {\n            removed = true;\n            if (!node->left || !node->right) {\n                Node* child = node->left ? node->left : node->right;\n                delete node;\n                return child;\n            }\n            Node* succ = findMin(node->right);\n            node->val = succ->val;\n            bool dummy = false;\n            node->right = removeRec(node->right, succ->val, dummy);\n        }\n        return rebalance(node);\n    }\n\n    // Returns height if balanced, or -1 if any subtree violates |lh - rh| <= 1\n    int checkBalancedRec(Node* node) const {\n        if (!node) return 0;\n        int lh = checkBalancedRec(node->left);\n        if (lh == -1) return -1;\n        int rh = checkBalancedRec(node->right);\n        if (rh == -1) return -1;\n        if (std::abs(lh - rh) > 1) return -1;\n        return 1 + std::max(lh, rh);\n    }\n\n    void inorderRec(Node* node, std::vector<int>& out) const {\n        if (!node) return;\n        inorderRec(node->left, out);\n        out.push_back(node->val);\n        inorderRec(node->right, out);\n    }\n\n    static void destroyRec(Node* node) {\n        if (!node) return;\n        destroyRec(node->left);\n        destroyRec(node->right);\n        delete node;\n    }\n\npublic:\n    BalancedBST() : root(nullptr) {}\n    BalancedBST(const BalancedBST&) = delete;\n    BalancedBST& operator=(const BalancedBST&) = delete;\n\n    ~BalancedBST() {\n        destroyRec(root);\n    }\n\n    // Create optimal height-balanced BST from a sorted array in O(n)\n    void createFromSorted(const std::vector<int>& sorted) {\n        destroyRec(root);\n        std::vector<int> uniqueSorted;\n        for (size_t i = 0; i < sorted.size(); ++i) {\n            if (uniqueSorted.empty() || uniqueSorted.back() != sorted[i]) {\n                uniqueSorted.push_back(sorted[i]);\n            }\n        }\n        root = buildSortedRec(uniqueSorted, 0, static_cast<int>(uniqueSorted.size()) - 1);\n    }\n\n    bool insert(int key) {\n        bool inserted = false;\n        root = insertRec(root, key, inserted);\n        return inserted;\n    }\n\n    bool search(int key) const {\n        Node* curr = root;\n        while (curr) {\n            if (key == curr->val) return true;\n            curr = (key < curr->val) ? curr->left : curr->right;\n        }\n        return false;\n    }\n\n    bool update(int oldKey, int newKey) {\n        if (oldKey == newKey) return search(oldKey);\n        if (!search(oldKey) || search(newKey)) return false;\n        remove(oldKey);\n        insert(newKey);\n        return true;\n    }\n\n    bool remove(int key) {\n        bool removed = false;\n        root = removeRec(root, key, removed);\n        return removed;\n    }\n\n    bool isBalanced() const {\n        return checkBalancedRec(root) != -1;\n    }\n\n    int height() const {\n        return nodeHeight(root);\n    }\n\n    void display() const {\n        if (!root) {\n            std::cout << \"[empty] height=0 balanced=true\\n\";\n            return;\n        }\n        std::vector<int> inorder;\n        inorderRec(root, inorder);\n        std::cout << \"Inorder: \";\n        for (size_t i = 0; i < inorder.size(); ++i) {\n            if (i > 0) std::cout << \" \";\n            std::cout << inorder[i];\n        }\n        std::cout << \" | height=\" << height()\n                  << \" | balanced=\" << (isBalanced() ? \"true\" : \"false\") << \"\\n\";\n\n        std::cout << \"Level-order: \";\n        std::queue<Node*> q;\n        q.push(root);\n        bool first = true;\n        while (!q.empty()) {\n            Node* curr = q.front();\n            q.pop();\n            if (!first) std::cout << \" \";\n            first = false;\n            std::cout << curr->val << \"(h\" << curr->height << \",bf\" << balanceFactor(curr) << \")\";\n            if (curr->left) q.push(curr->left);\n            if (curr->right) q.push(curr->right);\n        }\n        std::cout << \"\\n\";\n    }\n};\n\nint main() {\n    BalancedBST tree;\n    std::cout << \"=== 1. Empty ===\\n\";\n    tree.display();\n\n    std::cout << \"\\n=== 2. Build from Sorted [10,20,30,40,50] ===\\n\";\n    tree.createFromSorted({10, 20, 30, 40, 50});\n    tree.display();\n\n    std::cout << \"\\n=== 3. Read / Search ===\\n\";\n    std::cout << \"Search 30: \" << (tree.search(30) ? \"Found\" : \"Not Found\") << \"\\n\";\n    std::cout << \"Search 99: \" << (tree.search(99) ? \"Found\" : \"Not Found\") << \"\\n\";\n\n    std::cout << \"\\n=== 4. Update 30 -> 35 ===\\n\";\n    std::cout << \"Update 30->35: \" << (tree.update(30, 35) ? \"OK\" : \"Failed\") << \"\\n\";\n    tree.display();\n\n    std::cout << \"\\n=== 5. Delete 20 ===\\n\";\n    std::cout << \"Delete 20: \" << (tree.remove(20) ? \"OK\" : \"Not Found\") << \"\\n\";\n    tree.display();\n\n    std::cout << \"\\n=== 6. Sequential Inserts (60,70,80) Stay Balanced ===\\n\";\n    tree.insert(60);\n    tree.insert(70);\n    tree.insert(80);\n    tree.display();\n\n    std::cout << \"\\n=== 7. Edge Case: Delete Missing & Duplicate Insert ===\\n\";\n    std::cout << \"Insert duplicate 40: \" << (tree.insert(40) ? \"Inserted\" : \"Ignored\") << \"\\n\";\n    std::cout << \"Delete missing 999: \" << (tree.remove(999) ? \"OK\" : \"Not Found\") << \"\\n\";\n    return 0;\n}\n",
-    "scratchOutput": "=== 1. Empty ===\n[empty] height=0 balanced=true\n\n=== 2. Build from Sorted [10,20,30,40,50] ===\nInorder: 10 20 30 40 50 | height=3 | balanced=true\nLevel-order: 30(h3,bf0) 10(h2,bf-1) 40(h2,bf-1) 20(h1,bf0) 50(h1,bf0)\n\n=== 3. Read / Search ===\nSearch 30: Found\nSearch 99: Not Found\n\n=== 4. Update 30 -> 35 ===\nUpdate 30->35: OK\nInorder: 10 20 35 40 50 | height=3 | balanced=true\nLevel-order: 40(h3,bf1) 20(h2,bf0) 50(h1,bf0) 10(h1,bf0) 35(h1,bf0)\n\n=== 5. Delete 20 ===\nDelete 20: OK\nInorder: 10 35 40 50 | height=3 | balanced=true\nLevel-order: 40(h3,bf1) 35(h2,bf1) 50(h1,bf0) 10(h1,bf0)\n\n=== 6. Sequential Inserts (60,70,80) Stay Balanced ===\nInorder: 10 35 40 50 60 70 80 | height=4 | balanced=true\nLevel-order: 40(h4,bf-1) 35(h2,bf1) 60(h3,bf-1) 10(h1,bf0) 50(h1,bf0) 70(h2,bf-1) 80(h1,bf0)\n\n=== 7. Edge Case: Delete Missing & Duplicate Insert ===\nInsert duplicate 40: Ignored\nDelete missing 999: Not Found",
+    "scratchCode": "#include <iostream>\n#include <cstdlib>\nusing namespace std;\n\nstruct Node {\n    int data;\n    Node* left;\n    Node* right;\n};\n\nNode* newNode(int val) {\n    Node* temp = new Node;\n    temp->data = val;\n    temp->left = nullptr;\n    temp->right = nullptr;\n    return temp;\n}\n\nint height(Node* root) {\n    if (root == nullptr) return 0;\n    int lh = height(root->left);\n    int rh = height(root->right);\n    return 1 + (lh > rh ? lh : rh);\n}\n\nbool isBalanced(Node* root) {\n    if (root == nullptr) return true;\n    int lh = height(root->left);\n    int rh = height(root->right);\n    if (abs(lh - rh) > 1) return false;\n    return isBalanced(root->left) && isBalanced(root->right);\n}\n\nNode* buildBalanced(int arr[], int start, int end) {\n    if (start > end) return nullptr;\n    int mid = (start + end) / 2;\n    Node* root = newNode(arr[mid]);\n    root->left = buildBalanced(arr, start, mid - 1);\n    root->right = buildBalanced(arr, mid + 1, end);\n    return root;\n}\n\nvoid inorder(Node* root) {\n    if (root == nullptr) return;\n    inorder(root->left);\n    cout << root->data << \" \";\n    inorder(root->right);\n}\n\nvoid storeInorder(Node* root, int arr[], int &idx) {\n    if (root == nullptr) return;\n    storeInorder(root->left, arr, idx);\n    arr[idx++] = root->data;\n    storeInorder(root->right, arr, idx);\n}\n\nNode* rebalance(Node* root) {\n    int arr[100];\n    int n = 0;\n    storeInorder(root, arr, n);\n    return buildBalanced(arr, 0, n - 1);\n}\n\nbool search(Node* root, int val) {\n    if (root == nullptr) return false;\n    if (root->data == val) return true;\n    if (val < root->data) return search(root->left, val);\n    return search(root->right, val);\n}\n\nNode* insertNode(Node* root, int val) {\n    if (root == nullptr) return newNode(val);\n    if (val < root->data) root->left = insertNode(root->left, val);\n    else if (val > root->data) root->right = insertNode(root->right, val);\n    return root;\n}\n\nNode* minNode(Node* root) {\n    while (root->left != nullptr) root = root->left;\n    return root;\n}\n\nNode* deleteNode(Node* root, int val) {\n    if (root == nullptr) return nullptr;\n    if (val < root->data) {\n        root->left = deleteNode(root->left, val);\n    } else if (val > root->data) {\n        root->right = deleteNode(root->right, val);\n    } else {\n        if (root->left == nullptr) {\n            Node* temp = root->right;\n            delete root;\n            return temp;\n        }\n        if (root->right == nullptr) {\n            Node* temp = root->left;\n            delete root;\n            return temp;\n        }\n        Node* temp = minNode(root->right);\n        root->data = temp->data;\n        root->right = deleteNode(root->right, temp->data);\n    }\n    return root;\n}\n\nvoid show(Node* root, string label) {\n    cout << label << \": \";\n    inorder(root);\n    cout << \"| height=\" << height(root)\n         << \" | balanced=\" << (isBalanced(root) ? \"Yes\" : \"No\") << endl;\n}\n\nint main() {\n    int arr[] = {10, 20, 30, 40, 50};\n    int n = 5;\n    Node* root = buildBalanced(arr, 0, n - 1);\n    show(root, \"1. Build\");\n\n    cout << \"2. Search 30: \" << (search(root, 30) ? \"Found\" : \"Not Found\") << endl;\n\n    root = insertNode(root, 60);\n    root = insertNode(root, 70);\n    show(root, \"3. After insert 60,70\");\n\n    root = rebalance(root);\n    show(root, \"4. After rebalance\");\n\n    // Update 30 -> 35\n    root = deleteNode(root, 30);\n    root = insertNode(root, 35);\n    root = rebalance(root);\n    show(root, \"5. Update 30->35\");\n\n    // Delete 20\n    root = deleteNode(root, 20);\n    root = rebalance(root);\n    show(root, \"6. Delete 20\");\n    return 0;\n}\n",
+    "scratchOutput": "1. Build: 10 20 30 40 50 | height=3 | balanced=Yes\n2. Search 30: Found\n3. After insert 60,70: 10 20 30 40 50 60 70 | height=5 | balanced=No\n4. After rebalance: 10 20 30 40 50 60 70 | height=3 | balanced=Yes\n5. Update 30->35: 10 20 35 40 50 60 70 | height=3 | balanced=Yes\n6. Delete 20: 10 35 40 50 60 70 | height=3 | balanced=Yes\n",
     "codeSections": [
       {
-        "title": "Node & Height/Balance Helpers",
-        "explanation": "`Node` caches `height` so `balanceFactor()` executes in `O(1)` time without descending subtrees."
+        "title": "Node & Balance Check",
+        "explanation": "`height()` computes subtree height recursively, and `isBalanced()` checks that `abs(lh - rh) <= 1` at every node."
       },
       {
-        "title": "Rotations & rebalance()",
-        "explanation": "`rotateLeft` and `rotateRight` perform `O(1)` pointer rewirings and refresh heights bottom-up (child first, new root second). `rebalance()` dispatches all 4 cases: LL, LR, RR, RL."
+        "title": "buildBalanced()",
+        "explanation": "Picks the middle element of a sorted array as root and builds left and right subtrees recursively so height stays minimal."
       },
       {
-        "title": "createFromSorted()",
-        "explanation": "Clears old nodes, deduplicates sorted input, and recursively builds a minimum-height BST in `O(n)`."
+        "title": "rebalance()",
+        "explanation": "Collects values in sorted order via `storeInorder()` into an array, then calls `buildBalanced()` to restore balance."
       },
       {
-        "title": "O(n) Bottom-Up isBalanced()",
-        "explanation": "`checkBalancedRec()` returns subtree height when valid or propagates `-1` as soon as `|lh - rh| > 1` is detected."
-      },
-      {
-        "title": "Balance-Preserving CRUD & Destructor",
-        "explanation": "`insert`, `remove`, and `update` preserve both BST ordering and height balance, while `~BalancedBST()` frees every heap node in postorder."
+        "title": "Simple BST CRUD",
+        "explanation": "`search()`, `insertNode()`, and `deleteNode()` handle lookup, insertion, and deletion (using inorder successor for two-child nodes)."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::set<int> (Red-Black Tree)",
     "stlNote": "C++17 does not expose raw AVL rotations, but `std::set` and `std::map` are required by the standard to guarantee `O(log n)` lookup, insertion, and deletion—implemented in all major standard libraries as self-balancing Red-Black Trees.",
-    "stlCode": "#include <iostream>\n#include <set>\n\nvoid printSet(const char* label, const std::set<int>& s) {\n    std::cout << label << \": \";\n    if (s.empty()) {\n        std::cout << \"[empty]\\n\";\n        return;\n    }\n    bool first = true;\n    for (int x : s) {\n        if (!first) std::cout << \" \";\n        first = false;\n        std::cout << x;\n    }\n    std::cout << \" (size=\" << s.size() << \")\\n\";\n}\n\nint main() {\n    // std::set is guaranteed by C++17 to be a self-balancing BST (Red-Black Tree)\n    std::set<int> s;\n    printSet(\"1. Empty\", s);\n\n    // Create / Insert sorted sequence (remains O(log n) height)\n    for (int v : {10, 20, 30, 40, 50}) {\n        s.insert(v);\n    }\n    printSet(\"2. After insert 10..50\", s);\n\n    // Read / Search\n    auto it = s.find(30);\n    std::cout << \"3. Search 30: \" << (it != s.end() ? \"Found\" : \"Not Found\") << \"\\n\";\n    std::cout << \"   Lower bound of 25: \" << *s.lower_bound(25) << \"\\n\";\n\n    // Update 30 -> 35 (keys are immutable in std::set: erase then insert)\n    if (it != s.end()) {\n        s.erase(it);\n        s.insert(35);\n    }\n    printSet(\"4. After update 30->35\", s);\n\n    // Delete 20\n    size_t erased = s.erase(20);\n    std::cout << \"5. Erased count for 20: \" << erased << \"\\n\";\n    printSet(\"6. Final state\", s);\n    return 0;\n}\n",
-    "stlOutput": "1. Empty: [empty]\n2. After insert 10..50: 10 20 30 40 50 (size=5)\n3. Search 30: Found\n   Lower bound of 25: 30\n4. After update 30->35: 10 20 35 40 50 (size=5)\n5. Erased count for 20: 1\n6. Final state: 10 35 40 50 (size=4)",
+    "stlCode": "#include <iostream>\n#include <set>\nusing namespace std;\n\nvoid printSet(string label, set<int> s) {\n    cout << label << \": \";\n    for (int x : s) cout << x << \" \";\n    cout << \"(size=\" << s.size() << \")\" << endl;\n}\n\nint main() {\n    set<int> s;\n    int arr[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; i++) {\n        s.insert(arr[i]);\n    }\n    printSet(\"1. Build\", s);\n\n    cout << \"2. Search 30: \" << (s.count(30) ? \"Found\" : \"Not Found\") << endl;\n    cout << \"   Lower bound of 25: \" << *s.lower_bound(25) << endl;\n\n    // Update 30 -> 35 (erase old key, insert new key)\n    s.erase(30);\n    s.insert(35);\n    printSet(\"3. Update 30->35\", s);\n\n    // Delete 20\n    s.erase(20);\n    printSet(\"4. Delete 20\", s);\n    return 0;\n}\n",
+    "stlOutput": "1. Build: 10 20 30 40 50 (size=5)\n2. Search 30: Found\n   Lower bound of 25: 30\n3. Update 30->35: 10 20 35 40 50 (size=5)\n4. Delete 20: 10 35 40 50 (size=4)\n",
     "stlHighlights": [
       {
         "aspect": "Guaranteed Balance",
@@ -186,7 +182,111 @@ window.DSA_REGISTER_DS({
         "aspect": "Ordered Bounds",
         "detail": "`lower_bound(k)` and `upper_bound(k)` run in `O(log n)` time."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Build a height-balanced binary search tree from sorted values, verify its height and balance factor, and perform search, insert, update, delete, and rebalancing.",
+      "approach": [
+        "Store each node in a simple `struct Node` with `data`, `left`, and `right` pointers.",
+        "Write `buildBalanced(arr, start, end)` to recursively place the middle element at the root.",
+        "Write `height()` and `isBalanced()` to confirm every node has `|lh - rh| <= 1`.",
+        "Perform BST `search()`, `insertNode()`, and `deleteNode()`, and call `rebalance()` (inorder array + `buildBalanced`) after changes to keep the tree balanced."
+      ],
+      "explanation": [
+        {
+          "line": "int mid = (start + end) / 2;",
+          "note": "Choosing the midpoint splits nodes evenly between left and right subtrees."
+        },
+        {
+          "line": "if (abs(lh - rh) > 1) return false;",
+          "note": "A tree is height-balanced only when left and right subtree heights differ by at most 1 at every node."
+        },
+        {
+          "line": "arr[idx++] = root->data;",
+          "note": "Inorder traversal of a BST outputs all keys in sorted order, ready for rebuilding."
+        },
+        {
+          "line": "Node* temp = minNode(root->right);",
+          "note": "When deleting a node with two children, replace it with the smallest value in its right subtree."
+        },
+        {
+          "line": "root = rebalance(root);",
+          "note": "Rebuilds the BST from its sorted inorder array so height drops back to `O(log n)`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Build {10,20,30,40,50}",
+          "detail": "Mid is `30` (root); left gets `10,20`, right gets `40,50`. Height = `3`, balanced = `Yes`."
+        },
+        {
+          "step": "Search 30",
+          "detail": "Matches root immediately -> `Found`."
+        },
+        {
+          "step": "Insert 60, 70",
+          "detail": "Both attach down the right side (`40->50->60->70`). Height becomes `5`, balanced = `No`."
+        },
+        {
+          "step": "Rebalance",
+          "detail": "Inorder array `{10,20,30,40,50,60,70}` rebuilds with root `40`. Height = `3`, balanced = `Yes`."
+        },
+        {
+          "step": "Update 30->35",
+          "detail": "Deletes `30`, inserts `35`, rebalances -> `{10,20,35,40,50,60,70}`, height = `3`."
+        },
+        {
+          "step": "Delete 20",
+          "detail": "Deletes `20` and rebalances -> `{10,35,40,50,60,70}`, height = `3`, balanced = `Yes`."
+        }
+      ],
+      "timeComplexity": "`buildBalanced` and `rebalance` take **O(n)** time. On a balanced tree, `search`, `insertNode`, and `deleteNode` take **O(log n)** time. `height` and `isBalanced` check all nodes in **O(n)** (or **O(n^2)** in worst case for naive recursive `isBalanced`)."
+    },
+    "stlGuide": {
+      "problem": "Use C++ STL's self-balancing Red-Black Tree (`std::set<int>`) to keep keys sorted and perform search, lower bound, update, and delete in `O(log n)` time.",
+      "approach": [
+        "Declare `set<int> s;` which internally maintains a balanced binary search tree.",
+        "Insert elements with `s.insert(x)` and check presence with `s.count(30)`.",
+        "Find the first element `>= 25` using `s.lower_bound(25)`.",
+        "Update a key by calling `erase()` on the old value and `insert()` on the new value."
+      ],
+      "explanation": [
+        {
+          "line": "set<int> s;",
+          "note": "C++ guarantees `std::set` stays balanced automatically (implemented as a Red-Black Tree)."
+        },
+        {
+          "line": "for (int x : s) cout << x << \" \";",
+          "note": "Iterating a `set` always visits keys in sorted ascending order."
+        },
+        {
+          "line": "s.lower_bound(25)",
+          "note": "Returns an iterator to the smallest key `>= 25`, which is `30`."
+        },
+        {
+          "line": "s.erase(30); s.insert(35);",
+          "note": "Keys in a `set` cannot be edited directly because changing them could break tree order."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Insert 10..50",
+          "detail": "`s = {10, 20, 30, 40, 50}`, size = `5`."
+        },
+        {
+          "step": "Search & Lower Bound",
+          "detail": "`count(30)` -> `Found`, `lower_bound(25)` -> `30`."
+        },
+        {
+          "step": "Update 30->35",
+          "detail": "Erases `30`, inserts `35` -> `{10, 20, 35, 40, 50}`."
+        },
+        {
+          "step": "Delete 20",
+          "detail": "Erases `20` -> `{10, 35, 40, 50}`, size = `4`."
+        }
+      ],
+      "timeComplexity": "`insert`, `erase`, `count`, and `lower_bound` all run in **O(log n)** time. Printing all elements takes **O(n)** time."
+    }
   },
   "complexity": {
     "rows": [

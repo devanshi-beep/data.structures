@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **bidirectional iterators** (`begin`/`end`, `rbegin`/`rend`) yielding `std::pair<const Key, T>` sorted by key. Insertion never invalidates iterators; erasure invalidates only the iterator to the erased entry.",
   "traversal": "Supports range-based `for (const auto& kv : m)` (access `kv.first` and `kv.second`), forward iterators, and reverse iterators (`rbegin`/`rend`). Note: GCC 6.3 does not support C++17 structured bindings `auto [k, v]`, so use `kv.first` / `kv.second` for maximum portability.",
-  "code": "#include <iostream>\n#include <map>\n#include <string>\n\nvoid printMap(const std::map<std::string, int>& m, const char* label) {\n    std::cout << label << \" (size=\" << m.size() << \"): {\";\n    bool first = true;\n    for (const auto& kv : m) {\n        if (!first) std::cout << \", \";\n        first = false;\n        std::cout << kv.first << \":\" << kv.second;\n    }\n    std::cout << \"}\\n\";\n}\n\nint main() {\n    // Declaration and initialization (always sorted by key)\n    std::map<std::string, int> scores = {\n        {\"charlie\", 88},\n        {\"alice\", 95}\n    };\n    printMap(scores, \"Init\");\n\n    // CREATE\n    scores[\"bob\"] = 91;\n    scores.insert(std::make_pair(\"diana\", 84));\n    scores.emplace(\"eve\", 97);\n    auto res = scores.insert(std::make_pair(\"alice\", 50)); // ignored, key exists\n    std::cout << \"Duplicate insert alice ok=\" << (res.second ? \"true\" : \"false\") << \"\\n\";\n    printMap(scores, \"After create\");\n\n    // READ & SEARCH (safe: find / at, avoid [] for pure reads)\n    auto it = scores.find(\"bob\");\n    if (it != scores.end()) {\n        std::cout << \"find(bob)=\" << it->second << \", at(alice)=\" << scores.at(\"alice\") << \"\\n\";\n    }\n    std::cout << \"count(frank)=\" << scores.count(\"frank\") << \"\\n\";\n\n    // Ordered bounds\n    auto lb = scores.lower_bound(\"c\"); // first key >= \"c\"\n    if (lb != scores.end()) {\n        std::cout << \"lower_bound('c') -> \" << lb->first << \":\" << lb->second << \"\\n\";\n    }\n    std::cout << \"First=\" << scores.begin()->first << \", Last=\" << scores.rbegin()->first << \"\\n\";\n\n    // UPDATE\n    scores[\"bob\"] = 93;\n    scores.at(\"diana\") = 89;\n    if (it != scores.end()) it->second += 1; // 93 -> 94 via stable iterator\n    printMap(scores, \"After update\");\n\n    // DELETE\n    scores.erase(\"diana\");\n    for (auto cur = scores.begin(); cur != scores.end(); ) {\n        if (cur->second < 90) {\n            cur = scores.erase(cur);\n        } else {\n            ++cur;\n        }\n    }\n    printMap(scores, \"After delete (<90)\");\n\n    // Classic interview demo: ordered interval / frequency map\n    std::map<int, int> freq;\n    int arr[] = {3, 1, 2, 1, 3, 3};\n    for (int x : arr) freq[x]++;\n    std::cout << \"Sorted frequencies: \";\n    for (const auto& kv : freq) {\n        std::cout << kv.first << \"->\" << kv.second << \" \";\n    }\n    std::cout << \"\\n\";\n\n    return 0;\n}\n",
-  "output": "Init (size=2): {alice:95, charlie:88}\nDuplicate insert alice ok=false\nAfter create (size=5): {alice:95, bob:91, charlie:88, diana:84, eve:97}\nfind(bob)=91, at(alice)=95\ncount(frank)=0\nlower_bound('c') -> charlie:88\nFirst=alice, Last=eve\nAfter update (size=5): {alice:95, bob:94, charlie:88, diana:89, eve:97}\nAfter delete (<90) (size=3): {alice:95, bob:94, eve:97}\nSorted frequencies: 1->2 2->1 3->3",
+  "code": "#include <iostream>\n#include <map>\n#include <string>\nusing namespace std;\n\nint main() {\n    // 1. Declare a sorted key-value map\n    map<string, int> m;\n\n    // 2. Create (insert key-value pairs)\n    m[\"banana\"] = 5;\n    m[\"apple\"] = 3;\n    m.insert(make_pair(\"cherry\", 2));\n\n    // 3. Read and search\n    cout << \"apple: \" << m[\"apple\"] << \", count(date): \" << m.count(\"date\") << \"\\n\";\n    auto it = m.find(\"banana\");\n    if (it != m.end()) {\n        cout << \"Found banana -> \" << it->second << \"\\n\";\n    }\n\n    // 4. Update value for existing key\n    m[\"apple\"] = 10;\n\n    // 5. Delete by key\n    m.erase(\"cherry\");\n\n    // 6. Traverse (sorted by key)\n    cout << \"Map: \";\n    for (auto p : m) {\n        cout << p.first << \":\" << p.second << \" \";\n    }\n    cout << \"\\n\";\n\n    return 0;\n}\n",
+  "output": "apple: 3, count(date): 0\nFound banana -> 5\nMap: apple:10 banana:5 ",
+  "codeGuide": {
+    "problem": "Demonstrate sorted key-value creation, safe lookup, update, delete, and traversal using `std::map`.",
+    "approach": [
+      "Insert `banana`, `apple`, and `cherry` counts into `map<string, int>`.",
+      "Look up `apple` directly, check `count(\"date\")`, and search safely for `banana` with `find`.",
+      "Update `apple` to `10`, erase `cherry`, and print all pairs in key-sorted order."
+    ],
+    "explanation": [
+      {
+        "line": "m[\"banana\"] = 5; m.insert(make_pair(\"cherry\", 2));",
+        "note": "`[]` inserts or overwrites; `insert` adds only if the key is missing."
+      },
+      {
+        "line": "auto it = m.find(\"banana\");",
+        "note": "Safely looks up a key without accidentally creating a default entry."
+      },
+      {
+        "line": "m[\"apple\"] = 10;",
+        "note": "Overwrites the value stored for key `\"apple\"`."
+      },
+      {
+        "line": "m.erase(\"cherry\");",
+        "note": "Removes the entry with key `\"cherry\"`."
+      },
+      {
+        "line": "for (auto p : m)",
+        "note": "Iterates pairs in alphabetical (sorted) key order using `p.first` and `p.second`."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`{apple:3, banana:5, cherry:2}` (sorted by key)."
+      },
+      {
+        "step": "2. Read & Search",
+        "detail": "`apple=3`, `count(date)=0`, `banana->5`."
+      },
+      {
+        "step": "3. Update & Delete",
+        "detail": "`apple` becomes `10`, `cherry` removed -> `{apple:10, banana:5}`."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "Prints `apple:10 banana:5`."
+      }
+    ],
+    "timeComplexity": "`insert`, `[]`, `find`, `count`, and `erase` are all **O(log N)**."
+  },
   "methods": [
     {
       "name": "operator[](key)",

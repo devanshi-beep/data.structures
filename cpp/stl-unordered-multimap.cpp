@@ -3,62 +3,33 @@
 #include <string>
 #include <vector>
 #include <algorithm>
-
-void printSorted(const std::unordered_multimap<std::string, int>& umm, const char* label) {
-    std::vector<std::pair<std::string, int>> items(umm.begin(), umm.end());
-    std::sort(items.begin(), items.end());
-    std::cout << label << " (size=" << items.size() << "): {";
-    for (std::size_t i = 0; i < items.size(); ++i) {
-        if (i > 0) std::cout << ", ";
-        std::cout << items[i].first << "->" << items[i].second;
-    }
-    std::cout << "}\n";
-}
+using namespace std;
 
 int main() {
-    // Declaration and initialization (duplicate keys allowed, unordered)
-    std::unordered_multimap<std::string, int> events = {
-        {"login", 10},
-        {"click", 12},
-        {"login", 25}
-    };
-    printSorted(events, "Init (sorted display)");
+    // 1. Declare a hash multimap (duplicate keys allowed)
+    unordered_multimap<string, int> umm;
 
-    // CREATE (no [] or at(); insert returns iterator)
-    events.emplace("click", 30);
-    auto itLogout = events.insert(std::make_pair("logout", 40));
-    events.insert(std::make_pair("login", 50));
-    printSorted(events, "After create");
+    // 2. Create (insert duplicate keys)
+    umm.insert(make_pair("a", 1));
+    umm.insert(make_pair("b", 2));
+    umm.insert(make_pair("a", 3));
 
-    // READ all values for 'login' using equal_range (sort for deterministic display)
-    auto range = events.equal_range("login");
-    std::vector<int> loginTimes;
-    for (auto it = range.first; it != range.second; ++it) {
-        loginTimes.push_back(it->second);
-    }
-    std::sort(loginTimes.begin(), loginTimes.end());
-    std::cout << "count(login)=" << events.count("login") << ", times: ";
-    for (int t : loginTimes) std::cout << t << " ";
-    std::cout << "\n";
+    // 3. Read and search
+    cout << "count(a): " << umm.count("a") << ", Size: " << umm.size() << "\n";
+    auto it = umm.find("b");
+    if (it != umm.end()) cout << "Found b -> " << it->second << "\n";
 
-    // UPDATE value through iterator
-    itLogout->second = 42;
-    std::cout << "Updated logout -> " << itLogout->second << "\n";
+    // 4. Update value via iterator (no [] operator)
+    if (it != umm.end()) it->second = 20;
 
-    // DELETE ONE specific (key, value) pair: click->12
-    auto cRange = events.equal_range("click");
-    for (auto it = cRange.first; it != cRange.second; ++it) {
-        if (it->second == 12) {
-            events.erase(it);
-            break;
-        }
-    }
-    printSorted(events, "After deleting click->12");
+    // 5. Delete ALL entries for "a" (erase(it) removes one)
+    umm.erase("a");
 
-    // DELETE ALL entries for 'login'
-    std::size_t removed = events.erase("login");
-    std::cout << "erase('login') removed " << removed << " entries\n";
-    printSorted(events, "After erase('login')");
-
+    // 6. Traverse (sort pairs for deterministic output)
+    vector<pair<string, int>> items(umm.begin(), umm.end());
+    sort(items.begin(), items.end());
+    cout << "Unordered multimap (sorted): ";
+    for (auto p : items) cout << p.first << ":" << p.second << " ";
+    cout << "\n";
     return 0;
 }

@@ -2,43 +2,31 @@
 #include <unordered_set>
 #include <vector>
 #include <algorithm>
+using namespace std;
 
-void printSorted(const std::unordered_set<int>& s, const char* label) {
-    std::vector<int> v(s.begin(), s.end());
-    std::sort(v.begin(), v.end());
-    std::cout << label << "{ ";
-    for (size_t i = 0; i < v.size(); ++i) {
-        std::cout << v[i];
-        if (i + 1 < v.size()) std::cout << ", ";
-    }
-    std::cout << " }\n";
+void printSorted(const unordered_set<int>& s) {
+    vector<int> v(s.begin(), s.end());
+    sort(v.begin(), v.end());
+    cout << "{ ";
+    for (int x : v) cout << x << " ";
+    cout << "}\n";
 }
 
 int main() {
-    std::unordered_set<int> s;
-
-    // CREATE
+    unordered_set<int> s;
     s.insert(10);
     s.insert(20);
-    s.insert(30);
-    s.insert(40);
-    s.insert(50);
-    auto dup = s.insert(30);
-    std::cout << "insert(30) again inserted? " << (dup.second ? "YES" : "NO") << "\n";
-    printSorted(s, "After CREATE: ");
+    s.insert(35);
+    auto res = s.insert(20);
+    cout << "insert(20) again? " << (res.second ? "Yes" : "No") << "\n";
+    printSorted(s);
 
-    // READ
-    std::cout << "count(30): " << s.count(30) << ", found(99): "
-              << (s.find(99) != s.end() ? "YES" : "NO") << "\n";
+    cout << "contains(35): " << (s.count(35) ? "Yes" : "No") << "\n";
+    cout << "contains(99): " << (s.find(99) != s.end() ? "Yes" : "No") << "\n";
 
-    // UPDATE (erase + insert)
-    if (s.erase(30) > 0) s.insert(35);
-    printSorted(s, "After UPDATE (30->35): ");
-
-    // DELETE
-    s.erase(20);
-    printSorted(s, "After DELETE (20): ");
-    std::cout << "size=" << s.size() << ", buckets=" << s.bucket_count()
-              << ", load=" << s.load_factor() << "\n";
+    if (s.erase(35)) s.insert(37);
+    s.erase(10);
+    printSorted(s);
+    cout << "size=" << s.size() << ", buckets=" << s.bucket_count() << "\n";
     return 0;
 }

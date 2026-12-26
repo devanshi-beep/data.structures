@@ -1,44 +1,25 @@
-#include <algorithm>
 #include <iostream>
 #include <vector>
+#include <algorithm>
+using namespace std;
 
 int main() {
-    std::vector<int> v;
-    v.reserve(4);
+    vector<int> v = {10, 20, 30, 40, 50};
+    cout << "front=" << v.front() << ", back=" << v.back()
+         << ", size=" << v.size() << ", cap=" << v.capacity() << "\n";
 
-    // Insert 10, 20, 30, 40, 50 (emplace_back constructs in place)
-    v.emplace_back(10);
-    v.emplace_back(20);
-    v.emplace_back(30);
-    v.emplace_back(40);
-    v.emplace_back(50);
+    v.push_back(60);
+    v.pop_back();
 
-    auto display = [&](const char* label) {
-        std::cout << label << " [";
-        for (std::size_t i = 0; i < v.size(); ++i) {
-            if (i > 0) std::cout << ", ";
-            std::cout << v[i];
-        }
-        std::cout << "] (size=" << v.size() << ", cap=" << v.capacity() << ")\n";
-    };
+    replace(v.begin(), v.end(), 30, 35);
+    cout << "After replace 30->35: ";
+    for (int x : v) cout << x << " ";
+    cout << "\n";
 
-    display("After Insert");
-
-    // Read & Search
-    std::cout << "Read index 2: " << v.at(2) << " (front=" << v.front() << ", back=" << v.back() << ")\n";
-    auto it = std::find(v.begin(), v.end(), 40);
-    if (it != v.end()) {
-        std::cout << "Search 40: index " << (it - v.begin()) << "\n";
-    }
-
-    // Update 30 -> 35
-    std::replace(v.begin(), v.end(), 30, 35);
-    display("After Update 30->35");
-
-    // Delete 20 via Erase-Remove idiom
-    v.erase(std::remove(v.begin(), v.end(), 20), v.end());
-    v.shrink_to_fit();
-    display("Final");
+    v.erase(remove(v.begin(), v.end(), 20), v.end());
+    cout << "After remove 20: ";
+    for (int x : v) cout << x << " ";
+    cout << "\n";
 
     return 0;
 }

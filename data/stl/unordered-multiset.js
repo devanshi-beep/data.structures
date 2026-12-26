@@ -14,8 +14,57 @@ window.DSA_REGISTER_STL({
   },
   "iterators": "Provides **forward iterators** only (`begin`/`end`). Rehash invalidates iterators (but not pointers/references to elements); erasing invalidates only the iterator to the erased node.",
   "traversal": "Supports range-based `for (int x : ums)`, forward iterators, and duplicate-group iteration via `equal_range(k)`. Sort a temporary vector before printing if deterministic order is needed.",
-  "code": "#include <iostream>\n#include <unordered_set>\n#include <vector>\n#include <algorithm>\n\nvoid printSorted(const std::unordered_multiset<int>& ums, const char* label) {\n    std::vector<int> tmp(ums.begin(), ums.end());\n    std::sort(tmp.begin(), tmp.end());\n    std::cout << label << \" (size=\" << tmp.size() << \"): {\";\n    for (std::size_t i = 0; i < tmp.size(); ++i) {\n        if (i > 0) std::cout << \", \";\n        std::cout << tmp[i];\n    }\n    std::cout << \"}\\n\";\n}\n\nint main() {\n    // Declaration and initialization (allows duplicates, unordered)\n    std::unordered_multiset<int> ums = {20, 10, 20, 30, 20, 10};\n    printSorted(ums, \"Init (sorted display)\");\n\n    // CREATE (always succeeds, returns iterator)\n    ums.insert(20);\n    ums.emplace(40);\n    printSorted(ums, \"After create\");\n\n    // READ & SEARCH\n    std::cout << \"count(20)=\" << ums.count(20) << \", count(99)=\" << ums.count(99) << \"\\n\";\n    auto range = ums.equal_range(20);\n    std::cout << \"equal_range(20): \";\n    for (auto it = range.first; it != range.second; ++it) {\n        std::cout << *it << \" \";\n    }\n    std::cout << \"\\n\";\n\n    // DELETE ONE copy (find + erase iterator)\n    auto one = ums.find(20);\n    if (one != ums.end()) {\n        ums.erase(one);\n    }\n    std::cout << \"After single erase, count(20)=\" << ums.count(20) << \"\\n\";\n\n    // UPDATE one copy: 10 -> 15\n    auto ten = ums.find(10);\n    if (ten != ums.end()) {\n        ums.erase(ten);\n        ums.insert(15);\n    }\n    printSorted(ums, \"After update (one 10->15)\");\n\n    // DELETE ALL copies of 20\n    std::size_t removed = ums.erase(20);\n    std::cout << \"erase(20) removed ALL \" << removed << \" copies\\n\";\n    printSorted(ums, \"After erase(20)\");\n\n    return 0;\n}\n",
-  "output": "Init (sorted display) (size=6): {10, 10, 20, 20, 20, 30}\nAfter create (size=8): {10, 10, 20, 20, 20, 20, 30, 40}\ncount(20)=4, count(99)=0\nequal_range(20): 20 20 20 20 \nAfter single erase, count(20)=3\nAfter update (one 10->15) (size=7): {10, 15, 20, 20, 20, 30, 40}\nerase(20) removed ALL 3 copies\nAfter erase(20) (size=4): {10, 15, 30, 40}",
+  "code": "#include <iostream>\n#include <unordered_set>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    // 1. Declare a hash multiset (allows duplicates)\n    unordered_multiset<int> ums = {20, 10, 20, 30};\n\n    // 2. Create (insert duplicate)\n    ums.insert(20);\n\n    // 3. Read and search\n    cout << \"Size: \" << ums.size() << \", count(20): \" << ums.count(20) << \"\\n\";\n\n    // 4. Update value (erase iterator, insert new)\n    auto it = ums.find(10);\n    if (it != ums.end()) { ums.erase(it); ums.insert(15); }\n\n    // 5. Delete ONE copy of 20 (erase(20) deletes ALL 20s)\n    auto one20 = ums.find(20);\n    if (one20 != ums.end()) ums.erase(one20);\n\n    // 6. Traverse (sort first for deterministic output)\n    vector<int> sorted(ums.begin(), ums.end());\n    sort(sorted.begin(), sorted.end());\n    cout << \"Unordered multiset (sorted): \";\n    for (int x : sorted) cout << x << \" \";\n    cout << \"\\n\";\n    return 0;\n}\n",
+  "output": "Size: 5, count(20): 3\nUnordered multiset (sorted): 15 20 20 30 ",
+  "codeGuide": {
+    "problem": "Demonstrate duplicate-allowing hash storage, `count`, single-copy delete, update, and deterministic output with `std::unordered_multiset`.",
+    "approach": [
+      "Create `ums` with `{20, 10, 20, 30}` and insert another `20`.",
+      "Verify duplicates with `size()` and `count(20)`.",
+      "Replace `10` with `15`, delete one copy of `20`, then sort a copy to print deterministically."
+    ],
+    "explanation": [
+      {
+        "line": "unordered_multiset<int> ums = {20, 10, 20, 30};",
+        "note": "Hash-based multiset that keeps duplicate values."
+      },
+      {
+        "line": "ums.count(20)",
+        "note": "Counts all copies of `20` (`3`)."
+      },
+      {
+        "line": "ums.erase(it); ums.insert(15);",
+        "note": "Updates `10` to `15` by erasing its iterator and inserting `15`."
+      },
+      {
+        "line": "ums.erase(one20);",
+        "note": "Erases **one** `20`; `ums.erase(20)` would remove **every** `20`."
+      },
+      {
+        "line": "vector<int> sorted(ums.begin(), ums.end()); sort(...);",
+        "note": "Sorts a copy so the printed order never depends on hash buckets."
+      }
+    ],
+    "dryRun": [
+      {
+        "step": "1. Create",
+        "detail": "`{10, 20, 20, 20, 30}` (`size=5`, `count(20)=3`)."
+      },
+      {
+        "step": "2. Update",
+        "detail": "Replace `10` with `15` -> `{15, 20, 20, 20, 30}`."
+      },
+      {
+        "step": "3. Delete",
+        "detail": "Erase one `20` -> `{15, 20, 20, 30}`."
+      },
+      {
+        "step": "4. Traverse",
+        "detail": "Sorted output is `15 20 20 30`."
+      }
+    ],
+    "timeComplexity": "`insert`, `find`, and iterator `erase` are **average O(1)**. `count(x)` and value `erase(x)` are **average O(k)** for `k` matching elements."
+  },
   "methods": [
     {
       "name": "insert(k) / emplace(args...)",

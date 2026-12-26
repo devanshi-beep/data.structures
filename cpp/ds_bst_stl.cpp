@@ -1,29 +1,23 @@
 #include <iostream>
 #include <set>
+using namespace std;
 
-static void printSet(const char* label, const std::set<int>& s) {
-    std::cout << label << ": [";
-    std::size_t i = 0;
-    for (std::set<int>::const_iterator it = s.begin(); it != s.end(); ++it, ++i) {
-        if (i > 0) std::cout << ", ";
-        std::cout << *it;
-    }
-    std::cout << "]\n";
+void printSet(string label, set<int>& s) {
+    cout << label << ": ";
+    for (int x : s) cout << x << " ";
+    cout << "\n";
 }
 
 int main() {
-    // std::set is a self-balancing BST (Red-Black Tree in libstdc++)
-    std::set<int> bst = {30, 20, 40, 10, 50};
-    printSet("Initial std::set", bst);
+    set<int> bst = {30, 20, 40, 10, 50};
+    printSet("Initial set", bst);
 
-    // Search & ordered queries
-    std::cout << "Contains 30? " << (bst.find(30) != bst.end() ? "Yes" : "No") << "\n";
-    std::cout << "Min = " << *bst.begin() << ", Max = " << *bst.rbegin() << "\n";
-    std::set<int>::iterator lb = bst.lower_bound(25);
-    if (lb != bst.end()) std::cout << "lower_bound(25) = " << *lb << "\n";
+    cout << "Search 30: " << (bst.find(30) != bst.end() ? "Found" : "Not found") << "\n";
+    cout << "Min = " << *bst.begin() << ", Max = " << *bst.rbegin() << "\n";
+    cout << "lower_bound(25) = " << *bst.lower_bound(25) << "\n";
 
-    // Update 30 -> 35 (erase old key + insert new key)
-    if (bst.erase(30) > 0) bst.insert(35);
+    // Update 30 -> 35 (erase + insert)
+    if (bst.erase(30)) bst.insert(35);
     printSet("After update 30 -> 35", bst);
 
     // Delete 20

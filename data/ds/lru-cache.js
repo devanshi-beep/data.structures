@@ -132,31 +132,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <unordered_map>\n\nclass LRUCache {\nprivate:\n    struct Node {\n        int key;\n        int value;\n        Node* prev;\n        Node* next;\n        Node(int k, int v) : key(k), value(v), prev(nullptr), next(nullptr) {}\n    };\n\n    int capacity;\n    Node* head; // sentinel MRU end\n    Node* tail; // sentinel LRU end\n    std::unordered_map<int, Node*> map;\n\n    void addToFront(Node* node) {\n        node->next = head->next;\n        node->prev = head;\n        head->next->prev = node;\n        head->next = node;\n    }\n\n    void detach(Node* node) {\n        node->prev->next = node->next;\n        node->next->prev = node->prev;\n        node->prev = nullptr;\n        node->next = nullptr;\n    }\n\n    void moveToFront(Node* node) {\n        detach(node);\n        addToFront(node);\n    }\n\npublic:\n    explicit LRUCache(int cap)\n        : capacity(cap < 0 ? 0 : cap),\n          head(new Node(-1, -1)),\n          tail(new Node(-1, -1)) {\n        head->next = tail;\n        tail->prev = head;\n    }\n\n    ~LRUCache() {\n        Node* cur = head;\n        while (cur) {\n            Node* nxt = cur->next;\n            delete cur;\n            cur = nxt;\n        }\n    }\n\n    LRUCache(const LRUCache&) = delete;\n    LRUCache& operator=(const LRUCache&) = delete;\n\n    int size() const { return static_cast<int>(map.size()); }\n    bool empty() const { return map.empty(); }\n\n    // READ: O(1) lookup, marks entry as Most Recently Used\n    int get(int key) {\n        auto it = map.find(key);\n        if (it == map.end()) return -1;\n        Node* node = it->second;\n        moveToFront(node);\n        return node->value;\n    }\n\n    // READ (non-promoting check)\n    bool contains(int key) const {\n        return map.find(key) != map.end();\n    }\n\n    // CREATE / UPDATE: O(1) insert or update, evicts LRU if full\n    void put(int key, int value) {\n        if (capacity == 0) return;\n\n        auto it = map.find(key);\n        if (it != map.end()) {\n            Node* node = it->second;\n            node->value = value;\n            moveToFront(node);\n            return;\n        }\n\n        if (static_cast<int>(map.size()) == capacity) {\n            Node* lru = tail->prev;\n            detach(lru);\n            map.erase(lru->key);\n            delete lru;\n        }\n\n        Node* node = new Node(key, value);\n        addToFront(node);\n        map[key] = node;\n    }\n\n    // DELETE: explicit O(1) removal\n    bool erase(int key) {\n        auto it = map.find(key);\n        if (it == map.end()) return false;\n        Node* node = it->second;\n        detach(node);\n        map.erase(it);\n        delete node;\n        return true;\n    }\n\n    void display() const {\n        std::cout << \"LRU [MRU -> LRU]: \";\n        Node* cur = head->next;\n        while (cur != tail) {\n            std::cout << \"(\" << cur->key << \":\" << cur->value << \")\";\n            cur = cur->next;\n            if (cur != tail) std::cout << \" <-> \";\n        }\n        if (empty()) std::cout << \"(empty)\";\n        std::cout << \"\\n\";\n    }\n};\n\nint main() {\n    LRUCache cache(4);\n    std::cout << \"Empty cache? \" << (cache.empty() ? \"yes\" : \"no\") << \"\\n\";\n\n    // Insert 4 entries (capacity = 4)\n    cache.put(10, 100);\n    cache.put(20, 200);\n    cache.put(30, 300);\n    cache.put(40, 400);\n    cache.display();\n\n    // Read key 20 -> promoted to MRU\n    std::cout << \"get(20) = \" << cache.get(20) << \"\\n\";\n    cache.display();\n\n    // Update key 30 -> value 350, promoted to MRU\n    cache.put(30, 350);\n    std::cout << \"After put(30, 350):\\n\";\n    cache.display();\n\n    // Insert key 50 -> evicts LRU (key 10)\n    cache.put(50, 500);\n    std::cout << \"After put(50, 500) [evicts 10]:\\n\";\n    cache.display();\n    std::cout << \"get(10) = \" << cache.get(10) << \" (evicted)\\n\";\n\n    // Explicit delete key 20\n    cache.erase(20);\n    std::cout << \"After erase(20):\\n\";\n    cache.display();\n\n    return 0;\n}\n",
-    "scratchOutput": "Empty cache? yes\nLRU [MRU -> LRU]: (40:400) <-> (30:300) <-> (20:200) <-> (10:100)\nget(20) = 200\nLRU [MRU -> LRU]: (20:200) <-> (40:400) <-> (30:300) <-> (10:100)\nAfter put(30, 350):\nLRU [MRU -> LRU]: (30:350) <-> (20:200) <-> (40:400) <-> (10:100)\nAfter put(50, 500) [evicts 10]:\nLRU [MRU -> LRU]: (50:500) <-> (30:350) <-> (20:200) <-> (40:400)\nget(10) = -1 (evicted)\nAfter erase(20):\nLRU [MRU -> LRU]: (50:500) <-> (30:350) <-> (40:400)",
+    "scratchCode": "#include <iostream>\n#include <unordered_map>\nusing namespace std;\n\nstruct Node {\n    int key, val;\n    Node* prev;\n    Node* next;\n    Node(int k, int v) : key(k), val(v), prev(nullptr), next(nullptr) {}\n};\n\nint cap = 3;\nunordered_map<int, Node*> mp;\nNode* head = new Node(-1, -1);  // dummy MRU sentinel\nNode* tail = new Node(-1, -1);  // dummy LRU sentinel\n\nvoid unlink(Node* node) {\n    node->prev->next = node->next;\n    node->next->prev = node->prev;\n}\n\nvoid pushFront(Node* node) {\n    node->next = head->next;\n    node->prev = head;\n    head->next->prev = node;\n    head->next = node;\n}\n\nint get(int key) {\n    if (!mp.count(key)) return -1;\n    Node* node = mp[key];\n    unlink(node);\n    pushFront(node);  // mark as most recently used\n    return node->val;\n}\n\nvoid put(int key, int val) {\n    if (mp.count(key)) {\n        Node* node = mp[key];\n        node->val = val;\n        unlink(node);\n        pushFront(node);\n        return;\n    }\n    if ((int)mp.size() == cap) {\n        Node* lru = tail->prev;\n        unlink(lru);\n        mp.erase(lru->key);\n        delete lru;\n    }\n    Node* node = new Node(key, val);\n    mp[key] = node;\n    pushFront(node);\n}\n\nvoid eraseKey(int key) {\n    if (!mp.count(key)) return;\n    Node* node = mp[key];\n    unlink(node);\n    mp.erase(key);\n    delete node;\n}\n\nvoid display() {\n    cout << \"LRU [MRU -> LRU]: \";\n    Node* cur = head->next;\n    while (cur != tail) {\n        cout << \"(\" << cur->key << \":\" << cur->val << \")\";\n        if (cur->next != tail) cout << \" <-> \";\n        cur = cur->next;\n    }\n    cout << \"\\n\";\n}\n\nint main() {\n    head->next = tail;\n    tail->prev = head;\n\n    put(10, 100); put(20, 200); put(30, 300);\n    display();\n\n    cout << \"get(10) = \" << get(10) << \"\\n\";\n    display();\n\n    put(40, 400);  // evicts 20 (LRU)\n    cout << \"After put(40, 400):\\n\";\n    display();\n\n    eraseKey(10);\n    cout << \"After erase(10):\\n\";\n    display();\n    return 0;\n}",
+    "scratchOutput": "LRU [MRU -> LRU]: (30:300) <-> (20:200) <-> (10:100)\nget(10) = 100\nLRU [MRU -> LRU]: (10:100) <-> (30:300) <-> (20:200)\nAfter put(40, 400):\nLRU [MRU -> LRU]: (40:400) <-> (10:100) <-> (30:300)\nAfter erase(10):\nLRU [MRU -> LRU]: (40:400) <-> (30:300)",
     "codeSections": [
       {
-        "title": "Sentinel head & tail",
-        "explanation": "Dummy nodes guarantee every real node always has non-null `prev` and `next` pointers."
+        "title": "struct Node + dummy head/tail",
+        "explanation": "A doubly linked list with sentinel `head` (MRU side) and `tail` (LRU side) avoids all null edge cases."
       },
       {
-        "title": "addToFront / detach / moveToFront",
-        "explanation": "Pure 4-pointer relinking routines running in strict `O(1)` time without branching."
+        "title": "unlink & pushFront",
+        "explanation": "Two 4-line pointer helpers detach any node and re-insert it at the MRU front in `O(1)`."
       },
       {
-        "title": "get & put",
-        "explanation": "Combines hash-map lookup with MRU promotion and automatic eviction of `tail->prev`."
+        "title": "get(key)",
+        "explanation": "Looks up `mp[key]`, moves the node to front, and returns its value (or `-1` if missing)."
       },
       {
-        "title": "erase & ~LRUCache",
-        "explanation": "Supports explicit deletion and walks from `head` to `tail` freeing all allocated nodes cleanly."
+        "title": "put(key, val) & eraseKey",
+        "explanation": "Updates existing keys, evicts `tail->prev` when full, or deletes a specific key in `O(1)`."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::list + std::unordered_map",
     "stlNote": "The idiomatic C++17 interview implementation pairs `std::list` with `std::unordered_map<int, std::list<...>::iterator>` and uses `std::list::splice` for zero-allocation `O(1)` promotion.",
-    "stlCode": "#include <iostream>\n#include <list>\n#include <unordered_map>\n#include <utility>\n\nclass LRUCacheSTL {\nprivate:\n    int capacity;\n    std::list<std::pair<int, int>> order; // front = MRU, back = LRU\n    std::unordered_map<int, std::list<std::pair<int, int>>::iterator> pos;\n\npublic:\n    explicit LRUCacheSTL(int cap) : capacity(cap < 0 ? 0 : cap) {}\n\n    int get(int key) {\n        auto it = pos.find(key);\n        if (it == pos.end()) return -1;\n        order.splice(order.begin(), order, it->second); // O(1) move to front\n        return it->second->second;\n    }\n\n    void put(int key, int value) {\n        if (capacity == 0) return;\n        auto it = pos.find(key);\n        if (it != pos.end()) {\n            it->second->second = value;\n            order.splice(order.begin(), order, it->second);\n            return;\n        }\n        if (static_cast<int>(order.size()) == capacity) {\n            pos.erase(order.back().first);\n            order.pop_back();\n        }\n        order.emplace_front(key, value);\n        pos[key] = order.begin();\n    }\n\n    bool erase(int key) {\n        auto it = pos.find(key);\n        if (it == pos.end()) return false;\n        order.erase(it->second);\n        pos.erase(it);\n        return true;\n    }\n\n    void display() const {\n        std::cout << \"STL LRU [MRU -> LRU]: \";\n        for (auto it = order.begin(); it != order.end(); ++it) {\n            std::cout << \"(\" << it->first << \":\" << it->second << \")\";\n            auto nxt = it;\n            ++nxt;\n            if (nxt != order.end()) std::cout << \" <-> \";\n        }\n        std::cout << \"\\n\";\n    }\n};\n\nint main() {\n    LRUCacheSTL cache(3);\n    cache.put(1, 10);\n    cache.put(2, 20);\n    cache.put(3, 30);\n    cache.get(1);\n    cache.put(4, 40); // evicts 2\n    cache.display();\n    std::cout << \"get(2) = \" << cache.get(2) << \"\\n\";\n    cache.erase(3);\n    cache.display();\n    return 0;\n}\n",
-    "stlOutput": "STL LRU [MRU -> LRU]: (4:40) <-> (1:10) <-> (3:30)\nget(2) = -1\nSTL LRU [MRU -> LRU]: (4:40) <-> (1:10)",
+    "stlCode": "#include <iostream>\n#include <list>\n#include <unordered_map>\n#include <utility>\nusing namespace std;\n\nint cap = 3;\nlist<pair<int, int>> order;  // front = MRU, back = LRU\nunordered_map<int, list<pair<int, int>>::iterator> mp;\n\nint get(int key) {\n    if (!mp.count(key)) return -1;\n    order.splice(order.begin(), order, mp[key]);  // move to front in O(1)\n    return mp[key]->second;\n}\n\nvoid put(int key, int val) {\n    if (mp.count(key)) {\n        mp[key]->second = val;\n        order.splice(order.begin(), order, mp[key]);\n        return;\n    }\n    if ((int)order.size() == cap) {\n        mp.erase(order.back().first);\n        order.pop_back();\n    }\n    order.push_front({key, val});\n    mp[key] = order.begin();\n}\n\nvoid display() {\n    cout << \"LRU: \";\n    for (auto p : order) cout << \"(\" << p.first << \":\" << p.second << \") \";\n    cout << \"\\n\";\n}\n\nint main() {\n    put(10, 100); put(20, 200); put(30, 300);\n    display();\n    cout << \"get(10) = \" << get(10) << \"\\n\";\n    put(40, 400);  // evicts 20\n    display();\n    return 0;\n}",
+    "stlOutput": "LRU: (30:300) (20:200) (10:100) \nget(10) = 100\nLRU: (40:400) (10:100) (30:300) ",
     "stlHighlights": [
       {
         "aspect": "Iterator stability",
@@ -170,7 +170,82 @@ window.DSA_REGISTER_DS({
         "aspect": "RAII cleanup",
         "detail": "No manual `new`/`delete` or custom destructor required."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Design a fixed-capacity cache with `O(1)` `get`, `put`, and `erase` that always evicts the Least Recently Used item when full.",
+      "approach": [
+        "Pair an `unordered_map<int, Node*>` (for `O(1)` lookup) with a doubly linked list (for `O(1)` reordering).",
+        "Keep two dummy sentinel nodes: `head` (most recently used end) and `tail` (least recently used end).",
+        "On every `get` or update in `put`, unlink the node and push it right after `head`.",
+        "When inserting at full capacity, evict and delete `tail->prev`."
+      ],
+      "explanation": [
+        {
+          "line": "head->next = tail; tail->prev = head;",
+          "note": "Sentinel nodes eliminate empty-list and single-node special cases."
+        },
+        {
+          "line": "unlink(node); pushFront(node);",
+          "note": "Promotes any accessed key to MRU in exact `O(1)` pointer operations."
+        },
+        {
+          "line": "Node* lru = tail->prev;",
+          "note": "The oldest untouched item is always sitting immediately before `tail`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "put(10), put(20), put(30)",
+          "detail": "Order `[MRU -> LRU]`: `(30:300) <-> (20:200) <-> (10:100)`."
+        },
+        {
+          "step": "get(10)",
+          "detail": "Returns `100` and promotes `10`: `(10:100) <-> (30:300) <-> (20:200)`."
+        },
+        {
+          "step": "put(40, 400)",
+          "detail": "Cache full -> evicts `20` (at `tail->prev`), inserts `40` at front."
+        },
+        {
+          "step": "eraseKey(10)",
+          "detail": "Unlinks `10` and erases from `mp`; remaining `(40:400) <-> (30:300)`."
+        }
+      ],
+      "timeComplexity": "get / put / erase: `O(1)` average | Space: `O(capacity)`"
+    },
+    "stlGuide": {
+      "problem": "Write the shortest clean interview-ready LRU Cache using C++ STL without manual `new`/`delete` or raw pointers.",
+      "approach": [
+        "Use `list<pair<int, int>> order` where front = MRU and back = LRU.",
+        "Store list iterators inside `unordered_map<int, list<pair<int, int>>::iterator> mp`.",
+        "Use `order.splice(order.begin(), order, it)` to move an element to the front in `O(1)` without invalidating iterators."
+      ],
+      "explanation": [
+        {
+          "line": "order.splice(order.begin(), order, mp[key]);",
+          "note": "Relinks an existing list node to the front with zero memory allocation."
+        },
+        {
+          "line": "mp.erase(order.back().first); order.pop_back();",
+          "note": "Evicts the LRU entry from both map and list in `O(1)`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "put 10, 20, 30",
+          "detail": "`order`: `(30:300) (20:200) (10:100)`."
+        },
+        {
+          "step": "get(10)",
+          "detail": "Splices `10` to front -> `(10:100) (30:300) (20:200)`."
+        },
+        {
+          "step": "put(40, 400)",
+          "detail": "Pops `20` from back, pushes `40` to front."
+        }
+      ],
+      "timeComplexity": "get / put: `O(1)` average | Space: `O(capacity)`"
+    }
   },
   "complexity": {
     "rows": [

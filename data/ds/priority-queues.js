@@ -144,31 +144,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <vector>\n#include <stdexcept>\n#include <utility>\n\nclass MaxPriorityQueue {\nprivate:\n    std::vector<int> heap; // 0-indexed binary max-heap\n\n    static std::size_t parent(std::size_t i) { return (i - 1) / 2; }\n    static std::size_t left(std::size_t i)   { return 2 * i + 1; }\n    static std::size_t right(std::size_t i)  { return 2 * i + 2; }\n\n    void siftUp(std::size_t i) {\n        while (i > 0 && heap[parent(i)] < heap[i]) {\n            std::swap(heap[parent(i)], heap[i]);\n            i = parent(i);\n        }\n    }\n\n    void siftDown(std::size_t i) {\n        std::size_t n = heap.size();\n        while (true) {\n            std::size_t l = left(i);\n            std::size_t r = right(i);\n            std::size_t largest = i;\n\n            if (l < n && heap[l] > heap[largest]) largest = l;\n            if (r < n && heap[r] > heap[largest]) largest = r;\n            if (largest == i) break;\n\n            std::swap(heap[i], heap[largest]);\n            i = largest;\n        }\n    }\n\npublic:\n    MaxPriorityQueue() = default;\n\n    // Floyd's O(n) bottom-up heapify constructor\n    explicit MaxPriorityQueue(const std::vector<int>& items) : heap(items) {\n        if (heap.size() > 1) {\n            for (std::size_t i = heap.size() / 2; i-- > 0; ) {\n                siftDown(i);\n            }\n        }\n    }\n\n    bool empty() const { return heap.empty(); }\n    std::size_t size() const { return heap.size(); }\n\n    // CREATE: Insert and bubble up - O(log n)\n    void push(int val) {\n        heap.push_back(val);\n        siftUp(heap.size() - 1);\n    }\n\n    // READ: Peek highest-priority element (max) - O(1)\n    int top() const {\n        if (heap.empty()) {\n            throw std::underflow_error(\"top(): priority queue is empty\");\n        }\n        return heap[0];\n    }\n\n    // DELETE: Remove and return highest-priority element - O(log n)\n    int pop() {\n        if (heap.empty()) {\n            throw std::underflow_error(\"pop(): priority queue is empty\");\n        }\n        int maxVal = heap[0];\n        heap[0] = heap.back();\n        heap.pop_back();\n        if (!heap.empty()) {\n            siftDown(0);\n        }\n        return maxVal;\n    }\n\n    // --- Auxiliary CRUD helpers (NOT native O(1) heap ops) ---\n\n    // READ: Linear scan because a heap is NOT fully sorted - O(n)\n    int search(int target) const {\n        for (std::size_t i = 0; i < heap.size(); ++i) {\n            if (heap[i] == target) return static_cast<int>(i);\n        }\n        return -1;\n    }\n\n    // UPDATE: Change priority at known heap index - O(log n)\n    void updateAt(std::size_t idx, int newVal) {\n        if (idx >= heap.size()) {\n            throw std::out_of_range(\"updateAt(): index out of range\");\n        }\n        int oldVal = heap[idx];\n        heap[idx] = newVal;\n        if (newVal > oldVal) {\n            siftUp(idx);\n        } else if (newVal < oldVal) {\n            siftDown(idx);\n        }\n    }\n\n    // UPDATE: Change first matching value (O(n) search + O(log n) re-heapify)\n    bool updateValue(int oldVal, int newVal) {\n        int idx = search(oldVal);\n        if (idx == -1) return false;\n        updateAt(static_cast<std::size_t>(idx), newVal);\n        return true;\n    }\n\n    // DELETE: Remove arbitrary value (O(n) search + O(log n) swap & re-heapify)\n    bool deleteValue(int target) {\n        int idx = search(target);\n        if (idx == -1) return false;\n        std::size_t i = static_cast<std::size_t>(idx);\n        std::size_t last = heap.size() - 1;\n        if (i == last) {\n            heap.pop_back();\n            return true;\n        }\n        heap[i] = heap[last];\n        heap.pop_back();\n        // Replacement element could violate either parent or child invariant\n        siftUp(i);\n        siftDown(i);\n        return true;\n    }\n\n    void displayHeapArray() const {\n        if (heap.empty()) {\n            std::cout << \"[empty]\\n\";\n            return;\n        }\n        std::cout << \"[heap array] \";\n        for (std::size_t i = 0; i < heap.size(); ++i) {\n            std::cout << heap[i];\n            if (i + 1 < heap.size()) std::cout << \", \";\n        }\n        std::cout << \" (top=\" << heap[0] << \", size=\" << heap.size() << \")\\n\";\n    }\n\n    void displayPriorityOrder() const {\n        MaxPriorityQueue copy(*this);\n        std::cout << \"[pop order] \";\n        while (!copy.empty()) {\n            std::cout << copy.pop();\n            if (!copy.empty()) std::cout << \" > \";\n        }\n        std::cout << \"\\n\";\n    }\n};\n\nint main() {\n    MaxPriorityQueue pq;\n\n    std::cout << \"Initial: \";\n    pq.displayHeapArray();\n\n    // CREATE: push 10..50\n    for (int x : {10, 20, 30, 40, 50}) {\n        pq.push(x);\n    }\n    std::cout << \"After push(10..50): \";\n    pq.displayHeapArray();\n    pq.displayPriorityOrder();\n\n    // READ\n    std::cout << \"top() -> \" << pq.top() << \"\\n\";\n    std::cout << \"search(30) -> heap index \" << pq.search(30) << \"\\n\";\n\n    // UPDATE (priority change: 30 -> 35)\n    pq.updateValue(30, 35);\n    std::cout << \"After updateValue(30, 35): \";\n    pq.displayHeapArray();\n    pq.displayPriorityOrder();\n\n    // DELETE arbitrary element (20)\n    pq.deleteValue(20);\n    std::cout << \"After deleteValue(20): \";\n    pq.displayHeapArray();\n    pq.displayPriorityOrder();\n\n    // Native O(log n) pop highest priority\n    int highest = pq.pop();\n    std::cout << \"pop() -> \" << highest << \", remaining: \";\n    pq.displayHeapArray();\n\n    // Floyd's O(n) build-heap demo\n    std::vector<int> raw = {3, 1, 6, 5, 2, 4};\n    MaxPriorityQueue built(raw);\n    std::cout << \"Floyd O(n) build from {3,1,6,5,2,4}: \";\n    built.displayPriorityOrder();\n\n    // Underflow check\n    MaxPriorityQueue emptyPq;\n    try {\n        emptyPq.pop();\n    } catch (const std::underflow_error& e) {\n        std::cout << \"Caught underflow: \" << e.what() << \"\\n\";\n    }\n\n    return 0;\n}\n",
-    "scratchOutput": "Initial: [empty]\nAfter push(10..50): [heap array] 50, 40, 20, 10, 30 (top=50, size=5)\n[pop order] 50 > 40 > 30 > 20 > 10\ntop() -> 50\nsearch(30) -> heap index 4\nAfter updateValue(30, 35): [heap array] 50, 40, 20, 10, 35 (top=50, size=5)\n[pop order] 50 > 40 > 35 > 20 > 10\nAfter deleteValue(20): [heap array] 50, 40, 35, 10 (top=50, size=4)\n[pop order] 50 > 40 > 35 > 10\npop() -> 50, remaining: [heap array] 40, 10, 35 (top=40, size=3)\nFloyd O(n) build from {3,1,6,5,2,4}: [pop order] 6 > 5 > 4 > 3 > 2 > 1\nCaught underflow: pop(): priority queue is empty",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int MAX = 20;\nint arr[MAX];\nint n = 0;\n\nvoid push(int x) {\n    if (n == MAX) {\n        cout << \"Priority Queue is Full!\" << endl;\n        return;\n    }\n    arr[n] = x;\n    int i = n;\n    n++;\n    while (i > 0 && arr[(i - 1) / 2] < arr[i]) {\n        swap(arr[i], arr[(i - 1) / 2]);\n        i = (i - 1) / 2;\n    }\n}\n\nvoid pop() {\n    if (n == 0) {\n        cout << \"Priority Queue is Empty!\" << endl;\n        return;\n    }\n    cout << \"Popped: \" << arr[0] << endl;\n    arr[0] = arr[n - 1];\n    n--;\n    int i = 0;\n    while (true) {\n        int left = 2 * i + 1;\n        int right = 2 * i + 2;\n        int largest = i;\n        if (left < n && arr[left] > arr[largest]) largest = left;\n        if (right < n && arr[right] > arr[largest]) largest = right;\n        if (largest == i) break;\n        swap(arr[i], arr[largest]);\n        i = largest;\n    }\n}\n\nvoid peek() {\n    if (n == 0) {\n        cout << \"Priority Queue is Empty!\" << endl;\n        return;\n    }\n    cout << \"Max element: \" << arr[0] << endl;\n}\n\nvoid display() {\n    if (n == 0) {\n        cout << \"Priority Queue is Empty!\" << endl;\n        return;\n    }\n    cout << \"Heap array: \";\n    for (int i = 0; i < n; i++)\n        cout << arr[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    push(30);\n    push(10);\n    push(50);\n    push(20);\n    push(40);\n    display();\n    peek();\n    pop();\n    pop();\n    pop();\n    pop();\n    pop();\n    pop();\n    return 0;\n}",
+    "scratchOutput": "Heap array: 50 40 30 10 20 \nMax element: 50\nPopped: 50\nPopped: 40\nPopped: 30\nPopped: 20\nPopped: 10\nPriority Queue is Empty!",
     "codeSections": [
       {
-        "title": "0-Indexed Binary Max-Heap",
-        "explanation": "Stores tree nodes implicitly in `std::vector<int>` using `(i-1)/2`, `2*i+1`, and `2*i+2` — zero pointer overhead."
+        "title": "0-Indexed Max-Heap Array",
+        "explanation": "Stores the binary max-heap in `int arr[MAX]` with size `n`. Parent is `(i - 1) / 2`, left child is `2 * i + 1`, and right child is `2 * i + 2`."
       },
       {
-        "title": "siftUp & siftDown",
-        "explanation": "Restore the heap invariant in at most `floor(log2(n))` swaps after insertion, extraction, update, or deletion."
+        "title": "push() & Sift-Up",
+        "explanation": "Places the new value at `arr[n]` and swaps upward with its parent while it is larger, restoring the max-heap property in `O(log n)`."
       },
       {
-        "title": "Floyd's O(n) Heapify Constructor",
-        "explanation": "Starts at `heap.size() / 2 - 1` and sifts downward to `0` (safe unsigned reverse loop `i-- > 0`), building a valid heap in linear time."
+        "title": "pop() & Sift-Down",
+        "explanation": "Outputs `arr[0]`, moves the last element `arr[n - 1]` to index `0`, and swaps downward with the larger child until heap order is restored."
       },
       {
-        "title": "Honest deleteValue & updateAt",
-        "explanation": "`deleteValue` calls BOTH `siftUp(i)` and `siftDown(i)` because the replacement element moved from `heap.back()` can be either larger than its new parent or smaller than its new children."
+        "title": "peek() & display()",
+        "explanation": "`peek()` reads `arr[0]` in `O(1)` and `display()` prints the underlying heap array."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::priority_queue<T>",
     "stlNote": "Defined in `<queue>`, `std::priority_queue<T, Container, Compare>` defaults to `std::vector<T>` and `std::less<T>` (a **max-heap**). Pass `std::greater<T>` for a min-heap, or a custom comparator functor for structs.",
-    "stlCode": "#include <iostream>\n#include <queue>\n#include <vector>\n#include <functional>\n#include <string>\n\nstruct Task {\n    std::string name;\n    int priority;\n};\n\nstruct CompareTask {\n    // Returns true when `a` has LOWER priority than `b` (max-priority at top)\n    bool operator()(const Task& a, const Task& b) const {\n        return a.priority < b.priority;\n    }\n};\n\nvoid printMaxPQ(std::priority_queue<int> pq) {\n    std::cout << \"[pop order] \";\n    while (!pq.empty()) {\n        std::cout << pq.top();\n        pq.pop();\n        if (!pq.empty()) std::cout << \" > \";\n    }\n    std::cout << \"\\n\";\n}\n\nbool updatePQValue(std::priority_queue<int>& pq, int oldVal, int newVal) {\n    std::priority_queue<int> rebuilt;\n    bool updated = false;\n    while (!pq.empty()) {\n        int val = pq.top();\n        pq.pop();\n        if (val == oldVal && !updated) {\n            rebuilt.push(newVal);\n            updated = true;\n        } else {\n            rebuilt.push(val);\n        }\n    }\n    pq.swap(rebuilt);\n    return updated;\n}\n\nbool deletePQValue(std::priority_queue<int>& pq, int target) {\n    std::priority_queue<int> rebuilt;\n    bool removed = false;\n    while (!pq.empty()) {\n        int val = pq.top();\n        pq.pop();\n        if (val == target && !removed) {\n            removed = true;\n        } else {\n            rebuilt.push(val);\n        }\n    }\n    pq.swap(rebuilt);\n    return removed;\n}\n\nint main() {\n    // Default: Max-Heap (largest element at top)\n    std::priority_queue<int> maxPQ;\n    for (int x : {10, 20, 30, 40, 50}) {\n        maxPQ.push(x);\n    }\n    std::cout << \"Max-PQ top() -> \" << maxPQ.top() << \"\\n\";\n    std::cout << \"Initial \";\n    printMaxPQ(maxPQ);\n\n    // UPDATE (via rebuild — O(n log n) with std::priority_queue)\n    updatePQValue(maxPQ, 30, 35);\n    std::cout << \"After update(30 -> 35) \";\n    printMaxPQ(maxPQ);\n\n    // DELETE arbitrary item (via rebuild)\n    deletePQValue(maxPQ, 20);\n    std::cout << \"After delete(20) \";\n    printMaxPQ(maxPQ);\n\n    maxPQ.pop();\n    std::cout << \"After pop() \";\n    printMaxPQ(maxPQ);\n\n    // Min-Heap using std::greater<int>\n    std::priority_queue<int, std::vector<int>, std::greater<int>> minPQ;\n    for (int x : {30, 10, 50, 20, 40}) minPQ.push(x);\n    std::cout << \"Min-PQ pop order: \";\n    while (!minPQ.empty()) {\n        std::cout << minPQ.top() << (minPQ.size() > 1 ? \" < \" : \"\\n\");\n        minPQ.pop();\n    }\n\n    // Custom struct comparator\n    std::priority_queue<Task, std::vector<Task>, CompareTask> tasks;\n    tasks.push({\"email\", 2});\n    tasks.push({\"alert\", 10});\n    tasks.push({\"backup\", 1});\n    std::cout << \"Highest-priority task: \" << tasks.top().name\n              << \" (p=\" << tasks.top().priority << \")\\n\";\n\n    return 0;\n}\n",
-    "stlOutput": "Max-PQ top() -> 50\nInitial [pop order] 50 > 40 > 30 > 20 > 10\nAfter update(30 -> 35) [pop order] 50 > 40 > 35 > 20 > 10\nAfter delete(20) [pop order] 50 > 40 > 35 > 10\nAfter pop() [pop order] 40 > 35 > 10\nMin-PQ pop order: 10 < 20 < 30 < 40 < 50\nHighest-priority task: alert (p=10)",
+    "stlCode": "#include <iostream>\n#include <queue>\n#include <vector>\n#include <functional>\nusing namespace std;\n\nint main() {\n    priority_queue<int> maxPQ;\n    int vals[] = {30, 10, 50, 20, 40};\n    for (int x : vals) maxPQ.push(x);\n\n    cout << \"Max-Heap order: \";\n    while (!maxPQ.empty()) {\n        cout << maxPQ.top() << \" \";\n        maxPQ.pop();\n    }\n    cout << endl;\n\n    priority_queue<int, vector<int>, greater<int>> minPQ;\n    for (int x : vals) minPQ.push(x);\n\n    cout << \"Min-Heap order: \";\n    while (!minPQ.empty()) {\n        cout << minPQ.top() << \" \";\n        minPQ.pop();\n    }\n    cout << endl;\n    return 0;\n}",
+    "stlOutput": "Max-Heap order: 50 40 30 20 10 \nMin-Heap order: 10 20 30 40 50 ",
     "stlHighlights": [
       {
         "aspect": "Default = Max-Heap",
@@ -186,7 +186,86 @@ window.DSA_REGISTER_DS({
         "aspect": "O(n) Range Construction",
         "detail": "`std::priority_queue<int> pq(vec.begin(), vec.end());` calls `std::make_heap` in `O(n)` linear time!"
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Implement a Max Priority Queue using a 0-indexed array-based binary max-heap with push, pop, peek, and display.",
+      "approach": [
+        "Store heap elements in `arr[MAX]` with current count `n = 0`.",
+        "On `push(x)`, append `x` at the end and bubble it up while it is greater than its parent `(i - 1) / 2`.",
+        "On `pop()`, remove the root `arr[0]`, move `arr[n - 1]` to the root, and sift it down toward the larger child.",
+        "Check `n == MAX` on push and `n == 0` on pop/peek."
+      ],
+      "explanation": [
+        {
+          "line": "while (i > 0 && arr[(i - 1) / 2] < arr[i])",
+          "note": "Bubbles the newly inserted element up until its parent is greater or equal."
+        },
+        {
+          "line": "arr[0] = arr[n - 1]; n--;",
+          "note": "Replaces the removed max root with the last heap leaf."
+        },
+        {
+          "line": "int left = 2 * i + 1; int right = 2 * i + 2;",
+          "note": "Child index formulas for a 0-indexed binary heap."
+        },
+        {
+          "line": "if (largest == i) break;",
+          "note": "Stops sifting down as soon as the node is already >= both children."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Push 30, 10, 50, 20, 40",
+          "detail": "`50` bubbles to root (`arr[0]`); `40` bubbles to `arr[1]`. Heap array is `[50, 40, 30, 10, 20]`."
+        },
+        {
+          "step": "peek()",
+          "detail": "Reads `arr[0]` -> `50`."
+        },
+        {
+          "step": "Pop 5 times",
+          "detail": "Extracts elements in sorted descending priority: `50, 40, 30, 20, 10`."
+        },
+        {
+          "step": "6th pop",
+          "detail": "`n == 0`, so prints `Priority Queue is Empty!`."
+        }
+      ],
+      "timeComplexity": "push & pop: O(log n), peek: O(1), display: O(n), Space: O(MAX)"
+    },
+    "stlGuide": {
+      "problem": "Use C++ STL `std::priority_queue` for both a default max-heap and a min-heap.",
+      "approach": [
+        "Include `<queue>`, `<vector>`, and `<functional>`.",
+        "Use `priority_queue<int>` for a max-heap (largest value on `top()`).",
+        "Pass `vector<int>` and `greater<int>` as template arguments to create a min-heap."
+      ],
+      "explanation": [
+        {
+          "line": "priority_queue<int> maxPQ;",
+          "note": "Default STL priority queue is a max-heap."
+        },
+        {
+          "line": "priority_queue<int, vector<int>, greater<int>> minPQ;",
+          "note": "Reverses comparison so the smallest value sits at `top()`."
+        },
+        {
+          "line": "cout << maxPQ.top() << \" \"; maxPQ.pop();",
+          "note": "Reads the highest-priority element before removing it."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Push 30, 10, 50, 20, 40 into maxPQ",
+          "detail": "Draining prints `50 40 30 20 10`."
+        },
+        {
+          "step": "Push 30, 10, 50, 20, 40 into minPQ",
+          "detail": "Draining prints `10 20 30 40 50`."
+        }
+      ],
+      "timeComplexity": "push & pop: O(log n), top, size, empty: O(1)"
+    }
   },
   "complexity": {
     "rows": [

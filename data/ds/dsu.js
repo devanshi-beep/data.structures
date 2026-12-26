@@ -141,24 +141,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <algorithm>\n#include <iostream>\n#include <unordered_map>\n#include <vector>\n\nclass DSU {\nprivate:\n    std::vector<int> parent;\n    std::vector<int> rank;\n    std::vector<int> compSize;\n    std::vector<bool> active;\n    std::unordered_map<int, int> valToId;\n    std::vector<int> idToVal;\n    int components;\n\n    int findRootById(int id) {\n        if (parent[id] != id) {\n            parent[id] = findRootById(parent[id]); // Path compression\n        }\n        return parent[id];\n    }\n\npublic:\n    DSU() : components(0) {}\n\n    bool empty() const {\n        return components == 0;\n    }\n\n    int componentCount() const {\n        return components;\n    }\n\n    // CREATE: add a new singleton set containing 'value'\n    bool makeSet(int value) {\n        if (valToId.find(value) != valToId.end()) return false;\n        int id = static_cast<int>(parent.size());\n        parent.push_back(id);\n        rank.push_back(0);\n        compSize.push_back(1);\n        active.push_back(true);\n        idToVal.push_back(value);\n        valToId[value] = id;\n        ++components;\n        return true;\n    }\n\n    // READ: find representative value of the set containing 'value' (-1 if missing/deleted)\n    int find(int value) {\n        std::unordered_map<int, int>::iterator it = valToId.find(value);\n        if (it == valToId.end() || !active[it->second]) return -1;\n        int rootId = findRootById(it->second);\n        return idToVal[rootId];\n    }\n\n    // READ: check if two values belong to the same active set\n    bool connected(int a, int b) {\n        int ra = find(a);\n        int rb = find(b);\n        return (ra != -1 && ra == rb);\n    }\n\n    // READ: return size of the component containing 'value'\n    int componentSize(int value) {\n        std::unordered_map<int, int>::iterator it = valToId.find(value);\n        if (it == valToId.end() || !active[it->second]) return 0;\n        int rootId = findRootById(it->second);\n        return compSize[rootId];\n    }\n\n    // CREATE/UPDATE: merge sets containing 'a' and 'b' (union by rank + size tracking)\n    bool unite(int a, int b) {\n        std::unordered_map<int, int>::iterator ita = valToId.find(a);\n        std::unordered_map<int, int>::iterator itb = valToId.find(b);\n        if (ita == valToId.end() || itb == valToId.end()) return false;\n        if (!active[ita->second] || !active[itb->second]) return false;\n\n        int ra = findRootById(ita->second);\n        int rb = findRootById(itb->second);\n        if (ra == rb) return false;\n\n        // Union by rank: attach shallower tree under deeper tree\n        if (rank[ra] < rank[rb]) {\n            parent[ra] = rb;\n            compSize[rb] += compSize[ra];\n        } else if (rank[ra] > rank[rb]) {\n            parent[rb] = ra;\n            compSize[ra] += compSize[rb];\n        } else {\n            parent[rb] = ra;\n            compSize[ra] += compSize[rb];\n            ++rank[ra];\n        }\n        --components;\n        return true;\n    }\n\n    // UPDATE: relabel an existing element oldVal -> newVal in O(1) avg via ID mapping\n    bool updateValue(int oldVal, int newVal) {\n        std::unordered_map<int, int>::iterator it = valToId.find(oldVal);\n        if (it == valToId.end() || !active[it->second]) return false;\n        if (valToId.find(newVal) != valToId.end()) return false;\n        int id = it->second;\n        valToId.erase(it);\n        valToId[newVal] = id;\n        idToVal[id] = newVal;\n        return true;\n    }\n\n    // DELETE (Workaround): lazy deletion marks node inactive and decrements component size.\n    // Note: classic DSU cannot cleanly split/re-parent children; for true isolation,\n    // use a fresh ID re-insertion (dummy node redirection) or rebuild.\n    bool lazyDelete(int value) {\n        std::unordered_map<int, int>::iterator it = valToId.find(value);\n        if (it == valToId.end() || !active[it->second]) return false;\n        int id = it->second;\n        int rootId = findRootById(id);\n        active[id] = false;\n        --compSize[rootId];\n        if (compSize[rootId] == 0) {\n            --components;\n        }\n        valToId.erase(it);\n        return true;\n    }\n\n    void display() {\n        std::unordered_map<int, std::vector<int>> groups;\n        for (std::unordered_map<int, int>::const_iterator it = valToId.begin();\n             it != valToId.end(); ++it) {\n            int val = it->first;\n            int id = it->second;\n            if (!active[id]) continue;\n            int rootId = findRootById(id);\n            groups[idToVal[rootId]].push_back(val);\n        }\n        if (groups.empty()) {\n            std::cout << \"  (empty DSU)\\n\";\n            return;\n        }\n        std::vector<int> roots;\n        for (std::unordered_map<int, std::vector<int>>::const_iterator it = groups.begin();\n             it != groups.end(); ++it) {\n            roots.push_back(it->first);\n        }\n        std::sort(roots.begin(), roots.end());\n        for (std::size_t i = 0; i < roots.size(); ++i) {\n            int r = roots[i];\n            std::vector<int>& members = groups[r];\n            std::sort(members.begin(), members.end());\n            std::cout << \"  Set(rep=\" << r << \", size=\" << members.size() << \"): {\";\n            for (std::size_t j = 0; j < members.size(); ++j) {\n                if (j > 0) std::cout << \", \";\n                std::cout << members[j];\n            }\n            std::cout << \"}\\n\";\n        }\n    }\n};\n\nint main() {\n    DSU dsu;\n    std::cout << \"=== DSU (Union-Find) CRUD Demo ===\\n\";\n    std::cout << \"Step 1 (Empty): components=\" << dsu.componentCount() << \"\\n\";\n\n    // Step 2: makeSet 10, 20, 30, 40, 50 and unite subsets\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int i = 0; i < 5; ++i) dsu.makeSet(vals[i]);\n    dsu.unite(10, 20);\n    dsu.unite(20, 30);\n    dsu.unite(40, 50);\n\n    std::cout << \"\\nStep 2 (After makeSet 10..50 & unions {10,20,30}, {40,50}):\\n\";\n    dsu.display();\n\n    // Step 3: Read / Find / Connected / Size\n    std::cout << \"\\nStep 3 (Read/Query):\\n\";\n    std::cout << \"  find(30): \" << dsu.find(30) << \"\\n\";\n    std::cout << \"  connected(10, 30): \" << (dsu.connected(10, 30) ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"  connected(10, 40): \" << (dsu.connected(10, 40) ? \"true\" : \"false\") << \"\\n\";\n    std::cout << \"  componentSize(20): \" << dsu.componentSize(20) << \"\\n\";\n\n    // Step 4: Update value mapping 30 -> 35\n    dsu.updateValue(30, 35);\n    std::cout << \"\\nStep 4 (After Update 30 -> 35):\\n\";\n    dsu.display();\n    std::cout << \"  connected(10, 35): \" << (dsu.connected(10, 35) ? \"true\" : \"false\") << \"\\n\";\n\n    // Step 5: Lazy Delete 20\n    dsu.lazyDelete(20);\n    std::cout << \"\\nStep 5 (After Lazy Delete 20):\\n\";\n    dsu.display();\n    std::cout << \"  find(20): \" << dsu.find(20) << \" (removed)\\n\";\n    std::cout << \"  componentSize(10): \" << dsu.componentSize(10) << \"\\n\";\n\n    // Step 6: Final merge\n    dsu.unite(10, 40);\n    std::cout << \"\\nStep 6 (After unite(10, 40)):\\n\";\n    dsu.display();\n    std::cout << \"  Total active components: \" << dsu.componentCount() << \"\\n\";\n    return 0;\n}\n",
-    "scratchOutput": "=== DSU (Union-Find) CRUD Demo ===\nStep 1 (Empty): components=0\n\nStep 2 (After makeSet 10..50 & unions {10,20,30}, {40,50}):\n  Set(rep=10, size=3): {10, 20, 30}\n  Set(rep=40, size=2): {40, 50}\n\nStep 3 (Read/Query):\n  find(30): 10\n  connected(10, 30): true\n  connected(10, 40): false\n  componentSize(20): 3\n\nStep 4 (After Update 30 -> 35):\n  Set(rep=10, size=3): {10, 20, 35}\n  Set(rep=40, size=2): {40, 50}\n  connected(10, 35): true\n\nStep 5 (After Lazy Delete 20):\n  Set(rep=10, size=2): {10, 35}\n  Set(rep=40, size=2): {40, 50}\n  find(20): -1 (removed)\n  componentSize(10): 2\n\nStep 6 (After unite(10, 40)):\n  Set(rep=10, size=4): {10, 35, 40, 50}\n  Total active components: 1",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int MAXN = 100;\nint parent[MAXN];\nint rankArr[MAXN];\n\nvoid makeSet(int n) {\n    for (int i = 0; i < n; i++) {\n        parent[i] = i;\n        rankArr[i] = 0;\n    }\n}\n\nint findRoot(int x) {\n    if (parent[x] != x) {\n        parent[x] = findRoot(parent[x]); // path compression\n    }\n    return parent[x];\n}\n\nbool unionSets(int a, int b) {\n    int ra = findRoot(a);\n    int rb = findRoot(b);\n    if (ra == rb) return false; // already in same set\n\n    if (rankArr[ra] < rankArr[rb]) {\n        parent[ra] = rb;\n    } else if (rankArr[ra] > rankArr[rb]) {\n        parent[rb] = ra;\n    } else {\n        parent[rb] = ra;\n        rankArr[ra]++;\n    }\n    return true;\n}\n\nbool sameSet(int a, int b) {\n    return findRoot(a) == findRoot(b);\n}\n\nint main() {\n    int n = 6;\n    makeSet(n);\n\n    unionSets(0, 1);\n    unionSets(1, 2);\n    unionSets(3, 4);\n\n    cout << \"sameSet(0, 2): \" << (sameSet(0, 2) ? \"true\" : \"false\") << endl;\n    cout << \"sameSet(0, 4): \" << (sameSet(0, 4) ? \"true\" : \"false\") << endl;\n    cout << \"unionSets(0, 2) again: \" << (unionSets(0, 2) ? \"merged\" : \"already connected\") << endl;\n\n    unionSets(2, 4);\n    cout << \"After unionSets(2, 4), roots:\" << endl;\n    for (int i = 0; i < n; i++) {\n        cout << \"  node \" << i << \" -> root \" << findRoot(i) << endl;\n    }\n\n    cout << \"CRUD Note: Direct delete/update breaks parent links; use a lazy active flag or rebuild.\" << endl;\n    return 0;\n}",
+    "scratchOutput": "sameSet(0, 2): true\nsameSet(0, 4): false\nunionSets(0, 2) again: already connected\nAfter unionSets(2, 4), roots:\n  node 0 -> root 0\n  node 1 -> root 0\n  node 2 -> root 0\n  node 3 -> root 0\n  node 4 -> root 0\n  node 5 -> root 5\nCRUD Note: Direct delete/update breaks parent links; use a lazy active flag or rebuild.",
     "codeSections": [
       {
-        "title": "findRootById(id)",
-        "explanation": "Recursively traverses to the root (`parent[id] == id`) and applies **path compression** on the way back, flattening future lookups."
+        "title": "makeSet(n)",
+        "explanation": "Initializes `n` separate sets where every node is its own parent with rank 0."
       },
       {
-        "title": "unite(a, b)",
-        "explanation": "Combines **union by rank** (attaching the shallower tree under the deeper tree) with `compSize` maintenance and `components` decrementing."
+        "title": "findRoot(x)",
+        "explanation": "Finds the representative root and applies path compression so future lookups point straight to the root."
       },
       {
-        "title": "updateValue(oldVal, newVal)",
-        "explanation": "Relabels a node via the `valToId`/`idToVal` indirection layer in O(1) average time without modifying any tree pointer."
+        "title": "unionSets(a, b)",
+        "explanation": "Merges two trees using union by rank, attaching the shorter tree under the taller one."
       },
       {
-        "title": "lazyDelete(value)",
-        "explanation": "Demonstrates the safe deletion workaround: marks the node inactive and updates component size while keeping pass-through `parent[]` links valid for descendants."
+        "title": "sameSet(a, b) & CRUD note",
+        "explanation": "Checks connectivity in near-constant time and notes that DSU does not support direct element deletion."
       }
     ],
     "stlApplicable": false,
@@ -166,7 +166,53 @@ window.DSA_REGISTER_DS({
     "stlNote": "The C++17 STL does not include a Disjoint Set Union container. Standard implementations use two or three `std::vector<int>` arrays (`parent`, `rank`/`size`) — often just 15–20 lines of code.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Track disjoint groups of elements, quickly check whether two elements belong to the same group, and merge groups efficiently.",
+      "approach": [
+        "Use `parent[i]` to point each node to its parent (root points to itself).",
+        "Use `rankArr[i]` to track approximate tree height for union by rank.",
+        "Flatten paths during `findRoot(x)` by setting `parent[x] = findRoot(parent[x])`.",
+        "In `unionSets(a, b)`, attach the smaller-rank root under the larger-rank root; increment rank only on ties."
+      ],
+      "explanation": [
+        {
+          "line": "parent[i] = i; rankArr[i] = 0;",
+          "note": "Initially every node forms its own 1-element set."
+        },
+        {
+          "line": "parent[x] = findRoot(parent[x]);",
+          "note": "Path compression rewires visited nodes directly to the root."
+        },
+        {
+          "line": "if (ra == rb) return false;",
+          "note": "Prevents redundant work or cycles when elements are already connected."
+        },
+        {
+          "line": "rankArr[ra]++;",
+          "note": "Height only grows when two trees of equal rank are merged."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "Initial",
+          "detail": "parent = [0, 1, 2, 3, 4, 5], rankArr = [0, 0, 0, 0, 0, 0]."
+        },
+        {
+          "step": "unionSets(0, 1), (1, 2)",
+          "detail": "0 becomes root of {0, 1, 2} with rank 1."
+        },
+        {
+          "step": "unionSets(3, 4)",
+          "detail": "3 becomes root of {3, 4} with rank 1."
+        },
+        {
+          "step": "unionSets(2, 4)",
+          "detail": "Roots are 0 and 3 (both rank 1), so 3 attaches under 0 and rank[0] becomes 2. Node 5 stays alone."
+        }
+      ],
+      "timeComplexity": "Each `findRoot`, `unionSets`, and `sameSet` runs in O(alpha(n)) amortized (effectively O(1)); space is O(n)."
+    }
   },
   "complexity": {
     "rows": [

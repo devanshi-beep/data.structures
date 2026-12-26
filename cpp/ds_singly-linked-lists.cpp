@@ -1,209 +1,112 @@
-#include <cstddef>
 #include <iostream>
-#include <stdexcept>
+using namespace std;
 
-// Singly Linked List maintaining head, tail (for O(1) append), and size.
-class SinglyLinkedList {
-private:
-    struct Node {
-        int data;
-        Node* next;
-        explicit Node(int val, Node* nxt = nullptr) : data(val), next(nxt) {}
-    };
-
-    Node* head;
-    Node* tail;
-    std::size_t sz;
-
-public:
-    SinglyLinkedList() : head(nullptr), tail(nullptr), sz(0) {}
-
-    SinglyLinkedList(const SinglyLinkedList& other)
-        : head(nullptr), tail(nullptr), sz(0) {
-        for (Node* curr = other.head; curr != nullptr; curr = curr->next) {
-            insertTail(curr->data);
-        }
-    }
-
-    SinglyLinkedList& operator=(const SinglyLinkedList& other) {
-        if (this == &other) {
-            return *this;
-        }
-        SinglyLinkedList temp(other);
-        std::swap(head, temp.head);
-        std::swap(tail, temp.tail);
-        std::swap(sz, temp.sz);
-        return *this;
-    }
-
-    ~SinglyLinkedList() {
-        clear();
-    }
-
-    void clear() {
-        Node* curr = head;
-        while (curr != nullptr) {
-            Node* nextNode = curr->next;
-            delete curr;
-            curr = nextNode;
-        }
-        head = nullptr;
-        tail = nullptr;
-        sz = 0;
-    }
-
-    // CREATE / replace with array contents
-    void create(const int* values, std::size_t count) {
-        clear();
-        for (std::size_t i = 0; i < count; ++i) {
-            insertTail(values[i]);
-        }
-    }
-
-    // INSERT at head (O(1))
-    void insertHead(int value) {
-        Node* node = new Node(value, head);
-        head = node;
-        if (tail == nullptr) {
-            tail = node;
-        }
-        ++sz;
-    }
-
-    // INSERT at tail (O(1) thanks to tail pointer)
-    void insertTail(int value) {
-        Node* node = new Node(value);
-        if (tail == nullptr) {
-            head = tail = node;
-        } else {
-            tail->next = node;
-            tail = node;
-        }
-        ++sz;
-    }
-
-    // INSERT at index [0..sz] (O(n))
-    void insertAt(std::size_t index, int value) {
-        if (index > sz) {
-            throw std::out_of_range("Insert index out of bounds");
-        }
-        if (index == 0) {
-            insertHead(value);
-            return;
-        }
-        if (index == sz) {
-            insertTail(value);
-            return;
-        }
-        Node* prev = head;
-        for (std::size_t i = 0; i + 1 < index; ++i) {
-            prev = prev->next;
-        }
-        prev->next = new Node(value, prev->next);
-        ++sz;
-    }
-
-    // READ value at index (O(n))
-    int read(std::size_t index) const {
-        if (index >= sz) {
-            throw std::out_of_range("Read index out of bounds");
-        }
-        Node* curr = head;
-        for (std::size_t i = 0; i < index; ++i) {
-            curr = curr->next;
-        }
-        return curr->data;
-    }
-
-    // SEARCH first occurrence returning index or -1 (O(n))
-    int search(int target) const {
-        Node* curr = head;
-        std::size_t idx = 0;
-        while (curr != nullptr) {
-            if (curr->data == target) {
-                return static_cast<int>(idx);
-            }
-            curr = curr->next;
-            ++idx;
-        }
-        return -1;
-    }
-
-    // UPDATE value at index (O(n))
-    void update(std::size_t index, int newValue) {
-        if (index >= sz) {
-            throw std::out_of_range("Update index out of bounds");
-        }
-        Node* curr = head;
-        for (std::size_t i = 0; i < index; ++i) {
-            curr = curr->next;
-        }
-        curr->data = newValue;
-    }
-
-    // UPDATE first occurrence of oldValue
-    bool updateValue(int oldValue, int newValue) {
-        for (Node* curr = head; curr != nullptr; curr = curr->next) {
-            if (curr->data == oldValue) {
-                curr->data = newValue;
-                return true;
-            }
-        }
-        return false;
-    }
-
-    // DELETE first occurrence of target
-    bool deleteElement(int target) {
-        Node* prev = nullptr;
-        Node* curr = head;
-        while (curr != nullptr && curr->data != target) {
-            prev = curr;
-            curr = curr->next;
-        }
-        if (curr == nullptr) {
-            return false;
-        }
-        if (prev == nullptr) {
-            head = curr->next;
-        } else {
-            prev->next = curr->next;
-        }
-        if (curr == tail) {
-            tail = prev;
-        }
-        delete curr;
-        --sz;
-        return true;
-    }
-
-    std::size_t size() const { return sz; }
-
-    void display(const char* label = "SLL") const {
-        std::cout << label << ": ";
-        for (Node* curr = head; curr != nullptr; curr = curr->next) {
-            std::cout << curr->data << " -> ";
-        }
-        std::cout << "null (size=" << sz << ")\n";
-    }
+struct Node {
+    int data;
+    Node* next;
 };
 
-int main() {
-    SinglyLinkedList list;
-    list.display("Initial");
+Node* createNode(int val) {
+    Node* n = new Node;
+    n->data = val;
+    n->next = nullptr;
+    return n;
+}
 
-    int vals[] = {10, 20, 30, 40, 50};
-    for (int v : vals) {
-        list.insertTail(v);
+void display(Node* head) {
+    if (!head) { cout << "List is empty\n"; return; }
+    for (Node* curr = head; curr; curr = curr->next) cout << curr->data << " -> ";
+    cout << "NULL\n";
+}
+
+void insertBegin(Node* &head, int val) {
+    Node* n = createNode(val);
+    n->next = head;
+    head = n;
+}
+
+void insertEnd(Node* &head, int val) {
+    Node* n = createNode(val);
+    if (!head) { head = n; return; }
+    Node* curr = head;
+    while (curr->next) curr = curr->next;
+    curr->next = n;
+}
+
+void insertAtPos(Node* &head, int pos, int val) {
+    if (pos <= 1) { insertBegin(head, val); return; }
+    Node* curr = head;
+    for (int i = 1; i < pos - 1 && curr; i++) curr = curr->next;
+    if (!curr) { cout << "Invalid position\n"; return; }
+    Node* n = createNode(val);
+    n->next = curr->next;
+    curr->next = n;
+}
+
+void deleteBegin(Node* &head) {
+    if (!head) { cout << "List is empty\n"; return; }
+    Node* temp = head;
+    head = head->next;
+    delete temp;
+}
+
+void deleteEnd(Node* &head) {
+    if (!head) { cout << "List is empty\n"; return; }
+    if (!head->next) { delete head; head = nullptr; return; }
+    Node* curr = head;
+    while (curr->next->next) curr = curr->next;
+    delete curr->next;
+    curr->next = nullptr;
+}
+
+void deleteAtPos(Node* &head, int pos) {
+    if (!head || pos < 1) { cout << "Invalid position\n"; return; }
+    if (pos == 1) { deleteBegin(head); return; }
+    Node* curr = head;
+    for (int i = 1; i < pos - 1 && curr->next; i++) curr = curr->next;
+    if (!curr->next) { cout << "Invalid position\n"; return; }
+    Node* temp = curr->next;
+    curr->next = temp->next;
+    delete temp;
+}
+
+int search(Node* head, int key) {
+    int pos = 1;
+    for (Node* curr = head; curr; curr = curr->next, pos++) {
+        if (curr->data == key) return pos;
     }
-    list.display("After Insert");
+    return -1;
+}
 
-    std::cout << "Read index 2: " << list.read(2) << "\n";
-    std::cout << "Search 40: index " << list.search(40) << "\n";
+void update(Node* head, int pos, int val) {
+    Node* curr = head;
+    for (int i = 1; i < pos && curr; i++) curr = curr->next;
+    if (!curr || pos < 1) { cout << "Invalid position\n"; return; }
+    curr->data = val;
+}
 
-    list.updateValue(30, 35);
-    list.display("After Update 30->35");
+void freeList(Node* &head) {
+    while (head) deleteBegin(head);
+}
 
-    list.deleteElement(20);
-    list.display("Final");
+int main() {
+    Node* head = nullptr;
+    for (int x = 10; x <= 50; x += 10) insertEnd(head, x);
+    cout << "Initial: "; display(head);
+
+    insertBegin(head, 5);
+    insertAtPos(head, 3, 15);
+    cout << "After inserts (5 at head, 15 at pos 3): "; display(head);
+
+    cout << "Search 30 -> pos " << search(head, 30) << "\n";
+    update(head, 4, 25);
+    cout << "After update pos 4 to 25: "; display(head);
+
+    deleteBegin(head);
+    deleteEnd(head);
+    deleteAtPos(head, 2);
+    cout << "After deletes (begin, end, pos 2): "; display(head);
+
+    freeList(head);
     return 0;
 }

@@ -139,31 +139,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <vector>\n#include <algorithm>\n\n// Sorted BST-backed Multimap (each distinct key holds its values in insertion order)\nclass CustomMultiMap {\nprivate:\n    struct Node {\n        int key;\n        std::vector<int> values;\n        Node* left;\n        Node* right;\n        Node(int k, int v) : key(k), values(1, v), left(nullptr), right(nullptr) {}\n    };\n\n    Node* root;\n    size_t totalEntries;\n\n    static void destroy(Node* node) {\n        if (node == nullptr) return;\n        destroy(node->left);\n        destroy(node->right);\n        delete node;\n    }\n\n    static Node* findNode(Node* node, int key) {\n        while (node != nullptr) {\n            if (key < node->key) node = node->left;\n            else if (key > node->key) node = node->right;\n            else return node;\n        }\n        return nullptr;\n    }\n\n    static Node* insertRec(Node* node, int key, int value) {\n        if (node == nullptr) return new Node(key, value);\n        if (key < node->key) node->left = insertRec(node->left, key, value);\n        else if (key > node->key) node->right = insertRec(node->right, key, value);\n        else node->values.push_back(value); // duplicate key allowed!\n        return node;\n    }\n\n    static Node* minNode(Node* node) {\n        while (node != nullptr && node->left != nullptr) node = node->left;\n        return node;\n    }\n\n    static Node* eraseNodeRec(Node* node, int key, size_t& removedCount) {\n        if (node == nullptr) return nullptr;\n        if (key < node->key) {\n            node->left = eraseNodeRec(node->left, key, removedCount);\n        } else if (key > node->key) {\n            node->right = eraseNodeRec(node->right, key, removedCount);\n        } else {\n            if (removedCount == 0) removedCount = node->values.size();\n            if (node->left == nullptr) {\n                Node* r = node->right;\n                delete node;\n                return r;\n            }\n            if (node->right == nullptr) {\n                Node* l = node->left;\n                delete node;\n                return l;\n            }\n            Node* succ = minNode(node->right);\n            node->key = succ->key;\n            node->values = succ->values;\n            size_t dummy = 1; // don't double-count successor's values\n            node->right = eraseNodeRec(node->right, succ->key, dummy);\n        }\n        return node;\n    }\n\n    static void inOrderPrint(const Node* node) {\n        if (node == nullptr) return;\n        inOrderPrint(node->left);\n        std::cout << node->key << \":[\";\n        for (size_t i = 0; i < node->values.size(); ++i) {\n            std::cout << node->values[i];\n            if (i + 1 < node->values.size()) std::cout << \",\";\n        }\n        std::cout << \"] \";\n        inOrderPrint(node->right);\n    }\n\npublic:\n    CustomMultiMap() : root(nullptr), totalEntries(0) {}\n    ~CustomMultiMap() { destroy(root); }\n\n    CustomMultiMap(const CustomMultiMap&) = delete;\n    CustomMultiMap& operator=(const CustomMultiMap&) = delete;\n\n    // CREATE: always inserts (duplicate keys append)\n    void insert(int key, int value) {\n        root = insertRec(root, key, value);\n        ++totalEntries;\n    }\n\n    // READ: return all values for a key\n    std::vector<int> findAll(int key) const {\n        Node* n = findNode(root, key);\n        return n ? n->values : std::vector<int>();\n    }\n\n    size_t count(int key) const {\n        Node* n = findNode(root, key);\n        return n ? n->values.size() : 0;\n    }\n\n    // UPDATE: replace first matching (key, oldVal) -> (key, newVal)\n    bool updateOne(int key, int oldVal, int newVal) {\n        Node* n = findNode(root, key);\n        if (n == nullptr) return false;\n        for (size_t i = 0; i < n->values.size(); ++i) {\n            if (n->values[i] == oldVal) {\n                n->values[i] = newVal;\n                return true;\n            }\n        }\n        return false;\n    }\n\n    // DELETE: remove a single (key, value) pair\n    bool eraseOne(int key, int value) {\n        Node* n = findNode(root, key);\n        if (n == nullptr) return false;\n        auto it = std::find(n->values.begin(), n->values.end(), value);\n        if (it == n->values.end()) return false;\n        n->values.erase(it);\n        --totalEntries;\n        if (n->values.empty()) {\n            size_t dummy = 1;\n            root = eraseNodeRec(root, key, dummy);\n        }\n        return true;\n    }\n\n    // DELETE: remove ALL pairs with this key\n    size_t eraseAll(int key) {\n        size_t removed = 0;\n        root = eraseNodeRec(root, key, removed);\n        totalEntries -= removed;\n        return removed;\n    }\n\n    size_t size() const { return totalEntries; }\n\n    void display() const {\n        std::cout << \"{ \";\n        inOrderPrint(root);\n        std::cout << \"} (total=\" << totalEntries << \")\\n\";\n    }\n};\n\nint main() {\n    CustomMultiMap mm;\n\n    std::cout << \"=== CREATE (including duplicate key 20) ===\\n\";\n    mm.insert(30, 300);\n    mm.insert(10, 100);\n    mm.insert(50, 500);\n    mm.insert(20, 200);\n    mm.insert(20, 205);\n    mm.insert(40, 400);\n    mm.display();\n\n    std::cout << \"=== READ (key 20) ===\\n\";\n    std::vector<int> vals = mm.findAll(20);\n    std::cout << \"count(20) = \" << mm.count(20) << \", values = [\";\n    for (size_t i = 0; i < vals.size(); ++i) {\n        std::cout << vals[i] << (i + 1 < vals.size() ? \", \" : \"\");\n    }\n    std::cout << \"]\\n\";\n\n    std::cout << \"=== UPDATE (30: 300 -> 35) ===\\n\";\n    mm.updateOne(30, 300, 35);\n    mm.display();\n\n    std::cout << \"=== DELETE ONE (20, 200) ===\\n\";\n    mm.eraseOne(20, 200);\n    mm.display();\n\n    std::cout << \"=== DELETE ALL (20) ===\\n\";\n    std::cout << \"removed count: \" << mm.eraseAll(20) << \"\\n\";\n    mm.display();\n    return 0;\n}",
-    "scratchOutput": "=== CREATE (including duplicate key 20) ===\n{ 10:[100] 20:[200,205] 30:[300] 40:[400] 50:[500] } (total=6)\n=== READ (key 20) ===\ncount(20) = 2, values = [200, 205]\n=== UPDATE (30: 300 -> 35) ===\n{ 10:[100] 20:[200,205] 30:[35] 40:[400] 50:[500] } (total=6)\n=== DELETE ONE (20, 200) ===\n{ 10:[100] 20:[205] 30:[35] 40:[400] 50:[500] } (total=5)\n=== DELETE ALL (20) ===\nremoved count: 1\n{ 10:[100] 30:[35] 40:[400] 50:[500] } (total=4)",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int SIZE = 10;\n\nstruct Node {\n    int key, val;\n    Node* next;\n};\n\nNode* table[SIZE];\n\nint hashFunc(int key) {\n    return ((key % SIZE) + SIZE) % SIZE;\n}\n\nvoid insert(int key, int val) {\n    int idx = hashFunc(key);\n    Node* newNode = new Node{key, val, nullptr};\n    if (table[idx] == nullptr) {\n        table[idx] = newNode;\n        return;\n    }\n    Node* temp = table[idx];\n    while (temp->next != nullptr) temp = temp->next;\n    temp->next = newNode;\n}\n\nvoid search(int key) {\n    int idx = hashFunc(key);\n    bool found = false;\n    cout << \"search(\" << key << \"): \";\n    for (Node* temp = table[idx]; temp != nullptr; temp = temp->next) {\n        if (temp->key == key) {\n            cout << temp->val << \" \";\n            found = true;\n        }\n    }\n    if (!found) cout << \"not found\";\n    cout << \"\\n\";\n}\n\nvoid updateOne(int key, int oldVal, int newVal) {\n    int idx = hashFunc(key);\n    for (Node* temp = table[idx]; temp != nullptr; temp = temp->next) {\n        if (temp->key == key && temp->val == oldVal) {\n            temp->val = newVal;\n            cout << \"Updated (\" << key << \":\" << oldVal << \") -> \" << newVal << \"\\n\";\n            return;\n        }\n    }\n    cout << \"Pair (\" << key << \":\" << oldVal << \") not found\\n\";\n}\n\nvoid deleteOne(int key, int val) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    Node* prev = nullptr;\n    while (temp != nullptr) {\n        if (temp->key == key && temp->val == val) {\n            if (prev == nullptr) table[idx] = temp->next;\n            else prev->next = temp->next;\n            delete temp;\n            cout << \"Deleted (\" << key << \":\" << val << \")\\n\";\n            return;\n        }\n        prev = temp;\n        temp = temp->next;\n    }\n    cout << \"Pair (\" << key << \":\" << val << \") not found\\n\";\n}\n\nvoid display() {\n    bool empty = true;\n    for (int i = 0; i < SIZE; i++) {\n        if (table[i] == nullptr) continue;\n        empty = false;\n        cout << \"[\" << i << \"] -> \";\n        for (Node* temp = table[i]; temp != nullptr; temp = temp->next)\n            cout << \"(\" << temp->key << \":\" << temp->val << \") \";\n        cout << \"\\n\";\n    }\n    if (empty) cout << \"(empty multimap)\\n\";\n}\n\nint main() {\n    insert(10, 100);\n    insert(20, 200);\n    insert(20, 205);\n    insert(32, 300);\n    display();\n    search(20);\n    search(99);\n    updateOne(20, 205, 250);\n    deleteOne(20, 200);\n    deleteOne(99, 1);\n    display();\n    return 0;\n}",
+    "scratchOutput": "[0] -> (10:100) (20:200) (20:205) \n[2] -> (32:300) \nsearch(20): 200 205 \nsearch(99): not found\nUpdated (20:205) -> 250\nDeleted (20:200)\nPair (99:1) not found\n[0] -> (10:100) (20:250) \n[2] -> (32:300) ",
     "codeSections": [
       {
-        "title": "Key-Grouped BST Nodes",
-        "explanation": "Each BST node stores one distinct `key` plus a `std::vector<int>` of all values inserted under that key, preserving insertion order."
+        "title": "Duplicate-Friendly Chaining",
+        "explanation": "Uses `Node* table[SIZE]` (`SIZE = 10`) where `insert` always appends to the bucket chain without rejecting duplicate keys."
       },
       {
-        "title": "Always-Succeeding `insert()`",
-        "explanation": "If `key` already exists, `insertRec` appends to `node->values`; otherwise it creates a new node."
+        "title": "Multi-Value `search()`",
+        "explanation": "Scans the entire bucket chain for `key` and prints every matching value (or `not found` if absent)."
       },
       {
-        "title": "Targeted `updateOne()` & `eraseOne()`",
-        "explanation": "Updates or removes only the matching value under `key`. If the vector becomes empty, `eraseNodeRec` safely deletes the BST node."
+        "title": "Targeted `updateOne()` & `deleteOne()`",
+        "explanation": "Matches both `key` and `val` so only the intended duplicate entry is modified or removed."
       },
       {
-        "title": "Bulk `eraseAll(key)`",
-        "explanation": "Tracks removed value count via `removedCount` while handling all 3 standard BST deletion cases (0, 1, or 2 children)."
+        "title": "Display",
+        "explanation": "Prints all non-empty buckets preserving the insertion order of duplicate entries."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::multimap",
     "stlNote": "`std::multimap<K, V>` (`<map>`) keeps duplicate keys **sorted** using a Red-Black Tree (`O(log n)`). For hash-based `O(1)` average duplicate-key mapping, use `std::unordered_multimap<K, V>` (`<unordered_map>`).",
-    "stlCode": "#include <iostream>\n#include <map>\n#include <string>\n#include <utility>\n\nvoid printAll(const std::multimap<int, std::string>& mm, const char* label) {\n    std::cout << label << \"{ \";\n    for (auto it = mm.begin(); it != mm.end(); ++it) {\n        std::cout << it->first << \":\" << it->second << \" \";\n    }\n    std::cout << \"}(size=\" << mm.size() << \")\\n\";\n}\n\nint main() {\n    std::multimap<int, std::string> mm;\n\n    // CREATE (duplicate key 20 allowed; returns iterator directly)\n    mm.emplace(10, \"ten\");\n    mm.emplace(20, \"twenty-a\");\n    mm.emplace(20, \"twenty-b\");\n    mm.emplace(30, \"thirty\");\n    mm.emplace(40, \"forty\");\n    mm.emplace(50, \"fifty\");\n    printAll(mm, \"After CREATE: \");\n\n    // READ via count + equal_range\n    std::cout << \"count(20) = \" << mm.count(20) << \"\\n\";\n    auto range = mm.equal_range(20);\n    std::cout << \"equal_range(20): \";\n    for (auto it = range.first; it != range.second; ++it) {\n        std::cout << it->second << \" \";\n    }\n    std::cout << \"\\n\";\n\n    // UPDATE via iterator (no operator[]!)\n    auto it30 = mm.find(30);\n    if (it30 != mm.end()) it30->second = \"thirty-five\";\n    printAll(mm, \"After UPDATE (30): \");\n\n    // DELETE single entry vs all entries for key 20\n    auto first20 = mm.find(20);\n    if (first20 != mm.end()) mm.erase(first20);\n    printAll(mm, \"After erase(iterator for 20): \");\n\n    mm.emplace(20, \"twenty-c\");\n    size_t bulk = mm.erase(20); // deletes ALL 20s!\n    std::cout << \"erase(20) removed \" << bulk << \" entries.\\n\";\n    printAll(mm, \"Final: \");\n    return 0;\n}",
-    "stlOutput": "After CREATE: { 10:ten 20:twenty-a 20:twenty-b 30:thirty 40:forty 50:fifty }(size=6)\ncount(20) = 2\nequal_range(20): twenty-a twenty-b \nAfter UPDATE (30): { 10:ten 20:twenty-a 20:twenty-b 30:thirty-five 40:forty 50:fifty }(size=6)\nAfter erase(iterator for 20): { 10:ten 20:twenty-b 30:thirty-five 40:forty 50:fifty }(size=5)\nerase(20) removed 2 entries.\nFinal: { 10:ten 30:thirty-five 40:forty 50:fifty }(size=4)",
+    "stlCode": "#include <iostream>\n#include <map>\n#include <string>\nusing namespace std;\n\nvoid printAll(const multimap<int, string>& mm) {\n    cout << \"{ \";\n    for (auto& p : mm) cout << p.first << \":\" << p.second << \" \";\n    cout << \"}\\n\";\n}\n\nint main() {\n    multimap<int, string> mm;\n    mm.insert({10, \"ten\"});\n    mm.insert({20, \"twenty-a\"});\n    mm.insert({20, \"twenty-b\"});\n    mm.insert({32, \"thirty-two\"});\n    printAll(mm);\n\n    cout << \"count(20) = \" << mm.count(20) << \"\\n\";\n    auto range = mm.equal_range(20);\n    cout << \"values for 20: \";\n    for (auto it = range.first; it != range.second; ++it) cout << it->second << \" \";\n    cout << \"\\n\";\n\n    auto it = mm.find(20);\n    if (it != mm.end()) mm.erase(it);\n    printAll(mm);\n    cout << \"erase(20) removed: \" << mm.erase(20) << \"\\n\";\n    printAll(mm);\n    return 0;\n}",
+    "stlOutput": "{ 10:ten 20:twenty-a 20:twenty-b 32:thirty-two }\ncount(20) = 2\nvalues for 20: twenty-a twenty-b \n{ 10:ten 20:twenty-b 32:thirty-two }\nerase(20) removed: 1\n{ 10:ten 32:thirty-two }",
     "stlHighlights": [
       {
         "aspect": "Sorted vs Hashed",
@@ -181,7 +181,85 @@ window.DSA_REGISTER_DS({
         "aspect": "Single vs Bulk Erase",
         "detail": "`mm.erase(it)` deletes ONE entry; `mm.erase(key)` deletes ALL entries matching `key`."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Build a simple Multimap from scratch that stores multiple values under the same key with insert, search, update, delete, and display.",
+      "approach": [
+        "Use a fixed bucket array `Node* table[SIZE]` with separate chaining.",
+        "Append every `(key, val)` node in `insert` so duplicate keys are allowed in insertion order.",
+        "Match `(key, val)` in `updateOne` and `deleteOne` so sibling entries under the same key stay intact."
+      ],
+      "explanation": [
+        {
+          "line": "while (temp->next != nullptr) temp = temp->next; temp->next = newNode;",
+          "note": "Appends at the tail so duplicate entries remain in insertion order."
+        },
+        {
+          "line": "if (temp->key == key) { cout << temp->val << \" \"; found = true; }",
+          "note": "Does not return early so all values for `key` are printed."
+        },
+        {
+          "line": "if (temp->key == key && temp->val == val)",
+          "note": "Targets a single `(key, val)` pair instead of erasing all entries for `key`."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert (10,100), (20,200), (20,205), (32,300)",
+          "detail": "Bucket 0 holds (10:100) (20:200) (20:205); bucket 2 holds (32:300)."
+        },
+        {
+          "step": "2. search(20) & search(99)",
+          "detail": "Prints 200 205 for key 20, and not found for key 99."
+        },
+        {
+          "step": "3. updateOne(20, 205, 250)",
+          "detail": "Changes only (20:205) to (20:250)."
+        },
+        {
+          "step": "4. deleteOne(20, 200) & (99, 1)",
+          "detail": "Removes (20:200), keeping (20:250); (99:1) prints not found."
+        }
+      ],
+      "timeComplexity": "Average O(1 + k) for search/update/delete where `k` is duplicates sharing the bucket; worst case O(n). Space: O(n + SIZE)."
+    },
+    "stlGuide": {
+      "problem": "Demonstrate duplicate-key storage, `equal_range`, and single vs bulk erase using `std::multimap`.",
+      "approach": [
+        "Insert multiple entries sharing key 20 with `mm.insert({k, v})`.",
+        "Use `count(20)` and `equal_range(20)` to read all values for a key.",
+        "Contrast `mm.erase(it)` (removes one pair) with `mm.erase(20)` (removes all pairs with key 20)."
+      ],
+      "explanation": [
+        {
+          "line": "auto range = mm.equal_range(20);",
+          "note": "Returns `[first, second)` iterators spanning every entry with key 20."
+        },
+        {
+          "line": "auto it = mm.find(20); if (it != mm.end()) mm.erase(it);",
+          "note": "Deletes only the first matching entry."
+        },
+        {
+          "line": "mm.erase(20);",
+          "note": "Deletes all remaining entries whose key equals 20."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 4 pairs (two for key 20)",
+          "detail": "Sorted order: { 10:ten 20:twenty-a 20:twenty-b 32:thirty-two }."
+        },
+        {
+          "step": "2. count(20) & equal_range(20)",
+          "detail": "count = 2; values: twenty-a twenty-b."
+        },
+        {
+          "step": "3. erase(it) then erase(20)",
+          "detail": "First removes twenty-a; second removes the remaining 1 entry (twenty-b)."
+        }
+      ],
+      "timeComplexity": "O(log n) for insert and single-iterator erase; O(log n + k) for `count`, `equal_range`, and bulk `erase(key)`."
+    }
   },
   "complexity": {
     "rows": [

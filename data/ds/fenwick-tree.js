@@ -137,28 +137,24 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <vector>\n\nclass FenwickTree {\nprivate:\n    int n;\n    std::vector<int> arr; // 1-based original values\n    std::vector<int> bit; // 1-based Binary Indexed Tree\n\n    static int lowbit(int i) {\n        return i & -i;\n    }\n\n    // O(n) construction using parent propagation\n    void buildFromArr() {\n        bit.assign(n + 1, 0);\n        for (int i = 1; i <= n; ++i) {\n            bit[i] += arr[i];\n            int parent = i + lowbit(i);\n            if (parent <= n) {\n                bit[parent] += bit[i];\n            }\n        }\n    }\n\npublic:\n    FenwickTree() : n(0), arr(1, 0), bit(1, 0) {}\n\n    explicit FenwickTree(const std::vector<int>& values) {\n        build(values);\n    }\n\n    // CREATE / BUILD in O(n)\n    void build(const std::vector<int>& values) {\n        n = static_cast<int>(values.size());\n        arr.assign(n + 1, 0);\n        for (int i = 0; i < n; ++i) {\n            arr[i + 1] = values[i];\n        }\n        buildFromArr();\n    }\n\n    int size() const { return n; }\n    bool empty() const { return n == 0; }\n\n    // INSERT at end in O(log n) without full rebuild\n    void pushBack(int value) {\n        ++n;\n        arr.push_back(value);\n        int sum = value;\n        int span = lowbit(n);\n        for (int idx = n - 1; idx > n - span; idx -= lowbit(idx)) {\n            sum += bit[idx];\n        }\n        bit.push_back(sum);\n    }\n\n    // UPDATE: add delta at 1-based index in O(log n)\n    bool pointAdd(int idx, int delta) {\n        if (idx < 1 || idx > n) return false;\n        arr[idx] += delta;\n        for (int i = idx; i <= n; i += lowbit(i)) {\n            bit[i] += delta;\n        }\n        return true;\n    }\n\n    // UPDATE: set arr[idx] = newValue in O(log n)\n    bool pointSet(int idx, int newValue) {\n        if (idx < 1 || idx > n) return false;\n        int delta = newValue - arr[idx];\n        return pointAdd(idx, delta);\n    }\n\n    // READ: prefix sum arr[1..idx] in O(log n)\n    int prefixSum(int idx) const {\n        if (idx < 1) return 0;\n        if (idx > n) idx = n;\n        int sum = 0;\n        for (int i = idx; i > 0; i -= lowbit(i)) {\n            sum += bit[i];\n        }\n        return sum;\n    }\n\n    // READ: range sum arr[l..r] in O(log n)\n    int rangeSum(int l, int r) const {\n        if (n == 0 || l > r) return 0;\n        if (l < 1) l = 1;\n        if (r > n) r = n;\n        return prefixSum(r) - prefixSum(l - 1);\n    }\n\n    // READ: access element at 1-based index in O(1) (via arr)\n    int get(int idx) const {\n        if (idx < 1 || idx > n) return 0;\n        return arr[idx];\n    }\n\n    // READ: linear search returning 1-based index or -1\n    int search(int target) const {\n        for (int i = 1; i <= n; ++i) {\n            if (arr[i] == target) return i;\n        }\n        return -1;\n    }\n\n    // DELETE (logical zeroing) in O(log n): keeps indices stable\n    bool logicalDelete(int idx) {\n        if (idx < 1 || idx > n) return false;\n        return pointSet(idx, 0);\n    }\n\n    // DELETE (physical removal + O(n) rebuild)\n    bool deleteAndRebuild(int idx) {\n        if (idx < 1 || idx > n) return false;\n        arr.erase(arr.begin() + idx);\n        --n;\n        buildFromArr();\n        return true;\n    }\n\n    void display() const {\n        std::cout << \"arr[1..\" << n << \"]: [\";\n        for (int i = 1; i <= n; ++i) {\n            std::cout << arr[i] << (i < n ? \", \" : \"\");\n        }\n        std::cout << \"] | bit[1..\" << n << \"]: [\";\n        for (int i = 1; i <= n; ++i) {\n            std::cout << bit[i] << (i < n ? \", \" : \"\");\n        }\n        std::cout << \"]\\n\";\n    }\n};\n\nint main() {\n    FenwickTree ft;\n    std::cout << \"Empty BIT? \" << (ft.empty() ? \"yes\" : \"no\") << \"\\n\";\n\n    // Build O(n) with 10, 20, 30, 40, 50\n    ft.build({10, 20, 30, 40, 50});\n    std::cout << \"After build: \";\n    ft.display();\n\n    // Read operations\n    std::cout << \"prefixSum(3) = \" << ft.prefixSum(3) << \"\\n\";\n    std::cout << \"rangeSum(2, 4) = \" << ft.rangeSum(2, 4) << \"\\n\";\n    std::cout << \"search(30) index = \" << ft.search(30) << \"\\n\";\n\n    // Update: 30 -> 35 (index 3)\n    ft.pointSet(3, 35);\n    std::cout << \"After pointSet(3, 35): \";\n    ft.display();\n    std::cout << \"rangeSum(2, 4) = \" << ft.rangeSum(2, 4) << \"\\n\";\n\n    // Insert at end in O(log n)\n    ft.pushBack(60);\n    std::cout << \"After pushBack(60): \";\n    ft.display();\n    std::cout << \"prefixSum(6) = \" << ft.prefixSum(6) << \"\\n\";\n\n    // Logical delete index 2 (20 -> 0)\n    ft.logicalDelete(2);\n    std::cout << \"After logicalDelete(2): \";\n    ft.display();\n    std::cout << \"rangeSum(1, 3) = \" << ft.rangeSum(1, 3) << \"\\n\";\n\n    // Physical delete index 2 + O(n) rebuild\n    ft.deleteAndRebuild(2);\n    std::cout << \"After deleteAndRebuild(2): \";\n    ft.display();\n    std::cout << \"rangeSum(1, 3) = \" << ft.rangeSum(1, 3) << \"\\n\";\n\n    return 0;\n}\n",
-    "scratchOutput": "Empty BIT? yes\nAfter build: arr[1..5]: [10, 20, 30, 40, 50] | bit[1..5]: [10, 30, 30, 100, 50]\nprefixSum(3) = 60\nrangeSum(2, 4) = 90\nsearch(30) index = 3\nAfter pointSet(3, 35): arr[1..5]: [10, 20, 35, 40, 50] | bit[1..5]: [10, 30, 35, 105, 50]\nrangeSum(2, 4) = 95\nAfter pushBack(60): arr[1..6]: [10, 20, 35, 40, 50, 60] | bit[1..6]: [10, 30, 35, 105, 50, 110]\nprefixSum(6) = 215\nAfter logicalDelete(2): arr[1..6]: [10, 0, 35, 40, 50, 60] | bit[1..6]: [10, 10, 35, 85, 50, 110]\nrangeSum(1, 3) = 45\nAfter deleteAndRebuild(2): arr[1..5]: [10, 35, 40, 50, 60] | bit[1..5]: [10, 45, 40, 135, 60]\nrangeSum(1, 3) = 85",
+    "scratchCode": "#include <iostream>\n#include <vector>\nusing namespace std;\n\nconst int MAXN = 100;\nint n = 0;\nint arr[MAXN];  // 1-based original values\nint bit[MAXN];  // 1-based Binary Indexed Tree\n\nvoid add(int i, int delta) {\n    while (i <= n) {\n        bit[i] += delta;\n        i += i & -i;  // move to parent\n    }\n}\n\nvoid build(vector<int> vals) {\n    n = (int)vals.size();\n    for (int i = 0; i <= n; i++) {\n        arr[i] = 0;\n        bit[i] = 0;\n    }\n    for (int i = 1; i <= n; i++) {\n        arr[i] = vals[i - 1];\n        add(i, arr[i]);\n    }\n}\n\nint prefixSum(int i) {\n    int sum = 0;\n    while (i > 0) {\n        sum += bit[i];\n        i -= i & -i;  // move to previous range\n    }\n    return sum;\n}\n\nint rangeSum(int l, int r) {\n    return prefixSum(r) - prefixSum(l - 1);\n}\n\nvoid update(int i, int newVal) {\n    int delta = newVal - arr[i];\n    arr[i] = newVal;\n    add(i, delta);\n}\n\nint search(int target) {\n    for (int i = 1; i <= n; i++)\n        if (arr[i] == target) return i;\n    return -1;\n}\n\n// Removing an element shifts indices, so rebuild the BIT\nvoid removeAt(int idx) {\n    vector<int> next;\n    for (int i = 1; i <= n; i++)\n        if (i != idx) next.push_back(arr[i]);\n    build(next);\n}\n\nvoid printState() {\n    cout << \"arr[1..\" << n << \"]: \";\n    for (int i = 1; i <= n; i++) cout << arr[i] << \" \";\n    cout << \"\\nbit[1..\" << n << \"]: \";\n    for (int i = 1; i <= n; i++) cout << bit[i] << \" \";\n    cout << \"\\n\";\n}\n\nint main() {\n    build({10, 20, 30, 40, 50});\n    printState();\n    cout << \"prefixSum(3) = \" << prefixSum(3) << \"\\n\";\n    cout << \"rangeSum(2, 4) = \" << rangeSum(2, 4) << \"\\n\";\n    cout << \"search(30) index = \" << search(30) << \"\\n\";\n\n    update(3, 35);\n    cout << \"\\nAfter update(3, 35):\\n\";\n    printState();\n    cout << \"rangeSum(2, 4) = \" << rangeSum(2, 4) << \"\\n\";\n\n    removeAt(2);\n    cout << \"\\nAfter removeAt(2) (rebuilt):\\n\";\n    printState();\n    cout << \"prefixSum(4) = \" << prefixSum(4) << \"\\n\";\n    return 0;\n}",
+    "scratchOutput": "arr[1..5]: 10 20 30 40 50 \nbit[1..5]: 10 30 30 100 50 \nprefixSum(3) = 60\nrangeSum(2, 4) = 90\nsearch(30) index = 3\n\nAfter update(3, 35):\narr[1..5]: 10 20 35 40 50 \nbit[1..5]: 10 30 35 105 50 \nrangeSum(2, 4) = 95\n\nAfter removeAt(2) (rebuilt):\narr[1..4]: 10 35 40 50 \nbit[1..4]: 10 45 40 135 \nprefixSum(4) = 135",
     "codeSections": [
       {
-        "title": "lowbit(i) & buildFromArr()",
-        "explanation": "Uses `i & -i` and a single forward pass to propagate each node's value to `i + lowbit(i)` in `O(n)` time."
+        "title": "add(i, delta)",
+        "explanation": "Walks upward using `i += i & -i` to update every range bucket that includes index `i`."
       },
       {
-        "title": "pushBack(value)",
-        "explanation": "Appends to `arr` and computes the new `bit[n]` by summing disjoint trailing sub-ranges inside `lowbit(n)`."
+        "title": "prefixSum & rangeSum",
+        "explanation": "Walks downward using `i -= i & -i` to sum disjoint power-of-two blocks in `O(log n)`."
       },
       {
-        "title": "pointAdd / pointSet",
-        "explanation": "Maintains backing `arr` alongside `bit` so assignments compute `delta = newValue - arr[idx]` in `O(1)` before propagating."
+        "title": "update(i, newVal)",
+        "explanation": "Computes `delta = newVal - arr[i]`, updates `arr[i]`, and calls `add(i, delta)`."
       },
       {
-        "title": "prefixSum / rangeSum",
-        "explanation": "Strips `lowbit` downward to accumulate `[1..idx]`, then subtracts `prefixSum(l - 1)` for arbitrary `[l..r]` queries."
-      },
-      {
-        "title": "logicalDelete vs deleteAndRebuild",
-        "explanation": "Demonstrates both `O(log n)` zeroing (preserving indices) and `O(n)` physical removal with rebuild."
+        "title": "removeAt(idx)",
+        "explanation": "Because deleting shifts array indices, it rebuilds the BIT from the remaining elements in `O(n log n)`."
       }
     ],
     "stlApplicable": false,
@@ -166,7 +162,57 @@ window.DSA_REGISTER_DS({
     "stlNote": "The C++17 STL has no built-in Fenwick Tree container. `std::partial_sum` builds a static prefix array in `O(n)`, but point updates still take `O(n)` unless you wrap `std::vector` with the `lowbit` logic shown above.",
     "stlCode": "",
     "stlOutput": "",
-    "stlHighlights": []
+    "stlHighlights": [],
+    "codeGuide": {
+      "problem": "Support fast point updates and range sum queries (`sum(l..r)`) on an array without recomputing sums from scratch each time.",
+      "approach": [
+        "Use 1-based arrays `arr[]` (actual values) and `bit[]` (partial sums).",
+        "Notice `i & -i` isolates the lowest set bit of `i`, which is the size of the range stored at `bit[i]`.",
+        "To add a delta, jump forward by `i += i & -i` until `i > n`.",
+        "To compute prefix sum, jump backward by `i -= i & -i` until `i == 0`."
+      ],
+      "explanation": [
+        {
+          "line": "i += i & -i;",
+          "note": "Moves to the next parent bucket covering index `i`."
+        },
+        {
+          "line": "i -= i & -i;",
+          "note": "Drops the lowest set bit to jump to the previous non-overlapping block."
+        },
+        {
+          "line": "prefixSum(r) - prefixSum(l - 1)",
+          "note": "Cancels out elements before `l`, leaving the exact sum on `[l..r]`."
+        },
+        {
+          "line": "removeAt(idx)",
+          "note": "A BIT has fixed positions, so removing an element rebuilds `bit[]` from scratch."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "build({10,20,30,40,50})",
+          "detail": "`bit[1..5]` becomes `[10, 30, 30, 100, 50]`."
+        },
+        {
+          "step": "prefixSum(3)",
+          "detail": "Reads `bit[3] (30) + bit[2] (30) = 60`."
+        },
+        {
+          "step": "rangeSum(2, 4)",
+          "detail": "`prefixSum(4) - prefixSum(1) = 100 - 10 = 90`."
+        },
+        {
+          "step": "update(3, 35)",
+          "detail": "Adds `delta = +5` to `bit[3]` (35) and `bit[4]` (105)."
+        },
+        {
+          "step": "removeAt(2)",
+          "detail": "Drops `20` and rebuilds `arr = [10, 35, 40, 50]`, `prefixSum(4) = 135`."
+        }
+      ],
+      "timeComplexity": "Build: `O(n log n)` | Update / Prefix Sum / Range Sum: `O(log n)` | Search: `O(n)` | Remove (rebuild): `O(n log n)` | Space: `O(n)`"
+    }
   },
   "complexity": {
     "rows": [

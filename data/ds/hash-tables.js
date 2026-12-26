@@ -174,35 +174,31 @@ window.DSA_REGISTER_DS({
     }
   },
   "implementation": {
-    "scratchCode": "#include <iostream>\n#include <vector>\n#include <algorithm>\n#include <cmath>\n#include <utility>\n\nclass HashTable {\nprivate:\n    struct Node {\n        int key;\n        int value;\n        Node* next;\n        Node(int k, int v, Node* n) : key(k), value(v), next(n) {}\n    };\n\n    std::vector<Node*> buckets;\n    size_t count;\n    double maxLoadFactor;\n\n    static bool isPrime(size_t n) {\n        if (n < 2) return false;\n        if (n == 2 || n == 3) return true;\n        if (n % 2 == 0 || n % 3 == 0) return false;\n        for (size_t i = 5; i * i <= n; i += 6) {\n            if (n % i == 0 || n % (i + 2) == 0) return false;\n        }\n        return true;\n    }\n\n    static size_t nextPrime(size_t n) {\n        while (!isPrime(n)) ++n;\n        return n;\n    }\n\n    // Simple modulo hash (kept transparent so 10, 20, 30 visibly collide at B=5)\n    size_t hashIndex(int key, size_t bucketCount) const {\n        long long k = static_cast<long long>(key);\n        long long m = static_cast<long long>(bucketCount);\n        return static_cast<size_t>(((k % m) + m) % m);\n    }\n\n    void rehash(size_t newBucketCount) {\n        std::vector<Node*> newBuckets(newBucketCount, nullptr);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nextNode = curr->next;\n                size_t idx = hashIndex(curr->key, newBucketCount);\n                curr->next = newBuckets[idx];\n                newBuckets[idx] = curr;\n                curr = nextNode;\n            }\n        }\n        buckets.swap(newBuckets);\n    }\n\n    void clearNodes() {\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                Node* nextNode = curr->next;\n                delete curr;\n                curr = nextNode;\n            }\n            buckets[i] = nullptr;\n        }\n        count = 0;\n    }\n\npublic:\n    explicit HashTable(size_t initialBuckets = 5, double maxLoad = 0.75)\n        : buckets(initialBuckets > 0 ? initialBuckets : 5, nullptr),\n          count(0),\n          maxLoadFactor(maxLoad) {}\n\n    ~HashTable() {\n        clearNodes();\n    }\n\n    HashTable(const HashTable&) = delete;\n    HashTable& operator=(const HashTable&) = delete;\n\n    // CREATE: insert new key-value pair (reject duplicate keys)\n    bool insert(int key, int value) {\n        size_t idx = hashIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        while (curr != nullptr) {\n            if (curr->key == key) return false; // duplicate key\n            curr = curr->next;\n        }\n\n        if (static_cast<double>(count + 1) / buckets.size() > maxLoadFactor) {\n            size_t newCap = nextPrime(buckets.size() * 2);\n            std::cout << \"  [Rehash] load \" << (count + 1) << \"/\" << buckets.size()\n                      << \" > \" << maxLoadFactor << \" -> resizing to \" << newCap << \" buckets\\n\";\n            rehash(newCap);\n            idx = hashIndex(key, buckets.size());\n        }\n\n        buckets[idx] = new Node(key, value, buckets[idx]);\n        ++count;\n        return true;\n    }\n\n    // READ: lookup value by key\n    bool read(int key, int& outValue) const {\n        size_t idx = hashIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        while (curr != nullptr) {\n            if (curr->key == key) {\n                outValue = curr->value;\n                return true;\n            }\n            curr = curr->next;\n        }\n        return false;\n    }\n\n    // UPDATE: modify value for existing key\n    bool update(int key, int newValue) {\n        size_t idx = hashIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        while (curr != nullptr) {\n            if (curr->key == key) {\n                curr->value = newValue;\n                return true;\n            }\n            curr = curr->next;\n        }\n        return false;\n    }\n\n    // DELETE: remove key-value pair by key\n    bool deleteElement(int key) {\n        size_t idx = hashIndex(key, buckets.size());\n        Node* curr = buckets[idx];\n        Node* prev = nullptr;\n        while (curr != nullptr) {\n            if (curr->key == key) {\n                if (prev == nullptr) {\n                    buckets[idx] = curr->next;\n                } else {\n                    prev->next = curr->next;\n                }\n                delete curr;\n                --count;\n                return true;\n            }\n            prev = curr;\n            curr = curr->next;\n        }\n        return false;\n    }\n\n    size_t size() const { return count; }\n    size_t bucketCount() const { return buckets.size(); }\n    double loadFactor() const {\n        return static_cast<double>(count) / buckets.size();\n    }\n\n    void displayBuckets() const {\n        std::cout << \"Buckets (count=\" << count << \", B=\" << buckets.size()\n                  << \", load=\" << loadFactor() << \"):\\n\";\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            if (buckets[i] == nullptr) continue;\n            std::cout << \"  [\" << i << \"] -> \";\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                std::cout << \"(\" << curr->key << \":\" << curr->value << \")\";\n                if (curr->next != nullptr) std::cout << \" -> \";\n                curr = curr->next;\n            }\n            std::cout << \"\\n\";\n        }\n    }\n\n    void displaySorted() const {\n        std::vector<std::pair<int, int>> items;\n        items.reserve(count);\n        for (size_t i = 0; i < buckets.size(); ++i) {\n            Node* curr = buckets[i];\n            while (curr != nullptr) {\n                items.push_back(std::make_pair(curr->key, curr->value));\n                curr = curr->next;\n            }\n        }\n        std::sort(items.begin(), items.end());\n        std::cout << \"Sorted entries: { \";\n        for (size_t i = 0; i < items.size(); ++i) {\n            std::cout << items[i].first << \":\" << items[i].second;\n            if (i + 1 < items.size()) std::cout << \", \";\n        }\n        std::cout << \" }\\n\";\n    }\n};\n\nint main() {\n    HashTable ht(5, 0.75);\n\n    std::cout << \"=== CREATE (10, 20, 30 collide in bucket 0) ===\\n\";\n    ht.insert(10, 100);\n    ht.insert(20, 200);\n    ht.insert(30, 300);\n    ht.displayBuckets();\n\n    std::cout << \"\\n=== TRIGGER REHASH (insert 40, 50) ===\\n\";\n    ht.insert(40, 400);\n    ht.insert(50, 500);\n    std::cout << \"Duplicate insert(20, 999): \" << (ht.insert(20, 999) ? \"OK\" : \"REJECTED\") << \"\\n\";\n    ht.displayBuckets();\n\n    std::cout << \"\\n=== READ ===\\n\";\n    int val = 0;\n    if (ht.read(30, val)) std::cout << \"read(30) = \" << val << \"\\n\";\n    std::cout << \"read(99) found? \" << (ht.read(99, val) ? \"YES\" : \"NO\") << \"\\n\";\n\n    std::cout << \"\\n=== UPDATE (30 -> 35) ===\\n\";\n    ht.update(30, 35);\n    ht.displaySorted();\n\n    std::cout << \"\\n=== DELETE (20) ===\\n\";\n    std::cout << \"delete(20): \" << (ht.deleteElement(20) ? \"DELETED\" : \"NOT FOUND\") << \"\\n\";\n    std::cout << \"delete(99): \" << (ht.deleteElement(99) ? \"DELETED\" : \"NOT FOUND\") << \"\\n\";\n    ht.displayBuckets();\n    ht.displaySorted();\n    return 0;\n}",
-    "scratchOutput": "=== CREATE (10, 20, 30 collide in bucket 0) ===\nBuckets (count=3, B=5, load=0.6):\n  [0] -> (30:300) -> (20:200) -> (10:100)\n\n=== TRIGGER REHASH (insert 40, 50) ===\n  [Rehash] load 4/5 > 0.75 -> resizing to 11 buckets\nDuplicate insert(20, 999): REJECTED\nBuckets (count=5, B=11, load=0.454545):\n  [6] -> (50:500)\n  [7] -> (40:400)\n  [8] -> (30:300)\n  [9] -> (20:200)\n  [10] -> (10:100)\n\n=== READ ===\nread(30) = 300\nread(99) found? NO\n\n=== UPDATE (30 -> 35) ===\nSorted entries: { 10:100, 20:200, 30:35, 40:400, 50:500 }\n\n=== DELETE (20) ===\ndelete(20): DELETED\ndelete(99): NOT FOUND\nBuckets (count=4, B=11, load=0.363636):\n  [6] -> (50:500)\n  [7] -> (40:400)\n  [8] -> (30:35)\n  [10] -> (10:100)\nSorted entries: { 10:100, 30:35, 40:400, 50:500 }",
+    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int SIZE = 10;\n\nstruct Node {\n    int key, val;\n    Node* next;\n};\n\nNode* table[SIZE];\n\nint hashFunc(int key) {\n    return ((key % SIZE) + SIZE) % SIZE;\n}\n\nvoid insert(int key, int val) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            cout << \"Duplicate key \" << key << \" rejected\\n\";\n            return;\n        }\n        temp = temp->next;\n    }\n    Node* newNode = new Node{key, val, table[idx]};\n    table[idx] = newNode;\n}\n\nvoid search(int key) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            cout << \"Found \" << key << \" -> \" << temp->val << \"\\n\";\n            return;\n        }\n        temp = temp->next;\n    }\n    cout << \"Key \" << key << \" not found\\n\";\n}\n\nvoid update(int key, int newVal) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            temp->val = newVal;\n            cout << \"Updated \" << key << \" -> \" << newVal << \"\\n\";\n            return;\n        }\n        temp = temp->next;\n    }\n    cout << \"Key \" << key << \" not found\\n\";\n}\n\nvoid removeKey(int key) {\n    int idx = hashFunc(key);\n    Node* temp = table[idx];\n    Node* prev = nullptr;\n    while (temp != nullptr) {\n        if (temp->key == key) {\n            if (prev == nullptr) table[idx] = temp->next;\n            else prev->next = temp->next;\n            delete temp;\n            cout << \"Deleted key \" << key << \"\\n\";\n            return;\n        }\n        prev = temp;\n        temp = temp->next;\n    }\n    cout << \"Key \" << key << \" not found\\n\";\n}\n\nvoid display() {\n    bool empty = true;\n    for (int i = 0; i < SIZE; i++) {\n        if (table[i] == nullptr) continue;\n        empty = false;\n        cout << \"[\" << i << \"] -> \";\n        Node* temp = table[i];\n        while (temp != nullptr) {\n            cout << \"(\" << temp->key << \":\" << temp->val << \") \";\n            temp = temp->next;\n        }\n        cout << \"\\n\";\n    }\n    if (empty) cout << \"(empty table)\\n\";\n}\n\nint main() {\n    insert(12, 100);\n    insert(22, 200);\n    insert(32, 300);\n    insert(15, 150);\n    insert(22, 999);\n    display();\n    search(22);\n    search(99);\n    update(32, 350);\n    removeKey(22);\n    removeKey(99);\n    display();\n    return 0;\n}",
+    "scratchOutput": "Duplicate key 22 rejected\n[2] -> (32:300) (22:200) (12:100) \n[5] -> (15:150) \nFound 22 -> 200\nKey 99 not found\nUpdated 32 -> 350\nDeleted key 22\nKey 99 not found\n[2] -> (32:350) (12:100) \n[5] -> (15:150) ",
     "codeSections": [
       {
-        "title": "Node & Bucket Storage",
-        "explanation": "Each `Node` stores `(key, value, next)`. `buckets` is a `std::vector<Node*>` whose length is always tracked explicitly alongside `count` and `maxLoadFactor`."
+        "title": "Fixed Bucket Array & Node",
+        "explanation": "Uses a fixed array `Node* table[SIZE]` (`SIZE = 10`) where each `Node` stores `key`, `val`, and `next` for separate chaining."
       },
       {
-        "title": "Hash Function & Collision Visibility",
-        "explanation": "Negative keys are normalized with `((k % m) + m) % m`. Choosing initial `B = 5` makes `10`, `20`, and `30` visibly collide in bucket `0` so you can see separate chaining in action."
+        "title": "Hash Function",
+        "explanation": "`hashFunc(key)` computes `((key % SIZE) + SIZE) % SIZE` so both positive and negative keys map safely to `0..SIZE-1`."
       },
       {
-        "title": "Prime Rehashing (`rehash`)",
-        "explanation": "When `(count + 1) / B > maxLoadFactor`, `nextPrime(2 * B)` computes the new capacity (`5 -> 11`). Existing `Node*` objects are relinked without reallocation, keeping memory addresses stable."
+        "title": "Insert & Duplicate Rejection",
+        "explanation": "`insert` scans the bucket first to reject duplicate keys, then inserts the new node at the bucket head in `O(1)`."
       },
       {
-        "title": "CRUD Methods",
-        "explanation": "`insert` rejects duplicates, `read` uses an out-parameter `int& outValue` to avoid sentinel ambiguity, `update` mutates `value` in place, and `deleteElement` handles both head and interior unlinking cleanly."
-      },
-      {
-        "title": "Lifetime Safety",
-        "explanation": "The destructor frees every linked node in every bucket. Copy construction/assignment are deleted to prevent accidental double-free of raw `Node*` pointers."
+        "title": "Search, Update & Delete",
+        "explanation": "Each operation hashes the key once to pick a single chain; `removeKey` tracks `prev` to unlink both head and middle nodes safely."
       }
     ],
     "stlApplicable": true,
     "stlName": "std::unordered_map",
     "stlNote": "The C++17 STL implements a hash table with separate chaining as `std::unordered_map<Key, Value>` (and `std::unordered_set<Key>` for keys only). It automatically manages prime bucket counts, load factor, and rehashing.",
-    "stlCode": "#include <iostream>\n#include <unordered_map>\n#include <vector>\n#include <algorithm>\n#include <utility>\n\nvoid printSorted(const std::unordered_map<int, int>& table) {\n    std::vector<std::pair<int, int>> items(table.begin(), table.end());\n    std::sort(items.begin(), items.end());\n    std::cout << \"{ \";\n    for (size_t i = 0; i < items.size(); ++i) {\n        std::cout << items[i].first << \":\" << items[i].second;\n        if (i + 1 < items.size()) std::cout << \", \";\n    }\n    std::cout << \" }\\n\";\n}\n\nint main() {\n    std::unordered_map<int, int> ht;\n    ht.max_load_factor(0.75f);\n    ht.reserve(5);\n\n    // CREATE\n    ht.insert(std::make_pair(10, 100));\n    ht.insert(std::make_pair(20, 200));\n    ht.insert(std::make_pair(30, 300));\n    ht.insert(std::make_pair(40, 400));\n    ht.emplace(50, 500);\n\n    std::cout << \"After CREATE: \";\n    printSorted(ht);\n    std::cout << \"size=\" << ht.size() << \", buckets=\" << ht.bucket_count()\n              << \", load=\" << ht.load_factor() << \"\\n\";\n\n    // READ (find avoids accidental default-insertion unlike operator[])\n    auto it = ht.find(30);\n    if (it != ht.end()) {\n        std::cout << \"read(30) = \" << it->second << \"\\n\";\n    }\n    std::cout << \"count(99) = \" << ht.count(99) << \"\\n\";\n\n    // UPDATE (C++17 insert_or_assign updates if present, inserts if absent)\n    ht.insert_or_assign(30, 35);\n    std::cout << \"After UPDATE (30->35): \";\n    printSorted(ht);\n\n    // DELETE\n    size_t erased = ht.erase(20);\n    std::cout << \"erase(20) removed: \" << erased << \"\\n\";\n    std::cout << \"Final: \";\n    printSorted(ht);\n    std::cout << \"Note: direct iteration order of unordered_map is implementation-defined.\\n\";\n    return 0;\n}",
-    "stlOutput": "After CREATE: { 10:100, 20:200, 30:300, 40:400, 50:500 }\nsize=5, buckets=7, load=0.714286\nread(30) = 300\ncount(99) = 0\nAfter UPDATE (30->35): { 10:100, 20:200, 30:35, 40:400, 50:500 }\nerase(20) removed: 1\nFinal: { 10:100, 30:35, 40:400, 50:500 }\nNote: direct iteration order of unordered_map is implementation-defined.",
+    "stlCode": "#include <iostream>\n#include <unordered_map>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nvoid printSorted(const unordered_map<int, int>& table) {\n    vector<pair<int, int>> items(table.begin(), table.end());\n    sort(items.begin(), items.end());\n    cout << \"{ \";\n    for (auto& p : items) cout << p.first << \":\" << p.second << \" \";\n    cout << \"}\\n\";\n}\n\nint main() {\n    unordered_map<int, int> table;\n    table[12] = 100;\n    table[22] = 200;\n    table[32] = 300;\n    table.insert({15, 150});\n    printSorted(table);\n\n    auto it = table.find(22);\n    if (it != table.end()) cout << \"Found 22 -> \" << it->second << \"\\n\";\n    cout << \"Key 99 found? \" << (table.count(99) ? \"Yes\" : \"No\") << \"\\n\";\n\n    table[32] = 350;\n    table.erase(22);\n    printSorted(table);\n    cout << \"size=\" << table.size() << \", buckets=\" << table.bucket_count() << \"\\n\";\n    return 0;\n}",
+    "stlOutput": "{ 12:100 15:150 22:200 32:300 }\nFound 22 -> 200\nKey 99 found? No\n{ 12:100 15:150 32:350 }\nsize=3, buckets=5",
     "stlHighlights": [
       {
         "aspect": "Header",
@@ -224,7 +220,98 @@ window.DSA_REGISTER_DS({
         "aspect": "Hash Policy",
         "detail": "Uses `std::hash<Key>` and `std::equal_to<Key>` by default; custom types require supplying a custom hash functor."
       }
-    ]
+    ],
+    "codeGuide": {
+      "problem": "Build a simple hash table from scratch that stores unique integer `(key, value)` pairs with collision handling via separate chaining.",
+      "approach": [
+        "Create a fixed-size bucket array `table[SIZE]` initialized to `nullptr`.",
+        "Map each key to a bucket index with `((key % SIZE) + SIZE) % SIZE`.",
+        "Chain colliding entries in a singly linked list at each bucket.",
+        "Scan only the target bucket chain for `insert`, `search`, `update`, and `removeKey`."
+      ],
+      "explanation": [
+        {
+          "line": "const int SIZE = 10; Node* table[SIZE];",
+          "note": "Declares 10 empty bucket pointers for separate chaining."
+        },
+        {
+          "line": "return ((key % SIZE) + SIZE) % SIZE;",
+          "note": "Prevents negative array indices when `key` is negative."
+        },
+        {
+          "line": "Node* newNode = new Node{key, val, table[idx]}; table[idx] = newNode;",
+          "note": "Inserts the new node at the head of bucket `idx` in O(1)."
+        },
+        {
+          "line": "if (prev == nullptr) table[idx] = temp->next;",
+          "note": "Handles deleting the first node in a bucket chain."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 12, 22, 32, 15",
+          "detail": "12, 22, 32 all hash to bucket 2: [2] -> (32:300) (22:200) (12:100); 15 hashes to bucket 5."
+        },
+        {
+          "step": "2. Duplicate insert(22, 999)",
+          "detail": "Bucket 2 already contains key 22, so insertion is rejected."
+        },
+        {
+          "step": "3. Search 22 & 99",
+          "detail": "22 is found in bucket 2 (value 200); 99 is missing in bucket 9."
+        },
+        {
+          "step": "4. Update 32 -> 350",
+          "detail": "Node 32 in bucket 2 is updated in place."
+        },
+        {
+          "step": "5. Delete 22 & 99",
+          "detail": "22 is unlinked from bucket 2; 99 prints not found."
+        }
+      ],
+      "timeComplexity": "Average O(1) for insert, search, update, and delete; worst case O(n) if all keys collide in one bucket. Space: O(n + SIZE)."
+    },
+    "stlGuide": {
+      "problem": "Use C++ STL `unordered_map` to perform hash-table CRUD with deterministic sorted output.",
+      "approach": [
+        "Include `<unordered_map>`, `<vector>`, and `<algorithm>`.",
+        "Insert pairs using `operator[]` or `insert`, and look up safely with `find` / `count`.",
+        "Copy entries to a `vector<pair<int, int>>` and sort before printing so output is deterministic."
+      ],
+      "explanation": [
+        {
+          "line": "unordered_map<int, int> table;",
+          "note": "Creates an STL hash table with automatic resizing."
+        },
+        {
+          "line": "auto it = table.find(22);",
+          "note": "Searches without accidentally inserting a default value."
+        },
+        {
+          "line": "table.erase(22);",
+          "note": "Removes key 22 in O(1) average time."
+        },
+        {
+          "line": "sort(items.begin(), items.end());",
+          "note": "Ensures printed order is identical across compilers and runs."
+        }
+      ],
+      "dryRun": [
+        {
+          "step": "1. Insert 12, 22, 32, 15",
+          "detail": "Sorted view: { 12:100 15:150 22:200 32:300 }."
+        },
+        {
+          "step": "2. Lookup 22 & 99",
+          "detail": "22 returns 200; count(99) returns 0 (No)."
+        },
+        {
+          "step": "3. Update 32 & Erase 22",
+          "detail": "Final sorted view: { 12:100 15:150 32:350 } with size=3."
+        }
+      ],
+      "timeComplexity": "Average O(1) for insert, find, update, and erase; O(n log n) only for the optional sorted display."
+    }
   },
   "complexity": {
     "rows": [
