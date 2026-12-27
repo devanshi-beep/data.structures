@@ -1281,6 +1281,122 @@ td code, p code, li code {
 .tok-num { color: #F6A66C; }
 .tok-fn  { color: #F5D47A; }
 
+/* ---------- Clean 4-Section Elements (Algorithms, Implementations, Problems) ---------- */
+.tag-amber { background: var(--amber); color: #FFFFFF; }
+.cx-space  { background: var(--emerald-soft); color: var(--emerald); border-color: var(--emerald); }
+
+.algo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.algo-item {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.algo-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.algo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.algo-head h3 { margin: 0; font-size: 1rem; }
+.algo-meta {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pseudo-box {
+  margin-top: 8px;
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.pseudo-label {
+  padding: 4px 11px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.pseudo-box pre {
+  margin: 0;
+  padding: 10px 13px;
+  font-family: var(--font-mono);
+  font-size: 0.81rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  color: var(--text);
+}
+
+.impl-item {
+  margin-bottom: 18px;
+}
+.impl-item:last-child { margin-bottom: 0; }
+.impl-title {
+  margin: 0 0 6px;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.problem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.problem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+}
+.problem-body { min-width: 0; flex: 1; }
+.problem-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.problem-name {
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: var(--text);
+  text-decoration: none;
+}
+.problem-name:hover { color: var(--accent); text-decoration: underline; }
+.platform-chip {
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-soft);
+  color: var(--text-muted);
+}
+.problem-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+.problem-btn { flex-shrink: 0; }
+
 /* Code Guide (1. Problem -> 7. Time Complexity) */
 .code-guide { margin-top: 10px; }
 .cg-subhead {
@@ -1519,4 +1635,6 @@ td code, p code, li code {
   .page-nav { grid-template-columns: 1fr; }
   .vs-header { grid-template-columns: 1fr; }
   .vs-badge { margin: 0 auto; }
+  .problem-row { flex-direction: column; align-items: stretch; }
+  .problem-btn { width: 100%; }
 }

@@ -3,368 +3,86 @@ window.DSA_REGISTER_DS({
   "num": 11,
   "category": "A",
   "title": "Queues",
-  "shortDesc": "A FIFO (First-In, First-Out) linear abstract data type where elements enter at the rear (enqueue) and leave from the front (dequeue) in O(1) time.",
-  "parentRelationship": "Sibling to **Stack (#10)** with opposite ordering (FIFO vs LIFO). Built cleanly on a **Singly Linked List (#6)** with `head`+`tail` pointers, or a **Circular Queue (#12)** / **Deque (#13)** (`std::queue`'s default).",
-  "tags": [
-    "Linear",
-    "FIFO",
-    "ADT",
-    "BFS",
-    "O(1) Enqueue/Dequeue"
-  ],
+  "shortDesc": "A linear FIFO (First-In, First-Out) container where items enter at the rear and leave from the front.",
   "intro": {
-    "what": "A **Queue** is a linear collection obeying the **First-In, First-Out (FIFO)** rule: the oldest element inserted is always the first element removed, just like people standing in a ticket line.",
-    "purpose": "To process requests, tasks, messages, or graph nodes fairly in the exact order they arrive.",
-    "whyDeveloped": "While a stack serves the newest request first (which can starve older items), many real-world systems require fairness and breadth-first layering where earlier arrivals must finish before newer ones.",
-    "problemSolved": "Guarantees `O(1)` arrival-order insertion (`enqueue`) and removal (`dequeue`) without shifting elements or starving early items.",
-    "whereUsed": [
-      "OS CPU ready queues, disk I/O scheduling, and printer spoolers",
-      "Message brokers and asynchronous job queues (Kafka, RabbitMQ, SQS)",
-      "Network packet buffering and HTTP request pipelines",
-      "Breadth-First Search (BFS) in graphs and level-order tree traversal"
+    "what": "A **Queue** is a linear data structure following the **First-In, First-Out (FIFO)** rule: the element inserted earliest is always removed first, just like people waiting in a ticket line.",
+    "howItWorks": "Items are added at the `rear` (`enqueue` / `push`) and removed from the `front` (`dequeue` / `pop`). A simple linear array queue advances `front` and `rear` indices forward (which can waste freed front slots unless made circular). C++ provides `std::queue` built on `std::deque` by default.",
+    "characteristics": [
+      "Strict FIFO ordering guarantees fair, arrival-order processing.",
+      "`enqueue`, `dequeue`, `front`, and `empty` run in `O(1)` time.",
+      "Linear array queues drift rightward and suffer false overflow (solved by Circular Queues #12).",
+      "No random access to middle elements."
     ],
-    "whenToUse": [
-      "Fairness matters: first arrived must be served first (FIFO)",
-      "You need shortest-path traversal in unweighted graphs (BFS)",
-      "Producer and consumer speeds differ and need a decoupling buffer",
-      "You are simulating real-world lines, call centers, or event streams"
-    ],
-    "whenToAvoid": [
-      "Most-recent-first order is required (use a **Stack #10**)",
-      "Urgency/weight determines who leaves first (use a **Priority Queue #14**)",
-      "You need both-end push/pop or sliding-window access (use a **Deque #13**)",
-      "Frequent random access, middle updates, or deletions are required"
-    ]
+    "whenUsed": "Use queues for breadth-first search (BFS), level-order tree traversal, print/job spooling, message buffers, sliding-window arrival tracking, and rate limiting."
   },
-  "internalWorking": {
-    "overview": "Our from-scratch queue uses a **singly linked list** with both `head` (`front`) and `tail` (`rear`) pointers. `enqueue` appends after `tail` and moves `tail` forward in `O(1)`. `dequeue` removes `head` and advances `head` to `head->next` in `O(1)`. When the last element is dequeued, `tail` is also reset to `nullptr` to prevent a dangling pointer.",
-    "memoryLayout": "Linked nodes scattered in heap memory (`data`, `next`). Unlike a naive fixed linear array queue — which drifts rightward and leaves dead unused slots at the front after dequeues — a linked queue reuses freed memory immediately and never runs out of capacity early.",
-    "organization": "A directed chain ordered oldest (`head` / front) to newest (`tail` / rear). Only `front()` and `back()` are exposed natively.",
-    "accessMechanism": "FIFO two-end restriction: insertions only at `rear`, removals only at `front`, peeks at `front`/`rear` (`O(1)`). Arbitrary interior access requires draining into a temporary queue (`O(n)`).",
-    "properties": [
-      "Strict FIFO invariant: first enqueued == first dequeued",
-      "Naive linear array queues either shift on dequeue (`O(n)`) or waste front slots — use a **linked list** (here) or a **Circular Queue (#12)** instead",
-      "Resetting `tail = nullptr` when dequeuing the sole node is mandatory to avoid dangling pointers",
-      "Interior search/update/delete cannot be done natively and costs `O(n)` time and `O(n)` space",
-      "Unlike `Stack` (which restores order on reversal back), a `Queue` restores order by rotating/enqueueing all `n` items through a temp queue in FIFO order"
-    ],
-    "allocation": "One heap node per active element (`new Node(val)` on enqueue, `delete old` on dequeue). Zero wasted slots and no resize spikes, though each node carries a `next` pointer overhead.",
-    "pointersRefs": "Stores `head`, `tail`, and `count`. Copy constructor and copy assignment are deleted to prevent double-free bugs.",
-    "diagram": "enqueue(10), enqueue(20), enqueue(30), enqueue(40), enqueue(50):\n\n  head (front)                               tail (rear)\n       v                                          v\n     [10|*] -> [20|*] -> [30|*] -> [40|*] -> [50|nullptr]\n     ^ dequeue                                    ^ enqueue\n       O(1)                                         O(1)\n\n  Note: Naive array queues leak front space as `front` marches right.\n        Linked queue frees nodes immediately; Circular Queue (#12) wraps indices."
-  },
-  "crud": {
-    "create": {
-      "summary": "Only one native insertion exists: `enqueue(val)` appends a new node at `rear` (`tail`).",
-      "details": [
-        "Empty case: `head = tail = node` (`O(1)`)",
-        "Non-empty case: `tail->next = node; tail = node;` (`O(1)`)"
-      ]
+  "algorithms": [
+    {
+      "name": "Array Queue (Enqueue/Dequeue)",
+      "explanation": "Store elements in an array with `front = 0` and `rear = 0` (index of next free slot). `enqueue` writes `arr[rear++] = val` if `rear < CAP`. `dequeue` increments `front` if `front < rear`. Notice that freed slots before `front` cannot be reused without shifting or wrapping around.",
+      "pseudocode": "enqueue(val):\n  if rear == CAP: overflow\n  arr[rear++] = val\n\ndequeue():\n  if front == rear: underflow\n  front = front + 1\n\npeekFront():\n  if front == rear: return error\n  return arr[front]",
+      "timeComplexity": "O(1) per operation",
+      "spaceComplexity": "O(n)"
     },
-    "read": {
-      "summary": "Native reads are `front()` and `back()` (`O(1)`). Searching interior elements drains through a temporary queue (`O(n)`).",
-      "details": [
-        "`front()` returns `head->data`; `back()` returns `tail->data` (`O(1)`)",
-        "`search(target)` must dequeue **every** element into `temp` (cannot stop early!) so remaining elements preserve exact FIFO order when moved back (`O(n)`)"
-      ]
+    {
+      "name": "Level-Order Generation (Binary Numbers 1..N)",
+      "explanation": "Start by pushing `\"1\"` into a queue. Repeat `n` times: pop the front string `s`, output it, and enqueue `s + \"0\"` and `s + \"1\"`. This performs a breadth-first traversal of the implicit binary tree of bit strings, producing `1` through `n` in exact numeric order.",
+      "pseudocode": "generateBinary(n):\n  q = queue initialized with \"1\"\n  for i = 1 to n:\n    s = q.front(); q.pop()\n    print(s)\n    q.push(s + \"0\")\n    q.push(s + \"1\")",
+      "timeComplexity": "O(n log n) total string work",
+      "spaceComplexity": "O(n log n)"
     },
-    "update": {
-      "summary": "Arbitrary updating is NOT natively supported by a queue. Replacing an interior item drains the entire queue into a temporary queue.",
-      "details": [
-        "`updateValue(oldVal, newVal)` dequeues every item, swaps the first match with `newVal` on its way into `temp`, then moves everything back (`O(n)` time & space)",
-        "In STL, `q.swap(temp)` transfers ownership back in `O(1)` instead of re-enqueuing element by element"
-      ]
-    },
-    "deleteOp": {
-      "summary": "Native delete is strictly `dequeue()` from `front` (`O(1)`). Deleting an interior element uses a temporary queue (`O(n)`).",
-      "details": [
-        "`dequeue()` unlinks `head` and resets `tail = nullptr` if the queue becomes empty (`O(1)`)",
-        "`deleteValue(target)` dequeues all items into `temp`, skipping the first matching item, then restores FIFO order (`O(n)` time & space)"
-      ]
-    },
-    "dryRun": [
-      {
-        "step": "1",
-        "operation": "Initialize empty Queue",
-        "state": "head = tail = nullptr, size = 0 -> [empty]"
-      },
-      {
-        "step": "2",
-        "operation": "enqueue(10, 20, 30, 40, 50)",
-        "state": "[front] 10 <- 20 <- 30 <- 40 <- 50 [rear], size=5"
-      },
-      {
-        "step": "3",
-        "operation": "front(), back(), search(30)",
-        "state": "front=10, back=50, search(30)=pos 2 (order preserved)"
-      },
-      {
-        "step": "4",
-        "operation": "updateValue(30, 35)",
-        "state": "[front] 10 <- 20 <- 35 <- 40 <- 50 [rear], size=5"
-      },
-      {
-        "step": "5",
-        "operation": "deleteValue(20)",
-        "state": "[front] 10 <- 35 <- 40 <- 50 [rear], size=4"
-      },
-      {
-        "step": "6",
-        "operation": "dequeue()",
-        "state": "dequeued 10 -> [front] 35 <- 40 <- 50 [rear], size=3"
-      }
-    ],
-    "specialCases": {
-      "summary": "A Queue restricts access to FIFO ends only. Unlike a Stack, you **cannot break early** when scanning with a temp queue — the remaining items must still pass through so front-to-rear order stays intact.",
-      "limitations": [
-        {
-          "title": "No Arbitrary Access, Search, Update, or Delete",
-          "explanation": "Interior nodes are unreachable through standard FIFO operations.",
-          "workaround": "Drain all elements through an auxiliary queue (`O(n)` time, `O(n)` space), or use `std::deque` (#13) if interior operations are frequent.",
-          "complexity": "O(n) time, O(n) space"
-        },
-        {
-          "title": "Must Finish Full Pass on Helper Search/Update/Delete",
-          "explanation": "Stopping early after finding `target` leaves the queue split across `this` and `temp`, corrupting FIFO order.",
-          "workaround": "Continue dequeuing the remaining items into `temp` (without mutating further) before restoring `temp` back.",
-          "complexity": "O(n)"
-        },
-        {
-          "title": "Naive Array Queue 'False Full' Problem",
-          "explanation": "In a non-circular fixed array queue, repeated dequeues advance `front` until `rear == cap - 1`, blocking new enqueues even though front slots are empty.",
-          "workaround": "Use a **Circular Queue (#12)** (modulo wrap-around) or a **linked list** (shown above).",
-          "complexity": "O(1)"
-        },
-        {
-          "title": "Empty-Queue Dangling tail & Underflow",
-          "explanation": "Forgetting to set `tail = nullptr` when dequeuing the last node leaves `tail` pointing at freed memory.",
-          "workaround": "Check `if (!head) tail = nullptr;` in `dequeue()` and always check `empty()` before `front()`/`dequeue()`.",
-          "complexity": "O(1)"
-        }
-      ]
+    {
+      "name": "Queue Using Two Stacks",
+      "explanation": "Keep an `inStack` for pushes and an `outStack` for pops. Enqueue simply pushes onto `inStack` in `O(1)`. On dequeue or front peek, if `outStack` is empty, pour all elements from `inStack` into `outStack`, reversing their order so the oldest item sits on top. Each element moves between stacks at most once.",
+      "pseudocode": "push(x): inStack.push(x)\n\nshift():\n  if outStack.empty():\n    while !inStack.empty():\n      outStack.push(inStack.top())\n      inStack.pop()\n\npop():\n  shift()\n  val = outStack.top(); outStack.pop()\n  return val",
+      "timeComplexity": "O(1) amortized per operation",
+      "spaceComplexity": "O(n)"
     }
-  },
-  "implementation": {
-    "scratchCode": "#include <iostream>\nusing namespace std;\n\nconst int MAX = 5;\nint arr[MAX];\nint front = -1, rear = -1;\n\nvoid enqueue(int x) {\n    if (rear == MAX - 1) {\n        cout << \"Queue Overflow! Cannot enqueue \" << x << endl;\n        return;\n    }\n    if (front == -1) front = 0;\n    rear++;\n    arr[rear] = x;\n    cout << \"Enqueued: \" << x << endl;\n}\n\nvoid dequeue() {\n    if (front == -1 || front > rear) {\n        cout << \"Queue Underflow! Queue is empty\" << endl;\n        return;\n    }\n    cout << \"Dequeued: \" << arr[front] << endl;\n    front++;\n    if (front > rear)\n        front = rear = -1;\n}\n\nvoid peek() {\n    if (front == -1 || front > rear) {\n        cout << \"Queue is empty\" << endl;\n        return;\n    }\n    cout << \"Front element: \" << arr[front] << endl;\n}\n\nvoid display() {\n    if (front == -1 || front > rear) {\n        cout << \"Queue is empty\" << endl;\n        return;\n    }\n    cout << \"Queue: \";\n    for (int i = front; i <= rear; i++)\n        cout << arr[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    enqueue(10);\n    enqueue(20);\n    enqueue(30);\n    enqueue(40);\n    enqueue(50);\n    enqueue(60);\n    display();\n    peek();\n    dequeue();\n    dequeue();\n    display();\n    dequeue();\n    dequeue();\n    dequeue();\n    dequeue();\n    display();\n    return 0;\n}",
-    "scratchOutput": "Enqueued: 10\nEnqueued: 20\nEnqueued: 30\nEnqueued: 40\nEnqueued: 50\nQueue Overflow! Cannot enqueue 60\nQueue: 10 20 30 40 50 \nFront element: 10\nDequeued: 10\nDequeued: 20\nQueue: 30 40 50 \nDequeued: 30\nDequeued: 40\nDequeued: 50\nQueue Underflow! Queue is empty\nQueue is empty",
-    "codeSections": [
-      {
-        "title": "Array with front & rear",
-        "explanation": "Uses `int arr[MAX]` with `front = rear = -1` when empty. New items enter at `rear` and leave from `front`."
-      },
-      {
-        "title": "enqueue() with Overflow Check",
-        "explanation": "Rejects insertion when `rear == MAX - 1`. On the first insert, `front` is moved from `-1` to `0`."
-      },
-      {
-        "title": "dequeue() with Reset Guard",
-        "explanation": "Checks `front == -1 || front > rear` for underflow, prints and advances `front`, and resets both pointers to `-1` when the last item is removed."
-      },
-      {
-        "title": "peek() & display()",
-        "explanation": "`peek()` reads `arr[front]` in `O(1)`. `display()` loops from `front` to `rear` to print FIFO order."
-      }
-    ],
-    "stlApplicable": true,
-    "stlName": "std::queue<T>",
-    "stlNote": "Defined in `<queue>`, `std::queue<T>` is a container adapter wrapping `std::deque<T>` by default (also accepts `std::list<T>`, though NOT `std::vector<T>` because `std::vector` lacks `pop_front()`). `pop()` returns `void`, so read `front()` before calling `pop()`.",
-    "stlCode": "#include <iostream>\n#include <queue>\nusing namespace std;\n\nint main() {\n    queue<int> q;\n    q.push(10);\n    q.push(20);\n    q.push(30);\n\n    cout << \"Size: \" << q.size() << endl;\n    cout << \"Front: \" << q.front() << endl;\n    cout << \"Back: \" << q.back() << endl;\n\n    q.pop();\n    cout << \"After pop, Front: \" << q.front() << endl;\n\n    cout << \"Remaining: \";\n    while (!q.empty()) {\n        cout << q.front() << \" \";\n        q.pop();\n    }\n    cout << endl;\n    return 0;\n}",
-    "stlOutput": "Size: 3\nFront: 10\nBack: 30\nAfter pop, Front: 20\nRemaining: 20 30 ",
-    "stlHighlights": [
-      {
-        "aspect": "Header & Default Backing",
-        "detail": "`#include <queue>`; wraps `std::deque<T>` by default. Cannot wrap `std::vector<T>` (no `O(1)` `pop_front`)."
-      },
-      {
-        "aspect": "`q.swap(temp)` Optimization",
-        "detail": "Replaces `q` with the filtered `temp` queue in `O(1)` instead of draining back element by element."
-      },
-      {
-        "aspect": "No Iterators",
-        "detail": "`begin()`/`end()` are omitted to enforce strict FIFO discipline. Pass by value or use `std::deque` when traversal is needed."
-      },
-      {
-        "aspect": "`front()` and `back()`",
-        "detail": "Unlike `std::stack`, `std::queue` lets you peek both ends in `O(1)`."
-      }
-    ],
-    "codeGuide": {
-      "problem": "Implement a linear array-based Queue in C++ with enqueue, dequeue, peek, display, and overflow/underflow handling.",
-      "approach": [
-        "Keep an array `arr[MAX]` and two indices `front` and `rear`, both initialized to `-1`.",
-        "Insert at `++rear` (setting `front = 0` for the first item) after checking `rear == MAX - 1`.",
-        "Remove from `front++` after checking if empty, and reset `front = rear = -1` when the queue becomes empty.",
-        "Display elements by looping `i` from `front` to `rear`."
-      ],
-      "explanation": [
-        {
-          "line": "if (rear == MAX - 1)",
-          "note": "Linear queue is full when `rear` reaches the last index of `arr`."
-        },
-        {
-          "line": "if (front == -1) front = 0;",
-          "note": "Initializes `front` on the very first enqueue."
-        },
-        {
-          "line": "if (front > rear) front = rear = -1;",
-          "note": "Resets the queue cleanly so slots can be reused once it becomes completely empty."
-        },
-        {
-          "line": "for (int i = front; i <= rear; i++)",
-          "note": "Prints all active elements in FIFO order."
-        }
-      ],
-      "dryRun": [
-        {
-          "step": "Enqueue 10, 20, 30, 40, 50",
-          "detail": "`front = 0`, `rear = 4`; queue holds `[10, 20, 30, 40, 50]`."
-        },
-        {
-          "step": "Enqueue 60",
-          "detail": "`rear == MAX - 1`, so prints `Queue Overflow!`."
-        },
-        {
-          "step": "Dequeue twice",
-          "detail": "Removes `10` and `20`; `front = 2`, remaining queue is `30 40 50`."
-        },
-        {
-          "step": "Dequeue remaining + 1 extra",
-          "detail": "Removes `30, 40, 50`, resets `front = rear = -1`, then extra dequeue triggers underflow."
-        }
-      ],
-      "timeComplexity": "Enqueue, Dequeue, Peek: O(1), Display: O(n), Space: O(MAX)"
+  ],
+  "implementations": [
+    {
+      "name": "Array Queue (Enqueue/Dequeue)",
+      "code": "#include <iostream>\nusing namespace std;\n\nclass LinearQueue {\n    static const int CAP = 5;\n    int arr[CAP];\n    int frontIdx = 0;\n    int rearIdx = 0;\npublic:\n    bool empty() const { return frontIdx == rearIdx; }\n    bool full() const { return rearIdx == CAP; }\n\n    void enqueue(int val) {\n        if (full()) { cout << \"Queue full\\n\"; return; }\n        arr[rearIdx++] = val;\n    }\n\n    void dequeue() {\n        if (empty()) { cout << \"Queue empty\\n\"; return; }\n        ++frontIdx;\n    }\n\n    int front() const { return empty() ? -1 : arr[frontIdx]; }\n};\n\nint main() {\n    LinearQueue q;\n    q.enqueue(10);\n    q.enqueue(20);\n    q.enqueue(30);\n    cout << \"Front: \" << q.front() << \"\\n\";\n    q.dequeue();\n    cout << \"After dequeue, front: \" << q.front() << \"\\n\";\n    cout << \"Remaining: \";\n    while (!q.empty()) {\n        cout << q.front() << \" \";\n        q.dequeue();\n    }\n    cout << \"\\n\";\n    return 0;\n}",
+      "output": "Front: 10\nAfter dequeue, front: 20\nRemaining: 20 30 "
     },
-    "stlGuide": {
-      "problem": "Demonstrate FIFO queue operations using C++ STL `std::queue`.",
-      "approach": [
-        "Include `<queue>` and declare `queue<int> q;`.",
-        "Use `push()` to enqueue at the back, `front()` and `back()` to peek, and `pop()` to dequeue from the front.",
-        "Drain the queue using `while (!q.empty())`."
-      ],
-      "explanation": [
-        {
-          "line": "queue<int> q;",
-          "note": "Declares an STL queue backed by `std::deque<int>`."
-        },
-        {
-          "line": "q.front(); q.back();",
-          "note": "Unlike `std::stack`, a queue lets you peek both ends in O(1)."
-        },
-        {
-          "line": "q.pop();",
-          "note": "Removes the front element and returns `void`."
-        }
-      ],
-      "dryRun": [
-        {
-          "step": "Push 10, 20, 30",
-          "detail": "`size() = 3`, `front() = 10`, `back() = 30`."
-        },
-        {
-          "step": "Pop once",
-          "detail": "Removes `10`; `front()` is now `20`."
-        },
-        {
-          "step": "Drain remaining",
-          "detail": "Prints `20 30` in FIFO order."
-        }
-      ],
-      "timeComplexity": "push, pop, front, back, size, empty: O(1)"
+    {
+      "name": "Level-Order Generation (Binary Numbers 1..N)",
+      "code": "#include <iostream>\n#include <queue>\n#include <string>\nusing namespace std;\n\nvoid generateBinary(int n) {\n    queue<string> q;\n    q.push(\"1\");\n    for (int i = 1; i <= n; ++i) {\n        string cur = q.front();\n        q.pop();\n        cout << cur << (i == n ? \"\\n\" : \" \");\n        q.push(cur + \"0\");\n        q.push(cur + \"1\");\n    }\n}\n\nint main() {\n    int n = 8;\n    cout << \"Binary 1..\" << n << \": \";\n    generateBinary(n);\n    return 0;\n}",
+      "output": "Binary 1..8: 1 10 11 100 101 110 111 1000"
+    },
+    {
+      "name": "Queue Using Two Stacks",
+      "code": "#include <iostream>\n#include <stack>\nusing namespace std;\n\nclass TwoStackQueue {\n    stack<int> inSt, outSt;\n\n    void shift() {\n        if (outSt.empty()) {\n            while (!inSt.empty()) {\n                outSt.push(inSt.top());\n                inSt.pop();\n            }\n        }\n    }\npublic:\n    void push(int x) { inSt.push(x); }\n\n    int pop() {\n        shift();\n        int val = outSt.top();\n        outSt.pop();\n        return val;\n    }\n\n    int front() {\n        shift();\n        return outSt.top();\n    }\n\n    bool empty() const { return inSt.empty() && outSt.empty(); }\n};\n\nint main() {\n    TwoStackQueue q;\n    q.push(1);\n    q.push(2);\n    cout << \"Pop: \" << q.pop() << \"\\n\";\n    q.push(3);\n    q.push(4);\n    cout << \"Remaining: \";\n    while (!q.empty()) cout << q.pop() << \" \";\n    cout << \"\\n\";\n    return 0;\n}",
+      "output": "Pop: 1\nRemaining: 2 3 4 "
     }
-  },
-  "complexity": {
-    "rows": [
-      {
-        "op": "Creation",
-        "best": "O(1)",
-        "avg": "O(1)",
-        "worst": "O(1)",
-        "space": "O(1)",
-        "why": "Initialize `head = tail = nullptr` and `count = 0`."
-      },
-      {
-        "op": "Insertion",
-        "best": "O(1)",
-        "avg": "O(1)",
-        "worst": "O(1)",
-        "space": "O(1)",
-        "why": "`enqueue` links a new node at `tail` in strict `O(1)` worst-case."
-      },
-      {
-        "op": "Searching",
-        "best": "O(n)",
-        "avg": "O(n)",
-        "worst": "O(n)",
-        "space": "O(n)",
-        "why": "Must drain the entire queue through `temp` even after a match to preserve FIFO order."
-      },
-      {
-        "op": "Access",
-        "best": "O(1)",
-        "avg": "O(n)",
-        "worst": "O(n)",
-        "space": "O(n)",
-        "why": "`front()` and `back()` are `O(1)`; interior positions require draining through `temp`."
-      },
-      {
-        "op": "Updating",
-        "best": "O(n)",
-        "avg": "O(n)",
-        "worst": "O(n)",
-        "space": "O(n)",
-        "why": "Not natively supported; full pass through auxiliary queue preserves FIFO order."
-      },
-      {
-        "op": "Deletion",
-        "best": "O(1)",
-        "avg": "O(n)",
-        "worst": "O(n)",
-        "space": "O(n)",
-        "why": "`dequeue()` is `O(1)`; deleting an interior item requires a full pass through `temp`."
-      },
-      {
-        "op": "Traversal",
-        "best": "O(n)",
-        "avg": "O(n)",
-        "worst": "O(n)",
-        "space": "O(n)",
-        "why": "Non-destructive FIFO inspection drains into a copy/temp queue (linked helper reads `head` chain in `O(1)` space)."
-      }
-    ],
-    "note": "Best-case searching/updating is `O(n)` under strict FIFO access because remaining elements must also rotate through the temporary queue to restore original ordering."
-  },
-  "practicalUses": {
-    "realWorld": [
-      "Task scheduling, printer spoolers, and call-center waiting lines",
-      "Message queues & event buses connecting microservices asynchronously",
-      "Rate limiters and request-throttling buffers",
-      "Keyboard/audio/video streaming buffers"
-    ],
-    "programming": [
-      "Breadth-First Search (BFS) across graphs, grids, and trees",
-      "Producer-consumer pipelines across threads",
-      "Asynchronous callback / event loops (e.g., JavaScript event queue)"
-    ],
-    "competitive": [
-      "Multi-source BFS (Rotting Oranges, 0-1 Matrix)",
-      "Level-order binary tree traversal and serialization",
-      "Kahn's Algorithm for topological sorting (DAG #44)"
-    ],
-    "interviews": [
-      "Implement Stack using Queues",
-      "Implement Queue using Two Stacks",
-      "Number of Recent Calls (sliding time window queue)",
-      "Binary Tree Level Order Traversal"
-    ],
-    "algorithms": [
-      "Breadth-First Search (BFS)",
-      "Kahn's Topological Sort",
-      "Shortest Path in Unweighted Graphs"
-    ],
-    "problems": [
-      "LeetCode 102 — Binary Tree Level Order Traversal",
-      "LeetCode 994 — Rotting Oranges",
-      "LeetCode 225 — Implement Stack using Queues",
-      "LeetCode 933 — Number of Recent Calls"
-    ]
-  }
+  ],
+  "problems": [
+    {
+      "name": "Implement Queue using Stacks",
+      "description": "Implement a FIFO queue supporting `push`, `pop`, `peek`, and `empty` using only two LIFO stacks.",
+      "difficulty": "Easy",
+      "platform": "LeetCode",
+      "url": "https://leetcode.com/problems/implement-queue-using-stacks/"
+    },
+    {
+      "name": "Number of Recent Calls",
+      "description": "Count how many requests occurred in the last 3000 ms by evicting expired timestamps from a queue.",
+      "difficulty": "Easy",
+      "platform": "LeetCode",
+      "url": "https://leetcode.com/problems/number-of-recent-calls/"
+    },
+    {
+      "name": "Generate Binary Numbers",
+      "description": "Generate binary string representations of all integers from `1` to `n` using a BFS queue.",
+      "difficulty": "Easy",
+      "platform": "GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/problems/generate-binary-numbers-1587115620/1"
+    },
+    {
+      "name": "Time Needed to Buy Tickets",
+      "description": "Compute how many seconds it takes person `k` to buy all their tickets in a FIFO ticket line.",
+      "difficulty": "Easy",
+      "platform": "LeetCode",
+      "url": "https://leetcode.com/problems/time-needed-to-buy-tickets/"
+    }
+  ]
 });

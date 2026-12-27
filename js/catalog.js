@@ -1,13 +1,9 @@
 /* ==========================================================
-   Master Registry for DSA Codex (61 DS + 18 STL + 13 Comparisons)
+   Master Registry for DSA Codex (61 Data Structures)
    ========================================================== */
 window.DSA_DATA = {
   ds: {},
-  dsList: [],
-  stl: {},
-  stlList: [],
-  comparisons: {},
-  comparisonList: []
+  dsList: []
 };
 
 window.DSA_CATEGORIES = [
@@ -15,8 +11,7 @@ window.DSA_CATEGORIES = [
     id: "A",
     name: "Linear Data Structures",
     short: "Linear",
-    desc: "Sequential collections stored in contiguous blocks or linked nodes, from static arrays to priority queues.",
-    featured: false,
+    desc: "Sequential structures stored in contiguous memory or linked nodes.",
     items: [
       { id: "arrays", num: 1, title: "Arrays" },
       { id: "dynamic-arrays", num: 2, title: "Dynamic Arrays" },
@@ -36,10 +31,9 @@ window.DSA_CATEGORIES = [
   },
   {
     id: "B",
-    name: "Hash-Based Structures",
+    name: "Hash-Based Data Structures",
     short: "Hashing",
-    desc: "Average O(1) lookup structures powered by hash functions, buckets, collision handling, and multi-key variants.",
-    featured: true,
+    desc: "Fast lookup structures using hash functions, buckets, and key-value mapping.",
     items: [
       { id: "hash-tables", num: 15, title: "Hash Tables" },
       { id: "hash-maps", num: 16, title: "Hash Maps" },
@@ -54,8 +48,7 @@ window.DSA_CATEGORIES = [
     id: "C",
     name: "Tree Data Structures",
     short: "Trees",
-    desc: "Hierarchical structures covering binary tree shapes, self-balancing BSTs, heaps, tries, and segment trees.",
-    featured: false,
+    desc: "Hierarchical structures including binary trees, BSTs, balanced trees, heaps, tries, and segment trees.",
     items: [
       { id: "binary-trees", num: 22, title: "Binary Trees" },
       { id: "bst", num: 23, title: "Binary Search Trees (BST)" },
@@ -77,8 +70,7 @@ window.DSA_CATEGORIES = [
     id: "D",
     name: "Graph Data Structures",
     short: "Graphs",
-    desc: "Vertices, edges, graph variants, representations (matrix, list, edge list), DAGs, and Disjoint Set Union.",
-    featured: false,
+    desc: "Vertices, edges, representations, DAGs, and Disjoint Set Union.",
     items: [
       { id: "graphs", num: 36, title: "Graphs" },
       { id: "directed-graphs", num: 37, title: "Directed Graphs" },
@@ -96,10 +88,9 @@ window.DSA_CATEGORIES = [
   },
   {
     id: "E",
-    name: "Advanced Structures",
+    name: "Advanced Data Structures",
     short: "Advanced",
-    desc: "Problem-solving powerhouses for next-greater queries, sliding window extrema, and order statistics.",
-    featured: false,
+    desc: "Monotonic stacks/queues, sliding window deques, and order-statistic sets.",
     items: [
       { id: "monotonic-stacks", num: 48, title: "Monotonic Stacks" },
       { id: "monotonic-queues", num: 49, title: "Monotonic Queues" },
@@ -109,10 +100,9 @@ window.DSA_CATEGORIES = [
   },
   {
     id: "F",
-    name: "Additional Important Structures",
-    short: "Specialized",
-    desc: "BIT, Sparse Table, disk-friendly B/B+ Trees, Skip Lists, Bloom Filters, Suffix structures, and LRU/LFU Caches.",
-    featured: false,
+    name: "Additional Important Data Structures",
+    short: "Additional",
+    desc: "Fenwick Tree, Sparse Table, B/B+ Trees, Skip List, Bloom Filter, Suffix structures, and caches.",
     items: [
       { id: "fenwick-tree", num: 52, title: "Fenwick Tree (BIT)" },
       { id: "sparse-table", num: 53, title: "Sparse Table" },
@@ -128,54 +118,7 @@ window.DSA_CATEGORIES = [
   }
 ];
 
-window.DSA_STL_LIST = [
-  { id: "stl-array", title: "std::array" },
-  { id: "stl-vector", title: "std::vector" },
-  { id: "stl-string", title: "std::string" },
-  { id: "stl-list", title: "std::list" },
-  { id: "stl-forward-list", title: "std::forward_list" },
-  { id: "stl-stack", title: "std::stack" },
-  { id: "stl-queue", title: "std::queue" },
-  { id: "stl-deque", title: "std::deque" },
-  { id: "stl-priority-queue", title: "std::priority_queue" },
-  { id: "stl-set", title: "std::set" },
-  { id: "stl-multiset", title: "std::multiset" },
-  { id: "stl-map", title: "std::map" },
-  { id: "stl-multimap", title: "std::multimap" },
-  { id: "stl-unordered-set", title: "std::unordered_set" },
-  { id: "stl-unordered-multiset", title: "std::unordered_multiset" },
-  { id: "stl-unordered-map", title: "std::unordered_map" },
-  { id: "stl-unordered-multimap", title: "std::unordered_multimap" },
-  { id: "stl-bitset", title: "std::bitset" }
-];
-
-window.DSA_COMP_LIST = [
-  { id: "array-vs-linked-list", title: "Array vs Linked List" },
-  { id: "dynamic-array-vs-static-array", title: "Dynamic Array vs Static Array" },
-  { id: "stack-vs-queue", title: "Stack vs Queue" },
-  { id: "queue-vs-deque", title: "Queue vs Deque" },
-  { id: "stack-vs-heap", title: "Stack vs Heap" },
-  { id: "hash-map-vs-ordered-map", title: "Hash Map vs Ordered Map" },
-  { id: "binary-tree-vs-bst", title: "Binary Tree vs BST" },
-  { id: "bst-vs-avl-tree", title: "BST vs AVL Tree" },
-  { id: "min-heap-vs-max-heap", title: "Min Heap vs Max Heap" },
-  { id: "segment-tree-vs-fenwick-tree", title: "Segment Tree vs Fenwick Tree" },
-  { id: "adjacency-matrix-vs-adjacency-list", title: "Adjacency Matrix vs Adjacency List" },
-  { id: "trie-vs-hash-map", title: "Trie vs Hash Map" },
-  { id: "sparse-table-vs-segment-tree", title: "Sparse Table vs Segment Tree" }
-];
-
 window.DSA_REGISTER_DS = function (item) {
   window.DSA_DATA.ds[item.id] = item;
   window.DSA_DATA.dsList.push(item);
-};
-
-window.DSA_REGISTER_STL = function (item) {
-  window.DSA_DATA.stl[item.id] = item;
-  window.DSA_DATA.stlList.push(item);
-};
-
-window.DSA_REGISTER_COMP = function (item) {
-  window.DSA_DATA.comparisons[item.id] = item;
-  window.DSA_DATA.comparisonList.push(item);
 };

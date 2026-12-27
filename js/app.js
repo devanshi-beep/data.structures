@@ -43,7 +43,7 @@
   });
   sidebarBackdrop.addEventListener("click", closeDrawer);
 
-  /* ---------- Sidebar Rendering ---------- */
+  /* ---------- Sidebar Rendering (6 Categories, 61 DS only) ---------- */
   function chevronSvg() {
     return `<svg class="nav-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>`;
   }
@@ -54,7 +54,12 @@
     let html = "";
 
     window.DSA_CATEGORIES.forEach(cat => {
-      const items = cat.items.filter(it => !q || it.title.toLowerCase().includes(q) || String(it.num) === q || cat.name.toLowerCase().includes(q));
+      const items = cat.items.filter(it => {
+        if (!q) return true;
+        const d = window.DSA_DATA.ds[it.id];
+        const algs = d && d.algorithms ? d.algorithms.map(a => a.name).join(" ") : "";
+        return (it.title + " " + it.num + " " + cat.name + " " + algs).toLowerCase().includes(q);
+      });
       if (q && !items.length) return;
       const isCollapsed = !q && collapsedGroups.has(cat.id);
       html += `
@@ -78,56 +83,6 @@
           </div>
         </div>`;
     });
-
-    const stlItems = window.DSA_STL_LIST.filter(it => !q || it.title.toLowerCase().includes(q) || "stl".includes(q));
-    if (!q || stlItems.length) {
-      const isCollapsed = !q && collapsedGroups.has("STL");
-      html += `
-        <div class="nav-group ${isCollapsed ? "collapsed" : ""}" data-group="STL">
-          <button class="nav-group-btn" type="button" data-toggle-group="STL">
-            <span class="nav-group-left">
-              <span class="nav-cat-dot" style="background:var(--amber-soft);color:var(--amber-ink)">S</span>
-              <span class="nav-item-label">C++17 STL</span>
-            </span>
-            <span style="display:flex;align-items:center;gap:5px">
-              <span class="nav-group-count">${stlItems.length}</span>
-              ${chevronSvg()}
-            </span>
-          </button>
-          <div class="nav-items">
-            ${stlItems.map((it, i) => {
-              const href = `#stl/${it.id}`;
-              const active = curHash === href ? "active" : "";
-              return `<a class="nav-item ${active}" href="${href}"><span class="nav-num">S${i + 1}</span><span class="nav-item-label">${it.title}</span></a>`;
-            }).join("")}
-          </div>
-        </div>`;
-    }
-
-    const compItems = window.DSA_COMP_LIST.filter(it => !q || it.title.toLowerCase().includes(q) || "compare".includes(q) || "vs".includes(q));
-    if (!q || compItems.length) {
-      const isCollapsed = !q && collapsedGroups.has("COMP");
-      html += `
-        <div class="nav-group ${isCollapsed ? "collapsed" : ""}" data-group="COMP">
-          <button class="nav-group-btn" type="button" data-toggle-group="COMP">
-            <span class="nav-group-left">
-              <span class="nav-cat-dot">VS</span>
-              <span class="nav-item-label">Comparisons</span>
-            </span>
-            <span style="display:flex;align-items:center;gap:5px">
-              <span class="nav-group-count">${compItems.length}</span>
-              ${chevronSvg()}
-            </span>
-          </button>
-          <div class="nav-items">
-            ${compItems.map((it, i) => {
-              const href = `#comp/${it.id}`;
-              const active = curHash === href ? "active" : "";
-              return `<a class="nav-item ${active}" href="${href}"><span class="nav-num">C${i + 1}</span><span class="nav-item-label">${it.title}</span></a>`;
-            }).join("")}
-          </div>
-        </div>`;
-    }
 
     sidebarContent.innerHTML = html || `<div class="empty-state">No matches found.</div>`;
   }
@@ -167,23 +122,11 @@
       html = window.DSA_RENDER.renderCategory(hash.slice(9));
       navKind = "ds";
     } else if (hash.startsWith("ds/")) {
-      const id = hash.slice(3);
-      html = window.DSA_RENDER.renderDsPage(id);
+      html = window.DSA_RENDER.renderDsPage(hash.slice(3));
       navKind = "ds";
-    } else if (hash === "stl-overview") {
-      html = window.DSA_RENDER.renderStlOverview();
-      navKind = "stl";
-    } else if (hash.startsWith("stl/")) {
-      html = window.DSA_RENDER.renderStlPage(hash.slice(4));
-      navKind = "stl";
-    } else if (hash === "comparisons-overview") {
-      html = window.DSA_RENDER.renderCompOverview();
-      navKind = "comparisons";
-    } else if (hash.startsWith("comp/")) {
-      html = window.DSA_RENDER.renderCompPage(hash.slice(5));
-      navKind = "comparisons";
     } else {
       html = window.DSA_RENDER.renderHome();
+      navKind = "home";
     }
 
     mainContent.innerHTML = html;
@@ -197,7 +140,7 @@
 
   window.addEventListener("hashchange", route);
 
-  /* ---------- Jump Pills & Home Search Bar inside mainContent ---------- */
+  /* ---------- Jump Pills & Home Search Bar ---------- */
   mainContent.addEventListener("click", function (e) {
     const btn = e.target.closest("[data-jump]");
     if (!btn) return;
@@ -213,22 +156,15 @@
     const catSel = document.getElementById("homeCategorySelect");
     const q = qInput ? qInput.value.trim() : "";
     const catVal = catSel ? catSel.value : "";
-
-    if (q) {
-      openSearch(q);
-    } else if (catVal) {
-      location.hash = "#" + catVal;
-    } else {
-      openSearch("");
-    }
+    if (q) openSearch(q);
+    else if (catVal) location.hash = "#" + catVal;
+    else openSearch("");
   });
 
   mainContent.addEventListener("change", function (e) {
     if (e.target.id === "homeCategorySelect" && e.target.value) {
       const qInput = document.getElementById("homeSearchInput");
-      if (!qInput || !qInput.value.trim()) {
-        location.hash = "#" + e.target.value;
-      }
+      if (!qInput || !qInput.value.trim()) location.hash = "#" + e.target.value;
     }
   });
 
@@ -238,33 +174,14 @@
     window.DSA_CATEGORIES.forEach(cat => {
       cat.items.forEach(it => {
         const d = window.DSA_DATA.ds[it.id];
+        const algNames = d && d.algorithms ? d.algorithms.map(a => a.name).join(" ") : "";
         index.push({
           title: it.title,
           badge: "#" + it.num,
-          sub: `${cat.id}. ${cat.name}` + (d ? ` — ${d.shortDesc}` : ""),
+          sub: `${cat.name}` + (d ? ` — ${d.shortDesc}` : ""),
           href: `#ds/${it.id}`,
-          haystack: `${it.num} ${it.title} ${cat.name} ${d ? d.shortDesc + " " + (d.tags || []).join(" ") : ""}`.toLowerCase()
+          haystack: `${it.num} ${it.title} ${cat.name} ${d ? d.shortDesc : ""} ${algNames}`.toLowerCase()
         });
-      });
-    });
-    window.DSA_STL_LIST.forEach((s, i) => {
-      const d = window.DSA_DATA.stl[s.id];
-      index.push({
-        title: s.title,
-        badge: "STL",
-        sub: d ? d.shortDesc : "C++17 STL container",
-        href: `#stl/${s.id}`,
-        haystack: `stl c++ ${s.title} ${d ? d.shortDesc + " " + d.header : ""}`.toLowerCase()
-      });
-    });
-    window.DSA_COMP_LIST.forEach(c => {
-      const d = window.DSA_DATA.comparisons[c.id];
-      index.push({
-        title: c.title,
-        badge: "VS",
-        sub: d ? d.summary : "Comparison",
-        href: `#comp/${c.id}`,
-        haystack: `vs compare ${c.title} ${d ? d.summary : ""}`.toLowerCase()
       });
     });
     return index;
@@ -286,7 +203,7 @@
             </div>
             <span class="nav-num">${m.badge}</span>
           </a>`).join("")
-      : `<div class="empty-state">No matching structures found for "${term}".</div>`;
+      : `<div class="empty-state">No matching data structures found.</div>`;
   }
 
   function openSearch(initialQuery) {
@@ -319,6 +236,5 @@
     }
   });
 
-  // Boot
   route();
 })();
